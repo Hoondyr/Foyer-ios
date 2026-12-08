@@ -1,0 +1,32 @@
+import Core
+import Foundation
+import SwiftUI
+import Testing
+@testable import SharedUI
+
+@MainActor
+private struct FakeModule: ServiceModule {
+    let kind: ServiceKind
+
+    func libraryTab(for instances: [ServiceInstance], context: ServiceContext) -> LibraryTab? { nil }
+    func calendarSource(for instance: ServiceInstance, context: ServiceContext) -> (any CalendarSource)? { nil }
+    func activitySource(for instance: ServiceInstance, context: ServiceContext) -> (any ActivitySource)? { nil }
+    func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String { "1.0" }
+}
+
+@MainActor
+@Suite struct ServiceRegistryTests {
+    let sonarr = ServiceKind(id: "sonarr", displayName: "Sonarr", systemImage: "tv", defaultPort: 8989)
+    let radarr = ServiceKind(id: "radarr", displayName: "Radarr", systemImage: "film", defaultPort: 7878)
+
+    @Test func looksUpByKindID() {
+        let registry = ServiceRegistry(modules: [FakeModule(kind: sonarr), FakeModule(kind: radarr)])
+        #expect(registry.module(for: "radarr")?.kind == radarr)
+        #expect(registry.module(for: "missing") == nil)
+    }
+
+    @Test func kindsKeepRegistrationOrder() {
+        let registry = ServiceRegistry(modules: [FakeModule(kind: radarr), FakeModule(kind: sonarr)])
+        #expect(registry.kinds == [radarr, sonarr])
+    }
+}

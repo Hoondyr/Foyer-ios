@@ -33,6 +33,7 @@ targets += [
     .target(name: "LibraryManagerUI", dependencies: ["SharedUI", "LibraryManagerCore"]),
     .target(name: "SonarrUI", dependencies: ["SonarrCore", "LibraryManagerUI"]),
     .target(name: "RadarrUI", dependencies: ["RadarrCore", "LibraryManagerUI"]),
+    .testTarget(name: "SharedUITests", dependencies: ["SharedUI", "TestSupport"]),
 ]
 #endif
 
