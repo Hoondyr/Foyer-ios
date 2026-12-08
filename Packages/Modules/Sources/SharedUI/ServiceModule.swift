@@ -1,0 +1,40 @@
+import Core
+import SwiftUI
+
+/// What every module gets to talk to its servers.
+public struct ServiceContext: Sendable {
+    public let http: HTTPClient
+    public let connections: any ConnectionProvider
+
+    public init(http: HTTPClient, connections: any ConnectionProvider) {
+        self.http = http
+        self.connections = connections
+    }
+}
+
+/// A tab a module adds to the app (for example "Series" or "Movies").
+public struct LibraryTab: Identifiable {
+    public let id: String
+    public let title: String
+    public let systemImage: String
+    public let content: AnyView
+
+    public init(id: String, title: String, systemImage: String, content: some View) {
+        self.id = id
+        self.title = title
+        self.systemImage = systemImage
+        self.content = AnyView(content)
+    }
+}
+
+/// The single extension point for a service. A new service implements this in its own
+/// UI target and is registered with one line in the app.
+@MainActor
+public protocol ServiceModule {
+    var kind: ServiceKind { get }
+    func libraryTab(for instances: [ServiceInstance], context: ServiceContext) -> LibraryTab?
+    func calendarSource(for instance: ServiceInstance, context: ServiceContext) -> (any CalendarSource)?
+    func activitySource(for instance: ServiceInstance, context: ServiceContext) -> (any ActivitySource)?
+    /// Returns the server's version string when the URL and key work.
+    func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String
+}

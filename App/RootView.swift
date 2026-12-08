@@ -1,28 +1,22 @@
+import SharedUI
 import SwiftUI
 
 struct RootView: View {
+    @Environment(AppEnvironment.self) private var environment
+
     var body: some View {
         TabView {
+            ForEach(environment.libraryTabs()) { tab in
+                Tab(tab.title, systemImage: tab.systemImage) {
+                    tab.content
+                }
+            }
             Tab("Settings", systemImage: "gearshape") {
                 NavigationStack {
-                    List {
-                        LabeledContent("App", value: "Foyer")
-                        LabeledContent("Version", value: Self.versionString)
-                    }
-                    .navigationTitle("Settings")
+                    SettingsScreen()
                 }
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
     }
-
-    static var versionString: String {
-        let info = Bundle.main.infoDictionary ?? [:]
-        let version = info["CFBundleShortVersionString"] as? String ?? "?"
-        let build = info["CFBundleVersion"] as? String ?? "?"
-        return "\(version) (\(build))"
-    }
-}
-
-#Preview {
-    RootView()
 }
