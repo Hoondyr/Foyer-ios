@@ -6,7 +6,7 @@ import FoundationNetworking
 /// Serves canned responses to URLSessions built with `StubURLProtocol.session()`.
 /// Handlers are keyed by host so tests can run in parallel: give each test its own host.
 public final class StubURLProtocol: URLProtocol, @unchecked Sendable {
-    public enum Reply {
+    public enum Reply: Sendable {
         case response(status: Int, body: Data, headers: [String: String] = [:])
         case failure(URLError)
     }
