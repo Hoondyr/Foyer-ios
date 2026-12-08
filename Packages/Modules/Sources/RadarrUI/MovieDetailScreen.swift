@@ -116,13 +116,13 @@ struct MovieDetailScreen: View {
         .padding(.vertical, 8)
     }
 
-    @ViewBuilder
     private static let releaseDayStyle: Date.FormatStyle = {
         var style = Date.FormatStyle.dateTime.day().month().year()
         style.timeZone = TimeZone(identifier: "UTC")!
         return style
     }()
 
+    @ViewBuilder
     private func releaseRow(_ label: String, _ date: Date?) -> some View {
         LabeledContent(label) {
             if let date {
