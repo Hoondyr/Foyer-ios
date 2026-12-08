@@ -1,7 +1,7 @@
 import Foundation
 
 /// Every failure the networking layer can report, with a message fit to show the person.
-public enum APIError: Error, Equatable, Sendable {
+public enum APIError: Error, Hashable, Sendable {
     case invalidURL(String)
     case missingAPIKey
     case unauthorized

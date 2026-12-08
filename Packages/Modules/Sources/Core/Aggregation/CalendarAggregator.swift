@@ -14,7 +14,7 @@ public enum CalendarAggregator {
         await withTaskGroup(of: Result<[CalendarEvent], SourceFailure>.self) { group in
             for source in sources {
                 group.addTask {
-                    do {
+                    do throws(APIError) {
                         return .success(try await source.events(in: range))
                     } catch {
                         return .failure(SourceFailure(instance: source.instance, error: error))

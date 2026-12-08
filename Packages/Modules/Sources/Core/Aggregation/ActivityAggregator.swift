@@ -10,7 +10,7 @@ public enum ActivityAggregator {
         await withTaskGroup(of: Result<[ActivityItem], SourceFailure>.self) { group in
             for source in sources {
                 group.addTask {
-                    do {
+                    do throws(APIError) {
                         return .success(try await source.items())
                     } catch {
                         return .failure(SourceFailure(instance: source.instance, error: error))
