@@ -4,9 +4,19 @@ A fast, native SwiftUI app for managing a self-hosted media server. v1 covers So
 
 Requires **iOS 27** or later.
 
+## Features (v1)
+
+- Sonarr and Radarr (v4 API), with as many servers of each as you like. API keys live in the Keychain.
+- Series and movie libraries with posters, search, filters and sorting.
+- Details: seasons and episodes with file status, monitored toggles for series, seasons, episodes and movies, and manual searches.
+- Search for and add new series and movies, with quality profile and root folder pickers.
+- A calendar of upcoming episodes and releases across all servers.
+- An activity view of every download queue, refreshed every 5 seconds.
+- Pull to refresh, swipe actions and context menus throughout.
+
 ## Getting the IPA
 
-Every push builds an unsigned IPA on GitHub Actions.
+Every push builds an unsigned IPA on GitHub Actions. Pushing a tag like `v1.0.0` also publishes it on the Releases page.
 
 1. Open the repository's **Actions** tab and pick the latest green **Build** run.
 2. Download the **Foyer-ipa** artifact at the bottom of the run page.
@@ -32,4 +42,10 @@ There is no Mac in the loop. The Xcode project is generated from `project.yml` w
 
 ## Adding a service
 
-Each service is a `XCore` + `XUI` target pair in `Packages/Modules/Package.swift`. The UI target provides a `ServiceModule` (library tab, optional calendar and activity sources, connection test), and the app registers it with one line in `App/FoyerApp.swift`. See the plan in `docs/superpowers/plans/` for details.
+Each service is a pair of targets in `Packages/Modules/Package.swift`:
+
+1. `XCore` (Foundation only): the API client, models, and optionally a `CalendarSource` and an `ActivitySource` (see `SonarrCore/SonarrSources.swift`).
+2. `XUI`: screens plus a type conforming to `ServiceModule` (`SharedUI/ServiceModule.swift`). It declares a `ServiceKind`, returns a library tab, its calendar and activity sources, and a connection test.
+3. Register it in `App/FoyerApp.swift`: `AppEnvironment.live(modules: [SonarrModule(), RadarrModule(), XModule()])`.
+
+Settings, the calendar and the activity view pick the new service up automatically.
