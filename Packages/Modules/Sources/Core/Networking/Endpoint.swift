@@ -1,0 +1,71 @@
+import Foundation
+
+public enum HTTPMethod: String, Sendable {
+    case get = "GET", post = "POST", put = "PUT", delete = "DELETE"
+}
+
+/// A response with no meaningful body (or an empty one).
+public struct EmptyResponse: Decodable, Sendable, Equatable {
+    public init() {}
+    public init(from decoder: any Decoder) throws {}
+}
+
+/// One API call: method, path relative to the instance base URL, and how to decode the reply.
+public struct Endpoint<Response: Sendable>: Sendable {
+    public var method: HTTPMethod
+    public var path: String
+    public var query: [URLQueryItem]
+    public var body: (any Encodable & Sendable)?
+    public var decode: @Sendable (Data) throws -> Response
+
+    public init(
+        method: HTTPMethod,
+        path: String,
+        query: [URLQueryItem] = [],
+        body: (any Encodable & Sendable)? = nil,
+        decode: @escaping @Sendable (Data) throws -> Response
+    ) {
+        self.method = method
+        self.path = path
+        self.query = query
+        self.body = body
+        self.decode = decode
+    }
+}
+
+extension Endpoint where Response: Decodable {
+    public static func json(
+        _ method: HTTPMethod,
+        _ path: String,
+        query: [URLQueryItem] = [],
+        body: (any Encodable & Sendable)? = nil
+    ) -> Endpoint {
+        Endpoint(method: method, path: path, query: query, body: body) { data in
+            try JSONDecoder.server.decode(Response.self, from: data)
+        }
+    }
+}
+
+extension Endpoint where Response == JSONValue {
+    public static func raw(
+        _ method: HTTPMethod,
+        _ path: String,
+        query: [URLQueryItem] = [],
+        body: (any Encodable & Sendable)? = nil
+    ) -> Endpoint {
+        Endpoint(method: method, path: path, query: query, body: body) { data in
+            data.isEmpty ? .null : try JSONDecoder.server.decode(JSONValue.self, from: data)
+        }
+    }
+}
+
+extension Endpoint where Response == EmptyResponse {
+    public static func empty(
+        _ method: HTTPMethod,
+        _ path: String,
+        query: [URLQueryItem] = [],
+        body: (any Encodable & Sendable)? = nil
+    ) -> Endpoint {
+        Endpoint(method: method, path: path, query: query, body: body) { _ in EmptyResponse() }
+    }
+}

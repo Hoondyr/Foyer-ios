@@ -1,0 +1,99 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Sends endpoints to a service instance and maps every failure to `APIError`.
+public struct HTTPClient: Sendable {
+    private let session: URLSession
+    private let timeout: TimeInterval
+
+    public init(session: URLSession = .shared, timeout: TimeInterval = 15) {
+        self.session = session
+        self.timeout = timeout
+    }
+
+    public func send<R>(_ endpoint: Endpoint<R>, on connection: Connection) async throws(APIError) -> R {
+        let request = try makeRequest(endpoint, on: connection)
+
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            throw Self.map(error)
+        } catch is CancellationError {
+            throw .cancelled
+        } catch {
+            throw .unreachable(error.localizedDescription)
+        }
+
+        guard let http = response as? HTTPURLResponse else {
+            throw .unreachable("Not an HTTP response")
+        }
+        switch http.statusCode {
+        case 200..<300:
+            break
+        case 401, 403:
+            throw .unauthorized
+        case 404:
+            throw .notFound
+        default:
+            throw .server(status: http.statusCode, message: Self.errorMessage(in: data))
+        }
+
+        do {
+            return try endpoint.decode(data)
+        } catch {
+            throw .decoding(String(describing: error))
+        }
+    }
+
+    func makeRequest<R>(_ endpoint: Endpoint<R>, on connection: Connection) throws(APIError) -> URLRequest {
+        let url = connection.baseURL.appending(path: endpoint.path)
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            throw .invalidURL(url.absoluteString)
+        }
+        if !endpoint.query.isEmpty {
+            components.queryItems = endpoint.query
+            // URLComponents leaves "+" alone, which servers read as a space.
+            components.percentEncodedQuery = components.percentEncodedQuery?
+                .replacingOccurrences(of: "+", with: "%2B")
+        }
+        guard let finalURL = components.url else { throw .invalidURL(url.absoluteString) }
+
+        var request = URLRequest(url: finalURL, timeoutInterval: timeout)
+        request.httpMethod = endpoint.method.rawValue
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(connection.apiKey, forHTTPHeaderField: "X-Api-Key")
+        if let body = endpoint.body {
+            do {
+                request.httpBody = try JSONEncoder.server.encode(body)
+            } catch {
+                throw .encoding(String(describing: error))
+            }
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        return request
+    }
+
+    static func map(_ error: URLError) -> APIError {
+        switch error.code {
+        case .timedOut: .timedOut
+        case .cancelled: .cancelled
+        default: .unreachable(error.localizedDescription)
+        }
+    }
+
+    /// Sonarr/Radarr send `[{"errorMessage": …}]` for validation errors and `{"message": …}` otherwise.
+    static func errorMessage(in data: Data) -> String? {
+        guard let json = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
+        let candidates: [JSONValue?] = [
+            json[0]?["errorMessage"], json["message"], json["errorMessage"],
+        ]
+        for case let .string(message)? in candidates where !message.isEmpty {
+            return message
+        }
+        return nil
+    }
+}
