@@ -7,14 +7,15 @@ UDID="$(jq -r '
   .devices
   | to_entries
   | map(select(.key | test("SimRuntime\\.iOS-")))
-  | map(.version = (.key | capture("iOS-(?<v>[0-9-]+)").v | split("-") | map(tonumber)))
+  | map(.version = (.key | split("iOS-")[1] | [scan("[0-9]+") | tonumber]))
   | sort_by(.version) | reverse
   | map(.value[] | select(.isAvailable and (.name | startswith("iPhone"))))
   | first | .udid // empty
 ' <<<"$JSON")"
 
 if [[ -z "$UDID" ]]; then
-  echo "No available iPhone simulator found" >&2
+  echo "No available iPhone simulator found. Runtimes:" >&2
+  jq -r '.devices | keys[]' <<<"$JSON" >&2
   exit 1
 fi
 echo "platform=iOS Simulator,id=$UDID"

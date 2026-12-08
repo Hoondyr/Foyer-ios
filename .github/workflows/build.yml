@@ -31,7 +31,10 @@ jobs:
           xcodegen generate
 
       - name: Pick simulator
-        run: echo "DEST=$(scripts/sim-destination.sh)" >> "$GITHUB_ENV"
+        run: |
+          DEST="$(scripts/sim-destination.sh)"
+          echo "Using $DEST"
+          echo "DEST=$DEST" >> "$GITHUB_ENV"
 
       - name: Test FoyerKit package
         working-directory: Packages/FoyerKit
