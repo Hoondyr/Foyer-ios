@@ -1,0 +1,90 @@
+import Core
+import Foundation
+import LibraryManagerCore
+import RadarrCore
+import SharedUI
+import SwiftUI
+
+/// Registers Radarr with the app: the Movies tab, calendar releases and queue items.
+public struct RadarrModule: ServiceModule {
+    public static let kind = ServiceKind(id: "radarr", displayName: "Radarr", systemImage: "film", defaultPort: 7878)
+
+    public init() {}
+
+    public var kind: ServiceKind { Self.kind }
+
+    public func libraryTab(for instances: [ServiceInstance], context: ServiceContext) -> LibraryTab? {
+        guard !instances.isEmpty else { return nil }
+        return LibraryTab(id: kind.id, title: "Movies", systemImage: "film", content: RadarrLibraryRoot(instances: instances, context: context))
+    }
+
+    public func calendarSource(for instance: ServiceInstance, context: ServiceContext) -> (any CalendarSource)? {
+        RadarrCalendarSource(instance: instance, http: context.http, connections: context.connections)
+    }
+
+    public func activitySource(for instance: ServiceInstance, context: ServiceContext) -> (any ActivitySource)? {
+        RadarrActivitySource(instance: instance, http: context.http, connections: context.connections)
+    }
+
+    public func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String {
+        try await RadarrClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey)).status().version
+    }
+}
+
+struct RadarrSession {
+    let client: RadarrClient
+    let connection: Connection
+}
+
+struct MovieRoute: Hashable {
+    let id: Int
+}
+
+struct RadarrLibraryRoot: View {
+    let instances: [ServiceInstance]
+    let context: ServiceContext
+
+    @AppStorage("radarr.selectedInstance") private var selectedID = ""
+    @State private var session: RadarrSession?
+    @State private var error: APIError?
+
+    private var instance: ServiceInstance {
+        instances.first { $0.id.uuidString == selectedID } ?? instances[0]
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let session {
+                    MovieListScreen(session: session)
+                        .id(instance.id)
+                } else if let error {
+                    ContentUnavailableView("Can't Open \(instance.name)", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
+                } else {
+                    ProgressView()
+                }
+            }
+            .toolbar {
+                if instances.count > 1 {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Menu(instance.name, systemImage: "server.rack") {
+                            Picker("Server", selection: $selectedID) {
+                                ForEach(instances) { Text($0.name).tag($0.id.uuidString) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .task(id: instance) {
+            session = nil
+            error = nil
+            do {
+                let connection = try await context.connections.connection(for: instance)
+                session = RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection)
+            } catch {
+                self.error = error
+            }
+        }
+    }
+}

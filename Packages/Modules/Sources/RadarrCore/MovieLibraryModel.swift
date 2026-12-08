@@ -1,0 +1,124 @@
+import Core
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class MovieLibraryModel {
+    public private(set) var state: Loadable<[Movie]> = .idle
+    public var query = ""
+    public var filter: MovieFilterOption = .all
+    public var sort: MovieSortOption = .title
+    public var lastActionError: APIError?
+
+    @ObservationIgnored public let client: any RadarrServicing
+
+    public init(client: any RadarrServicing) {
+        self.client = client
+    }
+
+    public var visible: [Movie] {
+        MovieFilter.apply(state.value ?? [], query: query, filter: filter, sort: sort)
+    }
+
+    public func load() async {
+        let previous = state.value
+        state = .loading(previous: previous)
+        do {
+            state = .loaded(try await client.movies())
+        } catch {
+            state = .failed(error, previous: previous)
+        }
+    }
+
+    public func toggleMonitored(_ id: Int) async {
+        guard let current = state.value?.first(where: { $0.id == id }) else { return }
+        let target = !current.monitored
+        update(id) { $0.monitored = target }
+        do {
+            try await client.setMovieMonitored(id: id, target)
+        } catch {
+            update(id) { $0.monitored = current.monitored }
+            lastActionError = error
+        }
+    }
+
+    public func search(_ id: Int) async {
+        do { try await client.searchMovie(id: id) } catch { lastActionError = error }
+    }
+
+    public func delete(_ id: Int, deleteFiles: Bool) async {
+        do {
+            try await client.deleteMovie(id: id, deleteFiles: deleteFiles)
+            if let list = state.value { state = .loaded(list.filter { $0.id != id }) }
+        } catch {
+            lastActionError = error
+        }
+    }
+
+    public func replace(_ movie: Movie) {
+        update(movie.id) { $0 = movie }
+    }
+
+    private func update(_ id: Int, _ change: (inout Movie) -> Void) {
+        guard var list = state.value, let index = list.firstIndex(where: { $0.id == id }) else { return }
+        change(&list[index])
+        switch state {
+        case let .failed(error, _): state = .failed(error, previous: list)
+        case .loading: state = .loading(previous: list)
+        default: state = .loaded(list)
+        }
+    }
+}
+
+@MainActor
+@Observable
+public final class MovieDetailModel {
+    public private(set) var movie: Loadable<Movie> = .idle
+    public var lastActionError: APIError?
+
+    @ObservationIgnored public let movieID: Int
+    @ObservationIgnored public let client: any RadarrServicing
+
+    public init(movieID: Int, client: any RadarrServicing) {
+        self.movieID = movieID
+        self.client = client
+    }
+
+    public func load() async {
+        let previous = movie.value
+        movie = .loading(previous: previous)
+        do {
+            movie = .loaded(try await client.movie(id: movieID))
+        } catch {
+            movie = .failed(error, previous: previous)
+        }
+    }
+
+    public func toggleMonitored() async {
+        guard var current = movie.value else { return }
+        let original = current
+        current.monitored.toggle()
+        movie = .loaded(current)
+        do {
+            try await client.setMovieMonitored(id: movieID, current.monitored)
+        } catch {
+            movie = .loaded(original)
+            lastActionError = error
+        }
+    }
+
+    public func search() async {
+        do { try await client.searchMovie(id: movieID) } catch { lastActionError = error }
+    }
+
+    public func delete(deleteFiles: Bool) async -> Bool {
+        do {
+            try await client.deleteMovie(id: movieID, deleteFiles: deleteFiles)
+            return true
+        } catch {
+            lastActionError = error
+            return false
+        }
+    }
+}

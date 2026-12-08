@@ -1,0 +1,92 @@
+import Core
+import Foundation
+import LibraryManagerCore
+import SharedUI
+import SonarrCore
+import SwiftUI
+
+/// Registers Sonarr with the app: the Series tab, calendar episodes and queue items.
+public struct SonarrModule: ServiceModule {
+    public static let kind = ServiceKind(id: "sonarr", displayName: "Sonarr", systemImage: "tv", defaultPort: 8989)
+
+    public init() {}
+
+    public var kind: ServiceKind { Self.kind }
+
+    public func libraryTab(for instances: [ServiceInstance], context: ServiceContext) -> LibraryTab? {
+        guard !instances.isEmpty else { return nil }
+        return LibraryTab(id: kind.id, title: "Series", systemImage: "tv", content: SonarrLibraryRoot(instances: instances, context: context))
+    }
+
+    public func calendarSource(for instance: ServiceInstance, context: ServiceContext) -> (any CalendarSource)? {
+        SonarrCalendarSource(instance: instance, http: context.http, connections: context.connections)
+    }
+
+    public func activitySource(for instance: ServiceInstance, context: ServiceContext) -> (any ActivitySource)? {
+        SonarrActivitySource(instance: instance, http: context.http, connections: context.connections)
+    }
+
+    public func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String {
+        try await SonarrClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey)).status().version
+    }
+}
+
+/// A resolved Sonarr instance: its client plus the connection (for authenticated images).
+struct SonarrSession {
+    let client: SonarrClient
+    let connection: Connection
+}
+
+struct SeriesRoute: Hashable {
+    let id: Int
+}
+
+/// The Series tab: resolves the chosen instance, then shows its library.
+struct SonarrLibraryRoot: View {
+    let instances: [ServiceInstance]
+    let context: ServiceContext
+
+    @AppStorage("sonarr.selectedInstance") private var selectedID = ""
+    @State private var session: SonarrSession?
+    @State private var error: APIError?
+
+    private var instance: ServiceInstance {
+        instances.first { $0.id.uuidString == selectedID } ?? instances[0]
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let session {
+                    SeriesListScreen(session: session)
+                        .id(instance.id)
+                } else if let error {
+                    ContentUnavailableView("Can't Open \(instance.name)", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
+                } else {
+                    ProgressView()
+                }
+            }
+            .toolbar {
+                if instances.count > 1 {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Menu(instance.name, systemImage: "server.rack") {
+                            Picker("Server", selection: $selectedID) {
+                                ForEach(instances) { Text($0.name).tag($0.id.uuidString) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .task(id: instance) {
+            session = nil
+            error = nil
+            do {
+                let connection = try await context.connections.connection(for: instance)
+                session = SonarrSession(client: SonarrClient(http: context.http, connection: connection), connection: connection)
+            } catch {
+                self.error = error
+            }
+        }
+    }
+}

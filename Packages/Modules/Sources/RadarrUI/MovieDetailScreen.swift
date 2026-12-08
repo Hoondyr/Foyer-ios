@@ -1,0 +1,142 @@
+import Core
+import LibraryManagerCore
+import RadarrCore
+import SharedUI
+import SwiftUI
+
+struct MovieDetailScreen: View {
+    let session: RadarrSession
+    let onChange: (Movie) -> Void
+    let onDelete: () -> Void
+
+    @State private var model: MovieDetailModel
+    @State private var showFullOverview = false
+    @State private var confirmDelete = false
+    @State private var successTick = 0
+    @Environment(\.dismiss) private var dismiss
+
+    init(movieID: Int, session: RadarrSession, onChange: @escaping (Movie) -> Void, onDelete: @escaping () -> Void) {
+        self.session = session
+        self.onChange = onChange
+        self.onDelete = onDelete
+        _model = State(initialValue: MovieDetailModel(movieID: movieID, client: session.client))
+    }
+
+    var body: some View {
+        LoadableView(model.movie, isEmpty: { _ in false }, emptyTitle: "", retry: { await model.load() }) { movie in
+            List {
+                Section {
+                    header(movie)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+
+                Section("File") {
+                    MovieFileStatus(movie: movie)
+                    if let path = movie.movieFile?.relativePath {
+                        Text(path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                }
+
+                Section("Releases") {
+                    releaseRow("In Cinemas", movie.inCinemas)
+                    releaseRow("Digital", movie.digitalRelease)
+                    releaseRow("Physical", movie.physicalRelease)
+                }
+            }
+            .listStyle(.insetGrouped)
+        }
+        .refreshable { await model.load() }
+        .navigationTitle(model.movie.value?.title ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let movie = model.movie.value {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button(movie.monitored ? "Unmonitor" : "Monitor", systemImage: movie.monitored ? "bookmark.fill" : "bookmark") {
+                        Task { await run { await model.toggleMonitored() } }
+                    }
+                    Button("Search", systemImage: "magnifyingglass") {
+                        Task { await run { await model.search() } }
+                    }
+                    Menu("More", systemImage: "ellipsis.circle") {
+                        Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.load() } }
+                        Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    }
+                }
+            }
+        }
+        .confirmationDialog("Delete \(model.movie.value?.title ?? "movie")?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await delete(files: false) } }
+            Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
+        }
+        .alert("Something Went Wrong", isPresented: Binding(get: { model.lastActionError != nil }, set: { if !$0 { model.lastActionError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.lastActionError?.userMessage ?? "")
+        }
+        .sensoryFeedback(.success, trigger: successTick)
+        .onChange(of: model.movie.value) { _, movie in
+            if let movie { onChange(movie) }
+        }
+        .task {
+            guard case .idle = model.movie else { return }
+            await model.load()
+        }
+    }
+
+    private func header(_ movie: Movie) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ZStack(alignment: .bottomLeading) {
+                BackdropView(source: CoverImages.source(movie.images, type: .fanart, connection: session.connection), height: 220)
+                    .overlay(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
+                HStack(alignment: .bottom, spacing: 14) {
+                    PosterView(source: CoverImages.source(movie.images, type: .poster, connection: session.connection), width: 96)
+                        .shadow(radius: 6)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(movie.title).font(.title2.bold()).lineLimit(2)
+                        Text([movie.year.map(String.init), movie.runtime.flatMap { $0 > 0 ? "\($0) min" : nil }, movie.studio]
+                            .compactMap { $0 }.joined(separator: " · "))
+                            .font(.subheadline)
+                            .lineLimit(2)
+                    }
+                    .foregroundStyle(.white)
+                }
+                .padding(16)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            if let overview = movie.overview, !overview.isEmpty {
+                Text(overview)
+                    .font(.callout)
+                    .lineLimit(showFullOverview ? nil : 4)
+                    .onTapGesture { withAnimation { showFullOverview.toggle() } }
+                    .padding(.horizontal, 4)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private func releaseRow(_ label: String, _ date: Date?) -> some View {
+        LabeledContent(label) {
+            if let date {
+                Text(date, format: .dateTime.day().month().year())
+            } else {
+                Text("Unknown").foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func run(_ action: () async -> Void) async {
+        model.lastActionError = nil
+        await action()
+        if model.lastActionError == nil { successTick += 1 }
+    }
+
+    private func delete(files: Bool) async {
+        if await model.delete(deleteFiles: files) {
+            onDelete()
+            dismiss()
+        }
+    }
+}

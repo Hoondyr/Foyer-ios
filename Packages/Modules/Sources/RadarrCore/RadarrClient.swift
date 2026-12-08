@@ -9,7 +9,7 @@ public protocol RadarrServicing: Sendable {
     func searchMovie(id: Int) async throws(APIError)
     func deleteMovie(id: Int, deleteFiles: Bool) async throws(APIError)
     func lookup(term: String) async throws(APIError) -> [MovieLookup]
-    func add(_ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String, minimumAvailability: MinimumAvailability, searchNow: Bool) async throws(APIError) -> Movie
+    func add(_ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String, monitored: Bool, minimumAvailability: MinimumAvailability, searchNow: Bool) async throws(APIError) -> Movie
     func calendar(start: Date, end: Date) async throws(APIError) -> [Movie]
     func queue() async throws(APIError) -> [RadarrQueueRecord]
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError)
@@ -57,12 +57,12 @@ public struct RadarrClient: RadarrServicing {
 
     public func add(
         _ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String,
-        minimumAvailability: MinimumAvailability, searchNow: Bool
+        monitored: Bool, minimumAvailability: MinimumAvailability, searchNow: Bool
     ) async throws(APIError) -> Movie {
         var body = lookup.raw
         body["qualityProfileId"] = .number(Double(qualityProfileID))
         body["rootFolderPath"] = .string(rootFolderPath)
-        body["monitored"] = .bool(true)
+        body["monitored"] = .bool(monitored)
         body["minimumAvailability"] = .string(minimumAvailability.rawValue)
         body["addOptions"] = .object(["searchForMovie": .bool(searchNow)])
         return try await send(.json(.post, "api/v3/movie", body: body))
@@ -92,4 +92,15 @@ public struct RadarrClient: RadarrServicing {
     public func qualityProfiles() async throws(APIError) -> [QualityProfile] { try await send(ManagerAPI.qualityProfiles()) }
     public func rootFolders() async throws(APIError) -> [RootFolder] { try await send(ManagerAPI.rootFolders()) }
     public func status() async throws(APIError) -> SystemStatus { try await send(ManagerAPI.systemStatus()) }
+}
+
+extension RadarrServicing {
+    /// Adds a monitored movie.
+    public func add(
+        _ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String,
+        minimumAvailability: MinimumAvailability, searchNow: Bool
+    ) async throws(APIError) -> Movie {
+        try await add(lookup, qualityProfileID: qualityProfileID, rootFolderPath: rootFolderPath,
+                      monitored: true, minimumAvailability: minimumAvailability, searchNow: searchNow)
+    }
 }

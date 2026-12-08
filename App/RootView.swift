@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(AppEnvironment.self) private var environment
+    @State private var downloading = 0
 
     var body: some View {
         TabView {
@@ -11,10 +12,15 @@ struct RootView: View {
                     tab.content
                 }
             }
+            Tab("Calendar", systemImage: "calendar") {
+                NavigationStack { CalendarScreen() }
+            }
+            Tab("Activity", systemImage: "arrow.down.circle") {
+                NavigationStack { ActivityScreen(downloadingCount: $downloading) }
+            }
+            .badge(downloading)
             Tab("Settings", systemImage: "gearshape") {
-                NavigationStack {
-                    SettingsScreen()
-                }
+                NavigationStack { SettingsScreen() }
             }
         }
         .tabViewStyle(.sidebarAdaptable)

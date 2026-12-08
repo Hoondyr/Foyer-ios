@@ -1,0 +1,126 @@
+import Core
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class SeriesDetailModel {
+    public private(set) var series: Loadable<Series> = .idle
+    public private(set) var episodesBySeason: [Int: [Episode]] = [:]
+    public private(set) var files: [Int: EpisodeFile] = [:]
+    public var lastActionError: APIError?
+
+    @ObservationIgnored public let seriesID: Int
+    @ObservationIgnored public let client: any SonarrServicing
+
+    public init(seriesID: Int, client: any SonarrServicing) {
+        self.seriesID = seriesID
+        self.client = client
+    }
+
+    /// Newest season first, specials (season 0) last.
+    public var seasonOrder: [Int] {
+        let numbers = Set((series.value?.seasons.map(\.seasonNumber) ?? []) + episodesBySeason.keys)
+        return numbers.sorted { lhs, rhs in
+            if lhs == 0 { return false }
+            if rhs == 0 { return true }
+            return lhs > rhs
+        }
+    }
+
+    public func load() async {
+        let previous = series.value
+        series = .loading(previous: previous)
+        do {
+            async let seriesTask = client.series(id: seriesID)
+            async let episodesTask = client.episodes(seriesID: seriesID)
+            async let filesTask = client.episodeFiles(seriesID: seriesID)
+            let (loaded, episodes, episodeFiles) = try await (seriesTask, episodesTask, filesTask)
+            episodesBySeason = Dictionary(grouping: episodes, by: \.seasonNumber).mapValues { $0.sorted { $0.episodeNumber < $1.episodeNumber } }
+            files = Dictionary(episodeFiles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            series = .loaded(loaded)
+        } catch let error as APIError {
+            series = .failed(error, previous: previous)
+        } catch {
+            series = .failed(.unreachable(error.localizedDescription), previous: previous)
+        }
+    }
+
+    public func toggleSeriesMonitored() async {
+        guard let current = series.value else { return }
+        let target = !current.monitored
+        series = .loaded(with(current) { $0.monitored = target })
+        do {
+            try await client.setSeriesMonitored(id: seriesID, target)
+        } catch {
+            series = .loaded(current)
+            lastActionError = error
+        }
+    }
+
+    public func toggleSeason(_ number: Int) async {
+        guard let current = series.value, let season = current.seasons.first(where: { $0.seasonNumber == number }) else { return }
+        let target = !season.monitored
+        let previousEpisodes = episodesBySeason[number]
+        series = .loaded(with(current) { series in
+            if let index = series.seasons.firstIndex(where: { $0.seasonNumber == number }) {
+                series.seasons[index].monitored = target
+            }
+        })
+        episodesBySeason[number] = previousEpisodes?.map { with($0) { $0.monitored = target } }
+        do {
+            try await client.setSeasonMonitored(seriesID: seriesID, season: number, target)
+        } catch {
+            series = .loaded(current)
+            episodesBySeason[number] = previousEpisodes
+            lastActionError = error
+        }
+    }
+
+    public func toggleEpisode(_ id: Int) async {
+        guard let (season, index) = locate(id), let episode = episodesBySeason[season]?[index] else { return }
+        let target = !episode.monitored
+        episodesBySeason[season]?[index].monitored = target
+        do {
+            try await client.setEpisodesMonitored(ids: [id], target)
+        } catch {
+            episodesBySeason[season]?[index].monitored = episode.monitored
+            lastActionError = error
+        }
+    }
+
+    public func searchMonitored() async {
+        do { try await client.searchSeries(id: seriesID) } catch { lastActionError = error }
+    }
+
+    public func searchSeason(_ number: Int) async {
+        do { try await client.searchSeason(seriesID: seriesID, season: number) } catch { lastActionError = error }
+    }
+
+    public func searchEpisode(_ id: Int) async {
+        do { try await client.searchEpisodes(ids: [id]) } catch { lastActionError = error }
+    }
+
+    public func delete(deleteFiles: Bool) async -> Bool {
+        do {
+            try await client.deleteSeries(id: seriesID, deleteFiles: deleteFiles)
+            return true
+        } catch {
+            lastActionError = error
+            return false
+        }
+    }
+
+    private func locate(_ episodeID: Int) -> (Int, Int)? {
+        for (season, episodes) in episodesBySeason {
+            if let index = episodes.firstIndex(where: { $0.id == episodeID }) { return (season, index) }
+        }
+        return nil
+    }
+}
+
+func with<T>(_ value: T, _ change: (inout T) -> Void) -> T {
+    var copy = value
+    change(&copy)
+    return copy
+}

@@ -1,0 +1,279 @@
+import Core
+import LibraryManagerCore
+import SharedUI
+import SonarrCore
+import SwiftUI
+
+struct SeriesDetailScreen: View {
+    let session: SonarrSession
+    let onChange: (Series) -> Void
+    let onDelete: () -> Void
+
+    @State private var model: SeriesDetailModel
+    @State private var expanded: Set<Int> = []
+    @State private var showFullOverview = false
+    @State private var confirmDelete = false
+    @State private var successTick = 0
+    @Environment(\.dismiss) private var dismiss
+
+    init(seriesID: Int, session: SonarrSession, onChange: @escaping (Series) -> Void, onDelete: @escaping () -> Void) {
+        self.session = session
+        self.onChange = onChange
+        self.onDelete = onDelete
+        _model = State(initialValue: SeriesDetailModel(seriesID: seriesID, client: session.client))
+    }
+
+    var body: some View {
+        LoadableView(model.series, isEmpty: { _ in false }, emptyTitle: "", retry: { await model.load() }) { series in
+            List {
+                Section {
+                    header(series)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+
+                ForEach(model.seasonOrder, id: \.self) { number in
+                    Section {
+                        DisclosureGroup(isExpanded: binding(for: number)) {
+                            ForEach(model.episodesBySeason[number] ?? []) { episode in
+                                EpisodeRow(episode: episode, file: episode.episodeFileId.flatMap { model.files[$0] })
+                                    .swipeActions(edge: .leading) {
+                                        Button(episode.monitored ? "Unmonitor" : "Monitor", systemImage: episode.monitored ? "bookmark.slash" : "bookmark") {
+                                            Task { await run { await model.toggleEpisode(episode.id) } }
+                                        }
+                                        .tint(.orange)
+                                    }
+                                    .swipeActions(edge: .trailing) {
+                                        Button("Search", systemImage: "magnifyingglass") {
+                                            Task { await run { await model.searchEpisode(episode.id) } }
+                                        }
+                                        .tint(.blue)
+                                    }
+                                    .contextMenu {
+                                        Button(episode.monitored ? "Unmonitor" : "Monitor", systemImage: "bookmark") {
+                                            Task { await run { await model.toggleEpisode(episode.id) } }
+                                        }
+                                        Button("Search", systemImage: "magnifyingglass") {
+                                            Task { await run { await model.searchEpisode(episode.id) } }
+                                        }
+                                    }
+                            }
+                        } label: {
+                            SeasonHeader(
+                                number: number,
+                                season: series.seasons.first { $0.seasonNumber == number },
+                                episodes: model.episodesBySeason[number] ?? [],
+                                toggle: { Task { await run { await model.toggleSeason(number) } } }
+                            )
+                            .swipeActions(edge: .trailing) {
+                                Button("Search Season", systemImage: "magnifyingglass") {
+                                    Task { await run { await model.searchSeason(number) } }
+                                }
+                                .tint(.blue)
+                            }
+                            .contextMenu {
+                                Button("Search Season", systemImage: "magnifyingglass") {
+                                    Task { await run { await model.searchSeason(number) } }
+                                }
+                                Button("Toggle Monitoring", systemImage: "bookmark") {
+                                    Task { await run { await model.toggleSeason(number) } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+        }
+        .refreshable { await model.load() }
+        .navigationTitle(model.series.value?.title ?? "")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let series = model.series.value {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button(series.monitored ? "Unmonitor" : "Monitor", systemImage: series.monitored ? "bookmark.fill" : "bookmark") {
+                        Task { await run { await model.toggleSeriesMonitored() } }
+                    }
+                    Button("Search Monitored", systemImage: "magnifyingglass") {
+                        Task { await run { await model.searchMonitored() } }
+                    }
+                    Menu("More", systemImage: "ellipsis.circle") {
+                        Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.load() } }
+                        Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    }
+                }
+            }
+        }
+        .confirmationDialog("Delete \(model.series.value?.title ?? "series")?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { Task { await delete(files: false) } }
+            Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
+        }
+        .alert("Something Went Wrong", isPresented: Binding(get: { model.lastActionError != nil }, set: { if !$0 { model.lastActionError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(model.lastActionError?.userMessage ?? "")
+        }
+        .sensoryFeedback(.success, trigger: successTick)
+        .onChange(of: model.series.value) { _, series in
+            if let series { onChange(series) }
+        }
+        .task {
+            guard case .idle = model.series else { return }
+            await model.load()
+            if let newest = model.seasonOrder.first { expanded = [newest] }
+        }
+    }
+
+    private func header(_ series: Series) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ZStack(alignment: .bottomLeading) {
+                BackdropView(source: CoverImages.source(series.images, type: .fanart, connection: session.connection), height: 220)
+                    .overlay(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
+                HStack(alignment: .bottom, spacing: 14) {
+                    PosterView(source: CoverImages.source(series.images, type: .poster, connection: session.connection), width: 96)
+                        .shadow(radius: 6)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(series.title).font(.title2.bold()).lineLimit(2)
+                        Text(facts(series)).font(.subheadline).lineLimit(2)
+                    }
+                    .foregroundStyle(.white)
+                }
+                .padding(16)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+            if let overview = series.overview, !overview.isEmpty {
+                Text(overview)
+                    .font(.callout)
+                    .lineLimit(showFullOverview ? nil : 4)
+                    .onTapGesture { withAnimation { showFullOverview.toggle() } }
+                    .padding(.horizontal, 4)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func facts(_ series: Series) -> String {
+        var parts: [String] = []
+        if let year = series.year { parts.append(String(year)) }
+        parts.append(series.status.label)
+        if let network = series.network { parts.append(network) }
+        if let size = series.statistics?.sizeOnDisk, size > 0 { parts.append(size.formatted(.byteCount(style: .file))) }
+        return parts.joined(separator: " · ")
+    }
+
+    private func binding(for season: Int) -> Binding<Bool> {
+        Binding(
+            get: { expanded.contains(season) },
+            set: { isExpanded in if isExpanded { expanded.insert(season) } else { expanded.remove(season) } }
+        )
+    }
+
+    private func run(_ action: () async -> Void) async {
+        model.lastActionError = nil
+        await action()
+        if model.lastActionError == nil { successTick += 1 }
+    }
+
+    private func delete(files: Bool) async {
+        if await model.delete(deleteFiles: files) {
+            onDelete()
+            dismiss()
+        }
+    }
+}
+
+private struct SeasonHeader: View {
+    let number: Int
+    let season: Season?
+    let episodes: [Episode]
+    let toggle: () -> Void
+
+    private var counts: (files: Int, total: Int) {
+        if let stats = season?.statistics { return (stats.episodeFileCount, stats.episodeCount) }
+        let aired = episodes.filter { ($0.airDateUtc ?? .distantFuture) <= .now }
+        return (aired.filter(\.hasFile).count, aired.count)
+    }
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(number == 0 ? "Specials" : "Season \(number)").font(.headline)
+                Text("\(counts.files) of \(counts.total) episodes")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let season {
+                Button(season.monitored ? "Unmonitor season" : "Monitor season", systemImage: season.monitored ? "bookmark.fill" : "bookmark.slash", action: toggle)
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(season.monitored ? Color.orange : Color.secondary)
+                    .buttonStyle(.borderless)
+            }
+        }
+    }
+}
+
+struct EpisodeRow: View {
+    let episode: Episode
+    let file: EpisodeFile?
+
+    private enum FileState {
+        case downloaded(String), missing, unaired, unmonitored
+    }
+
+    private var state: FileState {
+        if episode.hasFile {
+            let detail = file.map { "\($0.qualityName) · \($0.size.formatted(.byteCount(style: .file)))" } ?? "Downloaded"
+            return .downloaded(detail)
+        }
+        guard let airDate = episode.airDateUtc, airDate <= .now else { return .unaired }
+        return episode.monitored ? .missing : .unmonitored
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text("\(episode.episodeNumber)")
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 22, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(episode.title ?? "TBA").lineLimit(2)
+                HStack(spacing: 6) {
+                    if let airDate = episode.airDateUtc {
+                        Text(airDate, format: .dateTime.day().month().year())
+                    }
+                    statusText
+                }
+                .font(.caption)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: episode.monitored ? "bookmark.fill" : "bookmark.slash")
+                .font(.caption)
+                .foregroundStyle(episode.monitored ? Color.orange : Color.secondary)
+                .accessibilityLabel(episode.monitored ? "Monitored" : "Not monitored")
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var statusText: some View {
+        switch state {
+        case let .downloaded(detail): Text(detail).foregroundStyle(.green)
+        case .missing: Text("Missing").foregroundStyle(.red)
+        case .unaired: Text("Unaired").foregroundStyle(.secondary)
+        case .unmonitored: Text("Unmonitored").foregroundStyle(.tertiary)
+        }
+    }
+}
+
+extension SeriesStatus {
+    var label: String {
+        switch self {
+        case .continuing: "Continuing"
+        case .ended: "Ended"
+        case .upcoming: "Upcoming"
+        case .deleted: "Deleted"
+        case .unknown: "Unknown"
+        }
+    }
+}
