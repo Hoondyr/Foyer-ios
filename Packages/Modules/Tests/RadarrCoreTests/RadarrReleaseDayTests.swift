@@ -9,8 +9,10 @@ import Testing
 @Suite struct RadarrReleaseDayTests {
     let host = uniqueHost()
     let secrets = InMemorySecretStore()
-    var instance: ServiceInstance {
-        ServiceInstance(id: UUID(), kindID: "radarr", name: "Radarr", baseURL: URL(string: "https://\(host)/")!)
+    let instance: ServiceInstance
+
+    init() {
+        instance = ServiceInstance(id: UUID(), kindID: "radarr", name: "Radarr", baseURL: URL(string: "https://\(host)/")!)
     }
 
     @Test func releaseDayIsLocalStartOfSameDayAndAllDay() async throws {
