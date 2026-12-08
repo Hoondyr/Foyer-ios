@@ -11,6 +11,8 @@ actor FakeSonarr: SonarrServicing {
     var failure: APIError?
     var holdMonitorCalls = false
     private var heldMonitor: CheckedContinuation<Void, Never>?
+    var holdWrites = false
+    private var heldWrites: [CheckedContinuation<Void, Never>] = []
     private(set) var calls: [String] = []
 
     func set(series: [Series]) { seriesList = series }
@@ -21,6 +23,16 @@ actor FakeSonarr: SonarrServicing {
 
     var hasHeldMonitorCall: Bool { heldMonitor != nil }
     func releaseMonitorCall() { heldMonitor?.resume(); heldMonitor = nil }
+
+    func set(holdWrites: Bool) { self.holdWrites = holdWrites }
+    var heldWriteCount: Int { heldWrites.count }
+    /// Stops holding and lets every held season write continue.
+    func releaseWrites() {
+        holdWrites = false
+        let held = heldWrites
+        heldWrites = []
+        held.forEach { $0.resume() }
+    }
 
     private func record(_ call: String) throws(APIError) {
         calls.append(call)
@@ -41,6 +53,7 @@ actor FakeSonarr: SonarrServicing {
         try record("monitor-series/\(id)/\(monitored)")
     }
     func setSeasonMonitored(seriesID: Int, season: Int, _ monitored: Bool) async throws(APIError) {
+        if holdWrites { await withCheckedContinuation { heldWrites.append($0) } }
         try record("monitor-season/\(season)/\(monitored)")
     }
     func setEpisodesMonitored(ids: [Int], _ monitored: Bool) async throws(APIError) {
