@@ -1,0 +1,148 @@
+import Core
+import Foundation
+import LibraryManagerCore
+
+/// Everything the Sonarr screens need. Views and models depend on this protocol so tests can fake it.
+public protocol SonarrServicing: Sendable {
+    func series() async throws(APIError) -> [Series]
+    func series(id: Int) async throws(APIError) -> Series
+    func episodes(seriesID: Int) async throws(APIError) -> [Episode]
+    func episodeFiles(seriesID: Int) async throws(APIError) -> [EpisodeFile]
+    func setSeriesMonitored(id: Int, _ monitored: Bool) async throws(APIError)
+    func setSeasonMonitored(seriesID: Int, season: Int, _ monitored: Bool) async throws(APIError)
+    func setEpisodesMonitored(ids: [Int], _ monitored: Bool) async throws(APIError)
+    func searchSeries(id: Int) async throws(APIError)
+    func searchSeason(seriesID: Int, season: Int) async throws(APIError)
+    func searchEpisodes(ids: [Int]) async throws(APIError)
+    func deleteSeries(id: Int, deleteFiles: Bool) async throws(APIError)
+    func lookup(term: String) async throws(APIError) -> [SeriesLookup]
+    func add(_ lookup: SeriesLookup, qualityProfileID: Int, rootFolderPath: String, monitor: MonitorOption, seasonFolder: Bool, searchNow: Bool) async throws(APIError) -> Series
+    func calendar(start: Date, end: Date) async throws(APIError) -> [Episode]
+    func queue() async throws(APIError) -> [SonarrQueueRecord]
+    func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError)
+    func qualityProfiles() async throws(APIError) -> [QualityProfile]
+    func rootFolders() async throws(APIError) -> [RootFolder]
+    func status() async throws(APIError) -> SystemStatus
+}
+
+public struct SonarrClient: SonarrServicing {
+    public let http: HTTPClient
+    public let connection: Connection
+
+    public init(http: HTTPClient, connection: Connection) {
+        self.http = http
+        self.connection = connection
+    }
+
+    private func send<R>(_ endpoint: Endpoint<R>) async throws(APIError) -> R {
+        try await http.send(endpoint, on: connection)
+    }
+
+    public func series() async throws(APIError) -> [Series] {
+        try await send(.json(.get, "api/v3/series"))
+    }
+
+    public func series(id: Int) async throws(APIError) -> Series {
+        try await send(.json(.get, "api/v3/series/\(id)"))
+    }
+
+    public func episodes(seriesID: Int) async throws(APIError) -> [Episode] {
+        try await send(.json(.get, "api/v3/episode", query: [URLQueryItem(name: "seriesId", value: "\(seriesID)")]))
+    }
+
+    public func episodeFiles(seriesID: Int) async throws(APIError) -> [EpisodeFile] {
+        try await send(.json(.get, "api/v3/episodefile", query: [URLQueryItem(name: "seriesId", value: "\(seriesID)")]))
+    }
+
+    public func setSeriesMonitored(id: Int, _ monitored: Bool) async throws(APIError) {
+        try await http.patch("api/v3/series/\(id)", on: connection) { $0["monitored"] = .bool(monitored) }
+    }
+
+    public func setSeasonMonitored(seriesID: Int, season: Int, _ monitored: Bool) async throws(APIError) {
+        try await http.patch("api/v3/series/\(seriesID)", on: connection) { series in
+            guard case let .array(seasons)? = series["seasons"] else { return }
+            series["seasons"] = .array(seasons.map { entry in
+                var entry = entry
+                if entry["seasonNumber"] == .number(Double(season)) { entry["monitored"] = .bool(monitored) }
+                return entry
+            })
+        }
+    }
+
+    public func setEpisodesMonitored(ids: [Int], _ monitored: Bool) async throws(APIError) {
+        let body: JSONValue = .object(["episodeIds": .array(ids.map { .number(Double($0)) }), "monitored": .bool(monitored)])
+        _ = try await send(Endpoint<JSONValue>.raw(.put, "api/v3/episode/monitor", body: body))
+    }
+
+    public func searchSeries(id: Int) async throws(APIError) {
+        _ = try await send(ManagerAPI.command(.object(["name": .string("SeriesSearch"), "seriesId": .number(Double(id))])))
+    }
+
+    public func searchSeason(seriesID: Int, season: Int) async throws(APIError) {
+        _ = try await send(ManagerAPI.command(.object([
+            "name": .string("SeasonSearch"), "seriesId": .number(Double(seriesID)), "seasonNumber": .number(Double(season)),
+        ])))
+    }
+
+    public func searchEpisodes(ids: [Int]) async throws(APIError) {
+        _ = try await send(ManagerAPI.command(.object([
+            "name": .string("EpisodeSearch"), "episodeIds": .array(ids.map { .number(Double($0)) }),
+        ])))
+    }
+
+    public func deleteSeries(id: Int, deleteFiles: Bool) async throws(APIError) {
+        _ = try await send(Endpoint<EmptyResponse>.empty(.delete, "api/v3/series/\(id)", query: [
+            URLQueryItem(name: "deleteFiles", value: deleteFiles ? "true" : "false"),
+        ]))
+    }
+
+    public func lookup(term: String) async throws(APIError) -> [SeriesLookup] {
+        let raw = try await send(Endpoint<JSONValue>.raw(.get, "api/v3/series/lookup", query: [URLQueryItem(name: "term", value: term)]))
+        guard case let .array(items) = raw else { return [] }
+        return items.compactMap { try? SeriesLookup(raw: $0) }
+    }
+
+    public func add(
+        _ lookup: SeriesLookup, qualityProfileID: Int, rootFolderPath: String,
+        monitor: MonitorOption, seasonFolder: Bool, searchNow: Bool
+    ) async throws(APIError) -> Series {
+        var body = lookup.raw
+        body["qualityProfileId"] = .number(Double(qualityProfileID))
+        body["rootFolderPath"] = .string(rootFolderPath)
+        body["monitored"] = .bool(monitor != .none)
+        body["seasonFolder"] = .bool(seasonFolder)
+        body["addOptions"] = .object([
+            "monitor": .string(monitor.rawValue),
+            "searchForMissingEpisodes": .bool(searchNow),
+            "searchForCutoffUnmetEpisodes": .bool(false),
+        ])
+        return try await send(.json(.post, "api/v3/series", body: body))
+    }
+
+    public func calendar(start: Date, end: Date) async throws(APIError) -> [Episode] {
+        try await send(.json(.get, "api/v3/calendar", query: [
+            URLQueryItem(name: "start", value: start.formatted(.iso8601)),
+            URLQueryItem(name: "end", value: end.formatted(.iso8601)),
+            URLQueryItem(name: "includeSeries", value: "true"),
+            URLQueryItem(name: "unmonitored", value: "false"),
+        ]))
+    }
+
+    public func queue() async throws(APIError) -> [SonarrQueueRecord] {
+        let page: QueuePage<SonarrQueueRecord> = try await send(.json(.get, "api/v3/queue", query: [
+            URLQueryItem(name: "page", value: "1"),
+            URLQueryItem(name: "pageSize", value: "500"),
+            URLQueryItem(name: "includeSeries", value: "true"),
+            URLQueryItem(name: "includeEpisode", value: "true"),
+        ]))
+        return page.records
+    }
+
+    public func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) {
+        _ = try await send(ManagerAPI.deleteQueueItem(id: id, blocklist: blocklist))
+    }
+
+    public func qualityProfiles() async throws(APIError) -> [QualityProfile] { try await send(ManagerAPI.qualityProfiles()) }
+    public func rootFolders() async throws(APIError) -> [RootFolder] { try await send(ManagerAPI.rootFolders()) }
+    public func status() async throws(APIError) -> SystemStatus { try await send(ManagerAPI.systemStatus()) }
+}

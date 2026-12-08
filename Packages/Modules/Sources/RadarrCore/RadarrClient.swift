@@ -1,0 +1,95 @@
+import Core
+import Foundation
+import LibraryManagerCore
+
+public protocol RadarrServicing: Sendable {
+    func movies() async throws(APIError) -> [Movie]
+    func movie(id: Int) async throws(APIError) -> Movie
+    func setMovieMonitored(id: Int, _ monitored: Bool) async throws(APIError)
+    func searchMovie(id: Int) async throws(APIError)
+    func deleteMovie(id: Int, deleteFiles: Bool) async throws(APIError)
+    func lookup(term: String) async throws(APIError) -> [MovieLookup]
+    func add(_ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String, minimumAvailability: MinimumAvailability, searchNow: Bool) async throws(APIError) -> Movie
+    func calendar(start: Date, end: Date) async throws(APIError) -> [Movie]
+    func queue() async throws(APIError) -> [RadarrQueueRecord]
+    func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError)
+    func qualityProfiles() async throws(APIError) -> [QualityProfile]
+    func rootFolders() async throws(APIError) -> [RootFolder]
+    func status() async throws(APIError) -> SystemStatus
+}
+
+public struct RadarrClient: RadarrServicing {
+    public let http: HTTPClient
+    public let connection: Connection
+
+    public init(http: HTTPClient, connection: Connection) {
+        self.http = http
+        self.connection = connection
+    }
+
+    private func send<R>(_ endpoint: Endpoint<R>) async throws(APIError) -> R {
+        try await http.send(endpoint, on: connection)
+    }
+
+    public func movies() async throws(APIError) -> [Movie] { try await send(.json(.get, "api/v3/movie")) }
+
+    public func movie(id: Int) async throws(APIError) -> Movie { try await send(.json(.get, "api/v3/movie/\(id)")) }
+
+    public func setMovieMonitored(id: Int, _ monitored: Bool) async throws(APIError) {
+        try await http.patch("api/v3/movie/\(id)", on: connection) { $0["monitored"] = .bool(monitored) }
+    }
+
+    public func searchMovie(id: Int) async throws(APIError) {
+        _ = try await send(ManagerAPI.command(.object(["name": .string("MoviesSearch"), "movieIds": .array([.number(Double(id))])])))
+    }
+
+    public func deleteMovie(id: Int, deleteFiles: Bool) async throws(APIError) {
+        _ = try await send(Endpoint<EmptyResponse>.empty(.delete, "api/v3/movie/\(id)", query: [
+            URLQueryItem(name: "deleteFiles", value: deleteFiles ? "true" : "false"),
+        ]))
+    }
+
+    public func lookup(term: String) async throws(APIError) -> [MovieLookup] {
+        let raw = try await send(Endpoint<JSONValue>.raw(.get, "api/v3/movie/lookup", query: [URLQueryItem(name: "term", value: term)]))
+        guard case let .array(items) = raw else { return [] }
+        return items.compactMap { try? MovieLookup(raw: $0) }
+    }
+
+    public func add(
+        _ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String,
+        minimumAvailability: MinimumAvailability, searchNow: Bool
+    ) async throws(APIError) -> Movie {
+        var body = lookup.raw
+        body["qualityProfileId"] = .number(Double(qualityProfileID))
+        body["rootFolderPath"] = .string(rootFolderPath)
+        body["monitored"] = .bool(true)
+        body["minimumAvailability"] = .string(minimumAvailability.rawValue)
+        body["addOptions"] = .object(["searchForMovie": .bool(searchNow)])
+        return try await send(.json(.post, "api/v3/movie", body: body))
+    }
+
+    public func calendar(start: Date, end: Date) async throws(APIError) -> [Movie] {
+        try await send(.json(.get, "api/v3/calendar", query: [
+            URLQueryItem(name: "start", value: start.formatted(.iso8601)),
+            URLQueryItem(name: "end", value: end.formatted(.iso8601)),
+            URLQueryItem(name: "unmonitored", value: "false"),
+        ]))
+    }
+
+    public func queue() async throws(APIError) -> [RadarrQueueRecord] {
+        let page: QueuePage<RadarrQueueRecord> = try await send(.json(.get, "api/v3/queue", query: [
+            URLQueryItem(name: "page", value: "1"),
+            URLQueryItem(name: "pageSize", value: "500"),
+            URLQueryItem(name: "includeMovie", value: "true"),
+        ]))
+        return page.records
+    }
+
+    public func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) {
+        _ = try await send(ManagerAPI.deleteQueueItem(id: id, blocklist: blocklist))
+    }
+
+    public func qualityProfiles() async throws(APIError) -> [QualityProfile] { try await send(ManagerAPI.qualityProfiles()) }
+    public func rootFolders() async throws(APIError) -> [RootFolder] { try await send(ManagerAPI.rootFolders()) }
+    public func status() async throws(APIError) -> SystemStatus { try await send(ManagerAPI.systemStatus()) }
+}
