@@ -1,0 +1,95 @@
+import Core
+import Foundation
+import LibraryManagerCore
+import TestSupport
+import Testing
+@testable import RadarrCore
+
+@Suite struct RadarrClientTests {
+    let host = uniqueHost()
+    var client: RadarrClient {
+        RadarrClient(
+            http: HTTPClient(session: StubURLProtocol.session()),
+            connection: Connection(baseURL: URL(string: "https://\(host)/radarr/")!, apiKey: "k")
+        )
+    }
+
+    func load(_ name: String) throws -> Data { try fixture(name, in: .module) }
+
+    func body(_ key: String) throws -> JSONValue {
+        try JSONDecoder().decode(JSONValue.self, from: try #require(StubURLProtocol.lastBody(host: host, key)))
+    }
+
+    @Test func decodesMoviesFixture() async throws {
+        StubURLProtocol.route(host: host, ["GET /radarr/api/v3/movie": .json(try load("movie"))])
+        let movies = try await client.movies()
+        #expect(movies.count == 2)
+        let dune = movies[0]
+        #expect(dune.movieFile?.qualityName == "Bluray-1080p")
+        #expect(dune.sizeOnDisk == 9_019_431_321)
+        #expect(dune.digitalRelease != nil)
+        #expect(movies[1].status == .announced)
+        #expect(movies[1].images.isEmpty)
+        #expect(movies[1].movieFile == nil)
+    }
+
+    @Test func updateMonitoredPreservesUnknownFields() async throws {
+        StubURLProtocol.route(host: host, [
+            "GET /radarr/api/v3/movie/7": .json(try load("movie-7")),
+            "PUT /radarr/api/v3/movie/7": .json(try load("movie-7")),
+        ])
+        try await client.setMovieMonitored(id: 7, false)
+        let sent = try body("PUT /radarr/api/v3/movie/7")
+        #expect(sent["monitored"] == .bool(false))
+        #expect(sent["tags"] == .array([.number(1)]))
+        #expect(sent["minimumAvailability"] == .string("released"))
+        #expect(sent["path"] == .string("/movies/Dune Part Two (2024)"))
+    }
+
+    @Test func addSendsLookupPlusOptions() async throws {
+        StubURLProtocol.route(host: host, [
+            "GET /radarr/api/v3/movie/lookup": .json(try load("lookup")),
+            "POST /radarr/api/v3/movie": .json(try load("movie-7"), status: 201),
+        ])
+        let arrival = try #require(try await client.lookup(term: "arrival").first { $0.tmdbId == 329_865 })
+        _ = try await client.add(arrival, qualityProfileID: 4, rootFolderPath: "/movies/", minimumAvailability: .released, searchNow: true)
+        let sent = try body("POST /radarr/api/v3/movie")
+        #expect(sent["tmdbId"] == .number(329_865))
+        #expect(sent["titleSlug"] == .string("arrival-329865"))
+        #expect(sent["qualityProfileId"] == .number(4))
+        #expect(sent["rootFolderPath"] == .string("/movies/"))
+        #expect(sent["monitored"] == .bool(true))
+        #expect(sent["minimumAvailability"] == .string("released"))
+        #expect(sent["addOptions"]?["searchForMovie"] == .bool(true))
+    }
+
+    @Test func lookupMarksExistingMovie() async throws {
+        StubURLProtocol.route(host: host, ["GET /radarr/api/v3/movie/lookup": .json(try load("lookup"))])
+        #expect(try await client.lookup(term: "x").map(\.existingID) == [7, nil])
+    }
+
+    @Test func searchMoviePostsCommand() async throws {
+        StubURLProtocol.route(host: host, ["POST /radarr/api/v3/command": .json(Data("{}".utf8), status: 201)])
+        try await client.searchMovie(id: 7)
+        #expect(try body("POST /radarr/api/v3/command") == .object(["name": .string("MoviesSearch"), "movieIds": .array([.number(7)])]))
+    }
+
+    @Test func calendarAndQueueDecode() async throws {
+        StubURLProtocol.route(host: host, [
+            "GET /radarr/api/v3/calendar": .json(try load("calendar")),
+            "GET /radarr/api/v3/queue": .json(try load("queue")),
+        ])
+        let start = try Date("2026-12-08T00:00:00Z", strategy: .iso8601)
+        #expect(try await client.calendar(start: start, end: start.addingTimeInterval(30 * 86_400)).first?.title == "Soon")
+        let queue = try await client.queue()
+        #expect(queue.first?.movie?.title == "Soon")
+        let url = try #require(StubURLProtocol.requests(for: host).last?.url)
+        #expect(url.query?.contains("includeMovie=true") == true)
+    }
+
+    @Test func deleteMoviePassesDeleteFiles() async throws {
+        StubURLProtocol.route(host: host, ["DELETE /radarr/api/v3/movie/7": .json(Data())])
+        try await client.deleteMovie(id: 7, deleteFiles: false)
+        #expect(StubURLProtocol.requests(for: host).last?.url?.query == "deleteFiles=false")
+    }
+}
