@@ -1,0 +1,19 @@
+import Foundation
+
+/// One configured server. The API key is not stored here; it lives in a `SecretStore`
+/// under `id.uuidString`. Add new fields as optionals so saved data keeps decoding.
+public struct ServiceInstance: Codable, Hashable, Sendable, Identifiable {
+    public var id: UUID
+    public var kindID: String
+    public var name: String
+    public var baseURL: URL
+    public var isEnabled: Bool
+
+    public init(id: UUID = UUID(), kindID: String, name: String, baseURL: URL, isEnabled: Bool = true) {
+        self.id = id
+        self.kindID = kindID
+        self.name = name
+        self.baseURL = baseURL
+        self.isEnabled = isEnabled
+    }
+}
