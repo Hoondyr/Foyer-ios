@@ -5,36 +5,36 @@ import FoundationNetworking
 
 /// Serves canned responses to URLSessions built with `StubURLProtocol.session()`.
 /// Handlers are keyed by host so tests can run in parallel: give each test its own host.
-final class StubURLProtocol: URLProtocol, @unchecked Sendable {
-    enum Reply {
+public final class StubURLProtocol: URLProtocol, @unchecked Sendable {
+    public enum Reply {
         case response(status: Int, body: Data, headers: [String: String] = [:])
         case failure(URLError)
     }
 
-    typealias Handler = @Sendable (URLRequest) -> Reply
+    public typealias Handler = @Sendable (URLRequest) -> Reply
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var handlers: [String: Handler] = [:]
     nonisolated(unsafe) private static var requests: [String: [URLRequest]] = [:]
 
-    static func register(host: String, handler: @escaping Handler) {
+    public static func register(host: String, handler: @escaping Handler) {
         lock.withLock { handlers[host] = handler; requests[host] = [] }
     }
 
-    static func requests(for host: String) -> [URLRequest] {
+    public static func requests(for host: String) -> [URLRequest] {
         lock.withLock { requests[host] ?? [] }
     }
 
-    static func session() -> URLSession {
+    public static func session() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubURLProtocol.self]
         return URLSession(configuration: config)
     }
 
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override public class func canInit(with request: URLRequest) -> Bool { true }
+    override public class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
-    override func startLoading() {
+    override public func startLoading() {
         let host = request.url?.host ?? ""
         var recorded = request
         if recorded.httpBody == nil, let stream = request.httpBodyStream {
@@ -59,7 +59,7 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         }
     }
 
-    override func stopLoading() {}
+    override public func stopLoading() {}
 
     private static func readAll(_ stream: InputStream) -> Data {
         stream.open()
@@ -76,4 +76,31 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
 }
 
 /// A unique host per test, so stub handlers never collide.
-func uniqueHost() -> String { "t\(UUID().uuidString.prefix(8).lowercased()).test" }
+public func uniqueHost() -> String { "t\(UUID().uuidString.prefix(8).lowercased()).test" }
+
+/// Loads a JSON fixture from a test bundle.
+public func fixture(_ name: String, in bundle: Bundle) throws -> Data {
+    guard let url = bundle.url(forResource: name, withExtension: "json", subdirectory: "Fixtures") else {
+        throw CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: "Fixtures/\(name).json"])
+    }
+    return try Data(contentsOf: url)
+}
+
+extension StubURLProtocol {
+    /// Serves replies keyed by "METHOD /path" (query ignored); anything else gets a 404.
+    public static func route(host: String, _ routes: [String: Reply]) {
+        register(host: host) { request in
+            let key = "\(request.httpMethod ?? "GET") \(request.url?.path ?? "")"
+            return routes[key] ?? .response(status: 404, body: Data())
+        }
+    }
+
+    /// The JSON body of the last request matching "METHOD /path".
+    public static func lastBody(host: String, _ key: String) -> Data? {
+        requests(for: host).last { "\($0.httpMethod ?? "GET") \($0.url?.path ?? "")" == key }?.httpBody
+    }
+}
+
+extension StubURLProtocol.Reply {
+    public static func json(_ data: Data, status: Int = 200) -> Self { .response(status: status, body: data) }
+}
