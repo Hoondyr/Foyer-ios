@@ -49,6 +49,11 @@ struct SonarrLibraryRoot: View {
     @AppStorage("sonarr.selectedInstance") private var selectedID = ""
     @State private var session: SonarrSession?
     @State private var error: APIError?
+    @Environment(AppEnvironment.self) private var environment
+
+    private var loadKey: InstanceLoadKey {
+        InstanceLoadKey(instance: instance, revision: environment.instances.revision)
+    }
 
     private var instance: ServiceInstance {
         instances.first { $0.id.uuidString == selectedID } ?? instances[0]
@@ -59,7 +64,7 @@ struct SonarrLibraryRoot: View {
             Group {
                 if let session {
                     SeriesListScreen(session: session)
-                        .id(instance.id)
+                        .id(loadKey)
                 } else if let error {
                     ContentUnavailableView("Can't Open \(instance.name)", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
                 } else {
@@ -78,7 +83,7 @@ struct SonarrLibraryRoot: View {
                 }
             }
         }
-        .task(id: instance) {
+        .task(id: loadKey) {
             session = nil
             error = nil
             do throws(APIError) {

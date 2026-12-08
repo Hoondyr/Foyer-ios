@@ -12,6 +12,7 @@ public final class MovieLibraryModel {
     public var lastActionError: APIError?
 
     @ObservationIgnored public let client: any RadarrServicing
+    @ObservationIgnored private let writes = SerialQueue()
 
     public init(client: any RadarrServicing) {
         self.client = client
@@ -27,11 +28,15 @@ public final class MovieLibraryModel {
         do {
             state = .loaded(try await client.movies())
         } catch {
-            state = .failed(error, previous: previous)
+            state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }
     }
 
     public func toggleMonitored(_ id: Int) async {
+        await writes.run { await self.performToggleMonitored(id) }
+    }
+
+    private func performToggleMonitored(_ id: Int) async {
         guard let current = state.value?.first(where: { $0.id == id }) else { return }
         let target = !current.monitored
         update(id) { $0.monitored = target }
@@ -79,6 +84,7 @@ public final class MovieDetailModel {
 
     @ObservationIgnored public let movieID: Int
     @ObservationIgnored public let client: any RadarrServicing
+    @ObservationIgnored private let writes = SerialQueue()
 
     public init(movieID: Int, client: any RadarrServicing) {
         self.movieID = movieID
@@ -91,11 +97,15 @@ public final class MovieDetailModel {
         do {
             movie = .loaded(try await client.movie(id: movieID))
         } catch {
-            movie = .failed(error, previous: previous)
+            movie = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }
     }
 
     public func toggleMonitored() async {
+        await writes.run { await self.performToggleMonitored() }
+    }
+
+    private func performToggleMonitored() async {
         guard var current = movie.value else { return }
         let original = current
         current.monitored.toggle()

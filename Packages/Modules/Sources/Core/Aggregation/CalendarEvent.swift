@@ -11,10 +11,12 @@ public struct CalendarEvent: Identifiable, Hashable, Sendable {
     public let hasFile: Bool
     public let instanceID: UUID
     public let kindID: String
+    /// A release day rather than a time (show no time of day).
+    public let isAllDay: Bool
 
     public init(
         id: String, date: Date, title: String, subtitle: String?, detail: String?,
-        poster: ImageSource?, hasFile: Bool, instanceID: UUID, kindID: String
+        poster: ImageSource?, hasFile: Bool, instanceID: UUID, kindID: String, isAllDay: Bool = false
     ) {
         self.id = id
         self.date = date
@@ -25,6 +27,7 @@ public struct CalendarEvent: Identifiable, Hashable, Sendable {
         self.hasFile = hasFile
         self.instanceID = instanceID
         self.kindID = kindID
+        self.isAllDay = isAllDay
     }
 }
 

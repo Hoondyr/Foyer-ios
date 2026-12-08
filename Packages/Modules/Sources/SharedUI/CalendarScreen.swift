@@ -67,10 +67,10 @@ public struct CalendarScreen: View {
                 }
             }
             .refreshable { await load() }
-            .task {
-                guard !hasLoaded else { return }
+            .task(id: reloadKey) {
+                let firstLoad = !hasLoaded
                 await load()
-                if let today = visibleDays.first(where: { $0.id >= calendar.startOfDay(for: .now) }) {
+                if firstLoad, let today = visibleDays.first(where: { $0.id >= calendar.startOfDay(for: .now) }) {
                     proxy.scrollTo(today.id, anchor: .top)
                 }
             }
@@ -94,11 +94,18 @@ public struct CalendarScreen: View {
         }
     }
 
+    /// Reload when servers are added, removed, toggled or given a new key.
+    private var reloadKey: [InstanceLoadKey] {
+        environment.enabledInstances().map { InstanceLoadKey(instance: $0, revision: environment.instances.revision) }
+    }
+
     private func load() async {
         let sources = environment.enabledInstances().compactMap { instance in
             environment.registry.module(for: instance.kindID)?.calendarSource(for: instance, context: environment.context)
         }
         let result = await CalendarAggregator.load(sources: sources, range: range, calendar: calendar)
+        // A cancelled load (view gone, key changed) must not replace what is shown.
+        guard !Task.isCancelled else { return }
         days = result.days
         failures = result.failures
         hasLoaded = true
@@ -124,9 +131,11 @@ private struct CalendarEventRow: View {
                     Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 HStack(spacing: 6) {
-                    Text(event.date, format: .dateTime.hour().minute())
+                    if !event.isAllDay {
+                        Text(event.date, format: .dateTime.hour().minute())
+                    }
                     if let detail = event.detail {
-                        Text("·")
+                        if !event.isAllDay { Text("·") }
                         Text(detail).lineLimit(1)
                     }
                 }

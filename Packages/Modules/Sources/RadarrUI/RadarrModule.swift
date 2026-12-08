@@ -47,6 +47,11 @@ struct RadarrLibraryRoot: View {
     @AppStorage("radarr.selectedInstance") private var selectedID = ""
     @State private var session: RadarrSession?
     @State private var error: APIError?
+    @Environment(AppEnvironment.self) private var environment
+
+    private var loadKey: InstanceLoadKey {
+        InstanceLoadKey(instance: instance, revision: environment.instances.revision)
+    }
 
     private var instance: ServiceInstance {
         instances.first { $0.id.uuidString == selectedID } ?? instances[0]
@@ -57,7 +62,7 @@ struct RadarrLibraryRoot: View {
             Group {
                 if let session {
                     MovieListScreen(session: session)
-                        .id(instance.id)
+                        .id(loadKey)
                 } else if let error {
                     ContentUnavailableView("Can't Open \(instance.name)", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
                 } else {
@@ -76,7 +81,7 @@ struct RadarrLibraryRoot: View {
                 }
             }
         }
-        .task(id: instance) {
+        .task(id: loadKey) {
             session = nil
             error = nil
             do throws(APIError) {

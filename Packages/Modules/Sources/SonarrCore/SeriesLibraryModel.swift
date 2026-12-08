@@ -12,6 +12,7 @@ public final class SeriesLibraryModel {
     public var lastActionError: APIError?
 
     @ObservationIgnored public let client: any SonarrServicing
+    @ObservationIgnored private let writes = SerialQueue()
 
     public init(client: any SonarrServicing) {
         self.client = client
@@ -27,11 +28,15 @@ public final class SeriesLibraryModel {
         do {
             state = .loaded(try await client.series())
         } catch {
-            state = .failed(error, previous: previous)
+            state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }
     }
 
     public func toggleMonitored(_ id: Int) async {
+        await writes.run { await self.performToggleMonitored(id) }
+    }
+
+    private func performToggleMonitored(_ id: Int) async {
         guard let current = state.value?.first(where: { $0.id == id }) else { return }
         let target = !current.monitored
         update(id) { $0.monitored = target }

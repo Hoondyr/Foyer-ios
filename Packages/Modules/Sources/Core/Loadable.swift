@@ -8,6 +8,11 @@ public enum Loadable<Value: Sendable>: Sendable {
     case loaded(Value)
     case failed(APIError, previous: Value?)
 
+    /// The state to go back to when a load was cancelled: the last value, or `.idle`.
+    public static func restoring(_ previous: Value?) -> Loadable {
+        previous.map { .loaded($0) } ?? .idle
+    }
+
     public var value: Value? {
         switch self {
         case .idle: nil

@@ -6,11 +6,21 @@ public struct RadarrCalendarSource: CalendarSource {
     public let instance: ServiceInstance
     private let http: HTTPClient
     private let connections: any ConnectionProvider
+    private let calendar: Calendar
 
-    public init(instance: ServiceInstance, http: HTTPClient, connections: any ConnectionProvider) {
+    public init(instance: ServiceInstance, http: HTTPClient, connections: any ConnectionProvider, calendar: Calendar = .current) {
         self.instance = instance
         self.http = http
         self.connections = connections
+        self.calendar = calendar
+    }
+
+    /// Radarr sends release days as UTC midnight. Keep the day, place it at local midnight.
+    private func localDay(_ date: Date) -> Date {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let parts = utc.dateComponents([.year, .month, .day], from: date)
+        return calendar.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day)) ?? date
     }
 
     /// One event per release type (cinema, digital, physical) that falls inside the range.
@@ -24,7 +34,7 @@ public struct RadarrCalendarSource: CalendarSource {
                 ("physical", "Physical Release", movie.physicalRelease),
             ]
             return releases.compactMap { release in
-                guard let date = release.date, range.contains(date) else { return nil }
+                guard let date = release.date.map(localDay), range.contains(date) else { return nil }
                 return CalendarEvent(
                     id: "radarr-\(instance.id.uuidString.lowercased())-movie-\(movie.id)-\(release.key)",
                     date: date,
@@ -34,7 +44,8 @@ public struct RadarrCalendarSource: CalendarSource {
                     poster: CoverImages.source(movie.images, type: .poster, connection: connection),
                     hasFile: movie.hasFile,
                     instanceID: instance.id,
-                    kindID: instance.kindID
+                    kindID: instance.kindID,
+                    isAllDay: true
                 )
             }
         }

@@ -117,10 +117,17 @@ struct MovieDetailScreen: View {
     }
 
     @ViewBuilder
+    private static let releaseDayStyle: Date.FormatStyle = {
+        var style = Date.FormatStyle.dateTime.day().month().year()
+        style.timeZone = TimeZone(identifier: "UTC")!
+        return style
+    }()
+
     private func releaseRow(_ label: String, _ date: Date?) -> some View {
         LabeledContent(label) {
             if let date {
-                Text(date, format: .dateTime.day().month().year())
+                // Release days arrive as UTC midnight; show that day, not the local shift of it.
+                Text(date, format: Self.releaseDayStyle)
             } else {
                 Text("Unknown").foregroundStyle(.tertiary)
             }

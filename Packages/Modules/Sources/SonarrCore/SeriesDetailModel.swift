@@ -12,6 +12,7 @@ public final class SeriesDetailModel {
 
     @ObservationIgnored public let seriesID: Int
     @ObservationIgnored public let client: any SonarrServicing
+    @ObservationIgnored private let writes = SerialQueue()
 
     public init(seriesID: Int, client: any SonarrServicing) {
         self.seriesID = seriesID
@@ -40,13 +41,18 @@ public final class SeriesDetailModel {
             files = Dictionary(episodeFiles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             series = .loaded(loaded)
         } catch let error as APIError {
-            series = .failed(error, previous: previous)
+            series = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         } catch {
-            series = .failed(.unreachable(error.localizedDescription), previous: previous)
+            series = Task.isCancelled || error is CancellationError
+                ? .restoring(previous) : .failed(.unreachable(error.localizedDescription), previous: previous)
         }
     }
 
     public func toggleSeriesMonitored() async {
+        await writes.run { await self.performToggleSeriesMonitored() }
+    }
+
+    private func performToggleSeriesMonitored() async {
         guard let current = series.value else { return }
         let target = !current.monitored
         series = .loaded(with(current) { $0.monitored = target })
@@ -59,6 +65,10 @@ public final class SeriesDetailModel {
     }
 
     public func toggleSeason(_ number: Int) async {
+        await writes.run { await self.performToggleSeason(number) }
+    }
+
+    private func performToggleSeason(_ number: Int) async {
         guard let current = series.value, let season = current.seasons.first(where: { $0.seasonNumber == number }) else { return }
         let target = !season.monitored
         let previousEpisodes = episodesBySeason[number]
@@ -78,6 +88,10 @@ public final class SeriesDetailModel {
     }
 
     public func toggleEpisode(_ id: Int) async {
+        await writes.run { await self.performToggleEpisode(id) }
+    }
+
+    private func performToggleEpisode(_ id: Int) async {
         guard let (season, index) = locate(id), let episode = episodesBySeason[season]?[index] else { return }
         let target = !episode.monitored
         episodesBySeason[season]?[index].monitored = target

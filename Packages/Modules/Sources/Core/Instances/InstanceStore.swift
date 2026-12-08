@@ -7,6 +7,8 @@ import Observation
 @Observable
 public final class InstanceStore {
     public private(set) var instances: [ServiceInstance]
+    /// Bumps on every change, including a new API key, so screens can reload on it.
+    public private(set) var revision = 0
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let secrets: any SecretStore
@@ -55,6 +57,7 @@ public final class InstanceStore {
     }
 
     private func persist() throws {
+        revision += 1
         defaults.set(try JSONEncoder().encode(instances), forKey: key)
     }
 }
