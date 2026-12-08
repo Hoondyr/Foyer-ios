@@ -1,0 +1,67 @@
+import Core
+import Foundation
+import LibraryManagerCore
+@testable import SonarrCore
+
+/// A scriptable SonarrServicing. Set `failure` to make every call throw.
+actor FakeSonarr: SonarrServicing {
+    var seriesList: [Series] = []
+    var episodeList: [Episode] = []
+    var fileList: [EpisodeFile] = []
+    var failure: APIError?
+    var holdMonitorCalls = false
+    private var heldMonitor: CheckedContinuation<Void, Never>?
+    private(set) var calls: [String] = []
+
+    func set(series: [Series]) { seriesList = series }
+    func set(episodes: [Episode]) { episodeList = episodes }
+    func set(files: [EpisodeFile]) { fileList = files }
+    func set(failure: APIError?) { self.failure = failure }
+    func set(holdMonitorCalls: Bool) { self.holdMonitorCalls = holdMonitorCalls }
+
+    var hasHeldMonitorCall: Bool { heldMonitor != nil }
+    func releaseMonitorCall() { heldMonitor?.resume(); heldMonitor = nil }
+
+    private func record(_ call: String) throws(APIError) {
+        calls.append(call)
+        if let failure { throw failure }
+    }
+
+    func series() async throws(APIError) -> [Series] { try record("series"); return seriesList }
+    func series(id: Int) async throws(APIError) -> Series {
+        try record("series/\(id)")
+        guard let match = seriesList.first(where: { $0.id == id }) else { throw .notFound }
+        return match
+    }
+    func episodes(seriesID: Int) async throws(APIError) -> [Episode] { try record("episodes"); return episodeList }
+    func episodeFiles(seriesID: Int) async throws(APIError) -> [EpisodeFile] { try record("files"); return fileList }
+
+    func setSeriesMonitored(id: Int, _ monitored: Bool) async throws(APIError) {
+        if holdMonitorCalls { await withCheckedContinuation { heldMonitor = $0 } }
+        try record("monitor-series/\(id)/\(monitored)")
+    }
+    func setSeasonMonitored(seriesID: Int, season: Int, _ monitored: Bool) async throws(APIError) {
+        try record("monitor-season/\(season)/\(monitored)")
+    }
+    func setEpisodesMonitored(ids: [Int], _ monitored: Bool) async throws(APIError) {
+        try record("monitor-episodes/\(ids)/\(monitored)")
+    }
+    func searchSeries(id: Int) async throws(APIError) { try record("search-series/\(id)") }
+    func searchSeason(seriesID: Int, season: Int) async throws(APIError) { try record("search-season/\(season)") }
+    func searchEpisodes(ids: [Int]) async throws(APIError) { try record("search-episodes/\(ids)") }
+    func deleteSeries(id: Int, deleteFiles: Bool) async throws(APIError) { try record("delete/\(id)/\(deleteFiles)") }
+    func lookup(term: String) async throws(APIError) -> [SeriesLookup] { try record("lookup"); return [] }
+    func add(_ lookup: SeriesLookup, qualityProfileID: Int, rootFolderPath: String, monitor: MonitorOption, seasonFolder: Bool, searchNow: Bool) async throws(APIError) -> Series {
+        try record("add"); return Series(id: 99, title: lookup.title)
+    }
+    func calendar(start: Date, end: Date) async throws(APIError) -> [Episode] { try record("calendar"); return [] }
+    func queue() async throws(APIError) -> [SonarrQueueRecord] { try record("queue"); return [] }
+    func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) { try record("remove-queue") }
+    func qualityProfiles() async throws(APIError) -> [QualityProfile] { try record("profiles"); return [] }
+    func rootFolders() async throws(APIError) -> [RootFolder] { try record("folders"); return [] }
+    func status() async throws(APIError) -> SystemStatus { try record("status"); throw .notFound }
+}
+
+func stats(files: Int, episodes: Int, size: Int64 = 0) -> SeriesStatistics {
+    SeriesStatistics(episodeFileCount: files, episodeCount: episodes, totalEpisodeCount: episodes, sizeOnDisk: size, percentOfEpisodes: 0)
+}
