@@ -1,5 +1,5 @@
 import Testing
-@testable import FoyerCore
+@testable import Core
 
 @Test func packageBuilds() {
     #expect(true)

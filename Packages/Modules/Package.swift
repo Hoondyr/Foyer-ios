@@ -1,0 +1,43 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+// Core targets are Foundation-only and build on Linux, so `swift test` gives a fast loop there.
+// UI targets need SwiftUI/UIKit and are only declared on Apple platforms.
+
+var products: [Product] = [
+    .library(name: "Core", targets: ["Core"]),
+    .library(name: "LibraryManagerCore", targets: ["LibraryManagerCore"]),
+    .library(name: "SonarrCore", targets: ["SonarrCore"]),
+    .library(name: "RadarrCore", targets: ["RadarrCore"]),
+]
+
+var targets: [Target] = [
+    .target(name: "Core"),
+    .target(name: "LibraryManagerCore", dependencies: ["Core"]),
+    .target(name: "SonarrCore", dependencies: ["LibraryManagerCore"]),
+    .target(name: "RadarrCore", dependencies: ["LibraryManagerCore"]),
+    .testTarget(name: "CoreTests", dependencies: ["Core"]),
+]
+
+#if !os(Linux)
+products += [
+    .library(name: "SharedUI", targets: ["SharedUI"]),
+    .library(name: "LibraryManagerUI", targets: ["LibraryManagerUI"]),
+    .library(name: "SonarrUI", targets: ["SonarrUI"]),
+    .library(name: "RadarrUI", targets: ["RadarrUI"]),
+]
+targets += [
+    .target(name: "SharedUI", dependencies: ["Core"]),
+    .target(name: "LibraryManagerUI", dependencies: ["SharedUI", "LibraryManagerCore"]),
+    .target(name: "SonarrUI", dependencies: ["SonarrCore", "LibraryManagerUI"]),
+    .target(name: "RadarrUI", dependencies: ["RadarrCore", "LibraryManagerUI"]),
+]
+#endif
+
+let package = Package(
+    name: "Modules",
+    platforms: [.iOS("27.0")],
+    products: products,
+    targets: targets,
+    swiftLanguageModes: [.v6]
+)

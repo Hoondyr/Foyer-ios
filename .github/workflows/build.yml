@@ -36,11 +36,11 @@ jobs:
           echo "Using $DEST"
           echo "DEST=$DEST" >> "$GITHUB_ENV"
 
-      - name: Test FoyerKit package
-        working-directory: Packages/FoyerKit
+      - name: Test Modules package
+        working-directory: Packages/Modules
         run: |
           set -o pipefail
-          xcodebuild test -scheme FoyerKit-Package -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
+          xcodebuild test -scheme Modules-Package -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
 
       - name: Test app
         run: |

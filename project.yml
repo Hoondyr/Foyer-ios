@@ -11,8 +11,8 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 packages:
-  FoyerKit:
-    path: Packages/FoyerKit
+  Modules:
+    path: Packages/Modules
 targets:
   Foyer:
     type: application
@@ -20,11 +20,11 @@ targets:
     sources:
       - App
     dependencies:
-      - package: FoyerKit
-        product: FoyerUI
-      - package: FoyerKit
+      - package: Modules
+        product: SharedUI
+      - package: Modules
         product: SonarrUI
-      - package: FoyerKit
+      - package: Modules
         product: RadarrUI
     info:
       path: App/Info.plist
