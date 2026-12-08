@@ -63,7 +63,7 @@ public struct AddMediaSearchScreen<Result: Identifiable & Sendable, Row: View, D
             guard !Task.isCancelled else { return }
             isSearching = true
             defer { isSearching = false }
-            do {
+            do throws(APIError) {
                 let found = try await search(trimmed)
                 guard !Task.isCancelled else { return }
                 results = found

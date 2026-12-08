@@ -79,7 +79,7 @@ struct RadarrLibraryRoot: View {
         .task(id: instance) {
             session = nil
             error = nil
-            do {
+            do throws(APIError) {
                 let connection = try await context.connections.connection(for: instance)
                 session = RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection)
             } catch {

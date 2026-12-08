@@ -83,7 +83,7 @@ public struct ActivityScreen: View {
 
     private func remove(_ item: ActivityItem, blocklist: Bool) async {
         guard let source = sources.first(where: { $0.instance.id == item.instanceID }) else { return }
-        do {
+        do throws(APIError) {
             try await source.remove(itemID: item.id, blocklist: blocklist)
             items.removeAll { $0.id == item.id }
             await load()

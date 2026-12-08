@@ -99,7 +99,7 @@ private struct AddMovieDetail: View {
         guard let profile = options.selectedProfileID, let folder = options.selectedFolderPath else { return }
         isAdding = true
         defer { isAdding = false }
-        do {
+        do throws(APIError) {
             let movie = try await session.client.add(
                 lookup, qualityProfileID: profile, rootFolderPath: folder,
                 monitored: options.monitored, minimumAvailability: availability, searchNow: options.searchNow

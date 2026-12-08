@@ -102,7 +102,7 @@ private struct AddSeriesDetail: View {
         guard let profile = options.selectedProfileID, let folder = options.selectedFolderPath else { return }
         isAdding = true
         defer { isAdding = false }
-        do {
+        do throws(APIError) {
             let series = try await session.client.add(
                 lookup, qualityProfileID: profile, rootFolderPath: folder,
                 monitor: options.monitored ? monitor : .none, seasonFolder: seasonFolder, searchNow: options.searchNow
