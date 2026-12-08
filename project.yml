@@ -62,6 +62,8 @@ targets:
       - AppTests
     dependencies:
       - target: Foyer
+      - package: Modules
+        product: SharedUI
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.hoondyr.foyer.tests
