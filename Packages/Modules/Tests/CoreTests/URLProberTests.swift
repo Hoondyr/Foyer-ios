@@ -71,4 +71,12 @@ import TestSupport
         #expect(!result.answered)
         #expect(result.detail.hasPrefix("URL error -1003 after "))
     }
+
+    @Test func probeNeverUsesASavedReply() async throws {
+        // A reply saved at home made the home address look reachable away from home.
+        StubURLProtocol.route(host: host, ["GET /sonarr/ping": .json(Data(#"{"status":"OK"}"#.utf8))])
+        _ = await prober.check(base, timeout: .seconds(2))
+        let request = try #require(StubURLProtocol.requests(for: host).last)
+        #expect(request.cachePolicy == .reloadIgnoringLocalAndRemoteCacheData)
+    }
 }
