@@ -27,4 +27,13 @@ public enum APIError: Error, Hashable, Sendable {
         case .cancelled: "Cancelled"
         }
     }
+
+    /// The message plus what the system reported, for places like Test Connection where the cause matters.
+    public var detailedMessage: String {
+        switch self {
+        case let .unreachable(detail) where !detail.isEmpty: "\(userMessage): \(detail)"
+        case .timedOut: "\(userMessage) (URL error \(URLError.Code.timedOut.rawValue))"
+        default: userMessage
+        }
+    }
 }

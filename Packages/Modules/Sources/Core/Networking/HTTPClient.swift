@@ -81,7 +81,7 @@ public struct HTTPClient: Sendable {
         switch error.code {
         case .timedOut: .timedOut
         case .cancelled: .cancelled
-        default: .unreachable(error.localizedDescription)
+        default: .unreachable("\(error.localizedDescription) (URL error \(error.code.rawValue))")
         }
     }
 

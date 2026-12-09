@@ -214,7 +214,7 @@ public struct InstanceEditor: View {
         do {
             return .success(try await module.testConnection(baseURL: url, apiKey: key, context: context))
         } catch {
-            return .failure(error.userMessage)
+            return .failure(error.detailedMessage)
         }
     }
 
