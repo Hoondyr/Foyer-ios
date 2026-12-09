@@ -55,7 +55,7 @@ struct SeriesDetailScreen: View {
                                     }
                                     .swipeActions(edge: .trailing) {
                                         Button("Search", systemImage: "magnifyingglass") {
-                                            startSearch(episodeCode(episode)) { try await session.client.searchEpisodes(ids: [episode.id]) }
+                                            startSearch(episodeCode(episode)) { () async throws(APIError) -> Int? in try await session.client.searchEpisodes(ids: [episode.id]) }
                                         }
                                         .tint(.blue)
                                         Button("Interactive", systemImage: "list.bullet.rectangle") {
@@ -69,7 +69,7 @@ struct SeriesDetailScreen: View {
                                         }
                                         .disabled(!model.canToggleEpisode(episode.id))
                                         Button("Search", systemImage: "magnifyingglass") {
-                                            startSearch(episodeCode(episode)) { try await session.client.searchEpisodes(ids: [episode.id]) }
+                                            startSearch(episodeCode(episode)) { () async throws(APIError) -> Int? in try await session.client.searchEpisodes(ids: [episode.id]) }
                                         }
                                         Button("Interactive Search", systemImage: "list.bullet.rectangle") {
                                             releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: session.client, series: series, episode: episode))
@@ -87,7 +87,7 @@ struct SeriesDetailScreen: View {
                             )
                             .swipeActions(edge: .trailing) {
                                 Button("Search Season", systemImage: "magnifyingglass") {
-                                    startSearch(number == 0 ? "Specials" : "Season \(number)") { try await session.client.searchSeason(seriesID: series.id, season: number) }
+                                    startSearch(number == 0 ? "Specials" : "Season \(number)") { () async throws(APIError) -> Int? in try await session.client.searchSeason(seriesID: series.id, season: number) }
                                 }
                                 .tint(.blue)
                                 Button("Interactive", systemImage: "list.bullet.rectangle") {
@@ -97,7 +97,7 @@ struct SeriesDetailScreen: View {
                             }
                             .contextMenu {
                                 Button("Search Season", systemImage: "magnifyingglass") {
-                                    startSearch(number == 0 ? "Specials" : "Season \(number)") { try await session.client.searchSeason(seriesID: series.id, season: number) }
+                                    startSearch(number == 0 ? "Specials" : "Season \(number)") { () async throws(APIError) -> Int? in try await session.client.searchSeason(seriesID: series.id, season: number) }
                                 }
                                 Button("Interactive Search", systemImage: "list.bullet.rectangle") {
                                     releaseSearch = ReleaseSearchRequest(SeasonReleaseSearch(client: session.client, series: series, season: number))
@@ -123,7 +123,7 @@ struct SeriesDetailScreen: View {
                         Task { await run { await model.toggleSeriesMonitored() } }
                     }
                     Button("Search Monitored", systemImage: "magnifyingglass") {
-                        startSearch(series.title) { try await session.client.searchSeries(id: series.id) }
+                        startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
                         Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.load() } }

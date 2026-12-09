@@ -59,7 +59,7 @@ struct MovieDetailScreen: View {
                         Task { await run { await model.toggleMonitored() } }
                     }
                     Button("Search", systemImage: "magnifyingglass") {
-                        startSearch(movie.title) { try await session.client.searchMovie(id: movie.id) }
+                        startSearch(movie.title) { () async throws(APIError) -> Int? in try await session.client.searchMovie(id: movie.id) }
                     }
                     Button("Interactive Search", systemImage: "list.bullet.rectangle") {
                         releaseSearch = ReleaseSearchRequest(MovieReleaseSearch(client: session.client, movie: movie))

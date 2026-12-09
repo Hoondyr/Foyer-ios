@@ -37,7 +37,7 @@ struct MovieListScreen: View {
                 .swipeActions(edge: .trailing) {
                     Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = movie }
                     Button("Search", systemImage: "magnifyingglass") {
-                        startSearch(movie.title) { try await session.client.searchMovie(id: movie.id) }
+                        startSearch(movie.title) { () async throws(APIError) -> Int? in try await session.client.searchMovie(id: movie.id) }
                     }
                     .tint(.blue)
                 }
@@ -46,7 +46,7 @@ struct MovieListScreen: View {
                         Task { await run { await model.toggleMonitored(movie.id) } }
                     }
                     Button("Search", systemImage: "magnifyingglass") {
-                        startSearch(movie.title) { try await session.client.searchMovie(id: movie.id) }
+                        startSearch(movie.title) { () async throws(APIError) -> Int? in try await session.client.searchMovie(id: movie.id) }
                     }
                     Divider()
                     Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = movie }

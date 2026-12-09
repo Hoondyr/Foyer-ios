@@ -37,7 +37,7 @@ struct SeriesListScreen: View {
                 .swipeActions(edge: .trailing) {
                     Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = series }
                     Button("Search", systemImage: "magnifyingglass") {
-                        startSearch(series.title) { try await session.client.searchSeries(id: series.id) }
+                        startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
                     }
                     .tint(.blue)
                 }
@@ -46,7 +46,7 @@ struct SeriesListScreen: View {
                         Task { await run { await model.toggleMonitored(series.id) } }
                     }
                     Button("Search Monitored Episodes", systemImage: "magnifyingglass") {
-                        startSearch(series.title) { try await session.client.searchSeries(id: series.id) }
+                        startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
                     }
                     Divider()
                     Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = series }
