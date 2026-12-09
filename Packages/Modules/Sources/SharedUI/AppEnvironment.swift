@@ -27,9 +27,9 @@ public final class AppEnvironment {
     public static func live(modules: [any ServiceModule]) -> AppEnvironment {
         let secrets = KeychainStore()
         let relay = RouteRelay()
-        let failover = FailoverConnectionProvider(secrets: secrets, prober: HTTPProber()) { id, url in
+        let failover = FailoverConnectionProvider(secrets: secrets, prober: HTTPProber(), onRouteChange: { id, url in
             Task { @MainActor in relay.environment?.routeChanged(id, to: url) }
-        }
+        })
         let environment = AppEnvironment(
             registry: ServiceRegistry(modules: modules),
             instances: InstanceStore(defaults: .standard, secrets: secrets),

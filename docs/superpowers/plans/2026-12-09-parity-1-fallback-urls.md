@@ -116,6 +116,30 @@ Tests: 2 in Task 1, 3 and 4 in Task 2, 1 in Task 3 (`routeChangeBumpsRevision`),
   - Load keys include `environment.routeRevision`.
 - [ ] **Step 4: Push GREEN; the app builds; the IPA is built on main after merge.**
 
+### Task 3b: Default addresses for new services (added by the person on 2026-12-09)
+
+**Files:**
+- Create: `Packages/Modules/Sources/Core/Instances/DefaultAddresses.swift`
+- Modify: `Packages/Modules/Sources/SharedUI/SettingsScreen.swift` (a "Default Addresses" section: Main Address, Fallback Address, each with a footer example), `Packages/Modules/Sources/SharedUI/InstanceEditor.swift` (prefill on Add)
+- Test: `Packages/Modules/Tests/CoreTests/DefaultAddressesTests.swift`
+
+**Interfaces:**
+- Produces:
+  - `public struct DefaultAddresses: Codable, Equatable, Sendable { var main: String; var fallback: String }`, stored in UserDefaults under `"defaultAddresses.v1"` with `load(from:)` and `save(to:)`.
+  - `public static func prefill(_ host: String, port: Int?) -> String`
+- The rule: trim the host; empty → `""`; drop a trailing `/`. If the host has no explicit port and `port` is non-nil, append `:<port>`. A host with a path (`https://example.com/sonarr`) is used as is, with no port added.
+
+- [ ] **Step 1: Failing tests:**
+  - `prefillAddsDefaultPort`: `("http://192.168.1.5", 8989) → "http://192.168.1.5:8989"`
+  - `prefillKeepsExplicitPort`: `("http://nas:9000/", 8989) → "http://nas:9000"`
+  - `prefillLeavesPathsAlone`: `("https://example.com/sonarr", 8989)` stays the same
+  - `prefillWithoutPort`: `("https://example.com", nil) → "https://example.com"`
+  - `prefillEmpty`
+  - `defaultsRoundTrip`
+- [ ] **Step 2: Push RED.**
+- [ ] **Step 3: Implement.** The Add editor starts with the main and fallback addresses prefilled from the defaults and the kind's `defaultPort`. Editing an existing instance never prefills.
+- [ ] **Step 4: Push GREEN.**
+
 ### Task 4: Final review and merge
 - [ ] Review package, an opus reviewer with this plan, the spec and the Review Focus.
 - [ ] Fix Critical/Important findings with RED→GREEN, then merge `main` (push main only) and confirm the main build.
