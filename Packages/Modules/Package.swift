@@ -19,7 +19,7 @@ var targets: [Target] = [
     // Shared test helpers (URL stubbing, fixtures). Not a product; only test targets use it.
     .target(name: "TestSupport", path: "Tests/TestSupport"),
     .testTarget(name: "CoreTests", dependencies: ["Core", "TestSupport"]),
-    .testTarget(name: "LibraryManagerCoreTests", dependencies: ["LibraryManagerCore", "Core"]),
+    .testTarget(name: "LibraryManagerCoreTests", dependencies: ["LibraryManagerCore", "Core", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "SonarrCoreTests", dependencies: ["SonarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "RadarrCoreTests", dependencies: ["RadarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
 ]

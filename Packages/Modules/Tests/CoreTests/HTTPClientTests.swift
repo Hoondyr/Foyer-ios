@@ -121,3 +121,15 @@ private struct Item: Decodable, Sendable, Equatable { let id: Int }
         #expect(APIError.unreachable("x").userMessage == "Can't reach server")
     }
 }
+
+@Suite struct HTTPClientTimeoutTests {
+    let connection = Connection(baseURL: URL(string: "https://h/")!, apiKey: "k")
+
+    @Test func endpointTimeoutOverridesDefault() throws {
+        let client = HTTPClient(session: StubURLProtocol.session())
+        var long = Endpoint<JSONValue>.raw(.get, "api/v3/release")
+        long.timeout = 120
+        #expect(try client.makeRequest(long, on: connection).timeoutInterval == 120)
+        #expect(try client.makeRequest(Endpoint<JSONValue>.raw(.get, "x"), on: connection).timeoutInterval == 15)
+    }
+}
