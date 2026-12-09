@@ -89,4 +89,18 @@ func mediaFile(json: String) throws -> MediaFile {
         #expect(file.mediaInfo == nil)
         #expect(file.revision == FileRevision())
     }
+
+    @Test func unknownLanguageIsDropped() throws {
+        let file = try mediaFile(json: #"{"id": 9, "languages": [{"id": 0, "name": "Unknown"}, {"id": 1, "name": "English"}]}"#)
+        #expect(file.languages == ["English"])
+    }
+
+    @Test func oddDisplayFieldsDoNotFailDecoding() throws {
+        let file = try mediaFile(json: #"{"id": 9, "seasonNumber": "x", "customFormatScore": null, "releaseType": 5, "releaseGroup": 7, "sceneName": null, "edition": false}"#)
+        #expect(file.seasonNumber == nil)
+        #expect(file.customFormatScore == 0)
+        #expect(file.releaseType == nil)
+        #expect(file.releaseGroup == nil)
+        #expect(file.edition == nil)
+    }
 }

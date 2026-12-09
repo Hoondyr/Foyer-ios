@@ -77,8 +77,11 @@ actor FakeSonarr: SonarrServicing {
     func releases(episodeID: Int) async throws(APIError) -> [Release] { try record("releases-episode/\(episodeID)"); return [] }
     func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release] { try record("releases-season/\(season)"); return [] }
     func grab(_ release: Release) async throws(APIError) { try record("grab/\(release.guid)") }
+    var deleteFailure: APIError?
+    func set(deleteFailure: APIError?) { self.deleteFailure = deleteFailure }
     func deleteEpisodeFiles(ids: [Int]) async throws(APIError) {
         try record("delete-files/\(ids)")
+        if let deleteFailure { throw deleteFailure }
         fileList.removeAll { ids.contains($0.id) }
     }
 }

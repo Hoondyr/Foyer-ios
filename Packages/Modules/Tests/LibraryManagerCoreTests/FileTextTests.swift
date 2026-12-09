@@ -79,4 +79,14 @@ import TestSupport
         #expect(rows.first { $0.label == "Channels" }?.value == "5.1")
         #expect(rows.last?.label == "Runtime")
     }
+
+    @Test func zeroChannelsAndEmptyDimensionsAreHidden() {
+        #expect(FileText.mediaLine(MediaInfo(audioCodec: "AAC", audioChannels: 0)) == "AAC")
+        #expect(FileText.mediaLine(MediaInfo(resolution: "0x0", runTime: "0:00")) == nil)
+        let file = MediaFile(id: 1, size: 0, qualityName: "q", relativePath: "a", mediaInfo: MediaInfo(resolution: "0x0", runTime: "0:00"))
+        let labels = FileText.detailRows(file).map(\.label)
+        #expect(!labels.contains("Resolution"))
+        #expect(!labels.contains("Runtime"))
+        #expect(!labels.contains("Size"))
+    }
 }

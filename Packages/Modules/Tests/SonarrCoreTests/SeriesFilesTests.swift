@@ -90,4 +90,18 @@ import Testing
         await model.load()
         #expect(model.selection.ids == [6])
     }
+
+    @Test func failedDeleteStillReloadsAndKeepsSelection() async {
+        let model = await loadedModel(files: [file(5, season: 1), file(6, season: 1)], episodes: [])
+        model.selection = FileSelection(isSelecting: true, ids: [5, 6])
+        await fake.set(deleteFailure: .server(status: 500, message: "Permission denied"))
+        // The server removed file 5 before failing on 6.
+        await fake.set(files: [file(6, season: 1)])
+        let deleted = await model.deleteFiles(ids: [5, 6])
+        #expect(!deleted)
+        #expect(model.lastActionError == .server(status: 500, message: "Permission denied"))
+        #expect(model.files[5] == nil)
+        #expect(model.selection.ids == [6])
+        #expect(model.selection.isSelecting)
+    }
 }
