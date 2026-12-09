@@ -92,4 +92,15 @@ import Testing
         try await client.deleteMovie(id: 7, deleteFiles: false)
         #expect(StubURLProtocol.requests(for: host).last?.url?.query == "deleteFiles=false")
     }
+
+    @Test func manualImporterUsesLibrary() async throws {
+        StubURLProtocol.route(host: host, ["GET /radarr/api/v3/movie": .json(try load("movie"))])
+        let importer = client.manualImporter()
+        #expect(importer.kind == .movie)
+        let choices = try await importer.mediaChoices()
+        #expect(choices.map(\.title) == ["Dune: Part Two", "Future Film"])
+        #expect(choices.first?.id == 7)
+        #expect(choices.first?.year == 2024)
+        #expect(try await importer.episodes(seriesID: 7).isEmpty)
+    }
 }

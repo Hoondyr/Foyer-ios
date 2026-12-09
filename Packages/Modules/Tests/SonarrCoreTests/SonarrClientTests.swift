@@ -169,4 +169,20 @@ import Testing
         #expect(try await client.rootFolders().first?.freeSpace == 1_099_511_627_776)
         #expect(try await client.status().version == "4.0.11.2680")
     }
+
+    @Test func manualImporterUsesLibrary() async throws {
+        StubURLProtocol.route(host: host, [
+            "GET /sonarr/api/v3/series": .json(try load("series")),
+            "GET /sonarr/api/v3/episode": .json(try load("episode")),
+        ])
+        let importer = client.manualImporter()
+        #expect(importer.kind == .series)
+        let choices = try await importer.mediaChoices()
+        #expect(choices.map(\.title) == ["Brand New Show", "The Expanse"])
+        #expect(choices.map(\.year) == [2027, 2015])
+        let episodes = try await importer.episodes(seriesID: 1)
+        #expect(episodes.count == 3)
+        #expect(episodes[0].title == "Dulcinea")
+        #expect(episodes[0].hasFile)
+    }
 }
