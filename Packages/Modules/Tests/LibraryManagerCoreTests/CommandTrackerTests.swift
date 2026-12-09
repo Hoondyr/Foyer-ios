@@ -21,7 +21,7 @@ actor CommandScript {
         let outcome = await tracker(script).wait(for: 7) { id async throws(APIError) in
             CommandStatus(id: id, state: await script.next(), message: nil)
         }
-        #expect(outcome == .finished)
+        #expect(outcome == .finished(message: nil))
         #expect(await script.sleeps == 2)
     }
 
@@ -46,5 +46,12 @@ actor CommandScript {
         }
         #expect(outcome == .stillRunning)
         #expect(await script.sleeps == 3)
+    }
+
+    @Test func trackerKeepsCompletionMessage() async {
+        let outcome = await tracker(CommandScript([])).wait(for: 7) { id async throws(APIError) in
+            CommandStatus(id: id, state: .completed, message: "Episode search completed. 1 reports downloaded.")
+        }
+        #expect(outcome == .finished(message: "Episode search completed. 1 reports downloaded."))
     }
 }
