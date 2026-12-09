@@ -25,10 +25,7 @@ They also want the app to work at home and away without editing URLs. Anything b
    - History covers both servers and also each series or movie. Grabs can be marked as failed.
    - Blocklist: view, remove, clear.
    - Missing: per service, with search per item and for everything.
-4. **Media management settings** per instance:
-   - naming (with live examples)
-   - folders, importing, file management and permissions
-   - root folders
+4. *(Dropped by the person: media management settings are reached through the web UI link.)*
 5. **Open Web UI.**
    - One tap from each instance in Settings, with quick links to the web UI sections the app doesn't cover.
    - From each series or movie screen.
@@ -193,46 +190,14 @@ A segmented control under the title: **Queue | History | Blocklist**. It remembe
 - History and blocklist items are cross-service, like the queue. Their models and aggregation live in Core next to `ActivityItem`.
 - Modules supply them through new `ServiceModule` hooks, which default to nil.
 
-## 4. Media management settings
-Settings → instance → a "Media Management" screen, using the server's JSON with typed controls for known fields. Unknown fields are sent back untouched.
-
-**Naming** (`config/naming`):
-- rename on/off and replace illegal characters
-- colon replacement
-- Sonarr formats: standard, daily and anime episode formats; series, season and specials folder formats; multi-episode style
-- Radarr formats: movie file and folder formats
-- Each format shows a live example from `config/naming/examples` as you type, debounced.
-- A "Tokens" help sheet lists the common tokens and inserts one at the cursor.
-
-**Folders:** create empty series or movie folders, delete empty folders.
-
-**Importing:**
-- skip free space check, minimum free space
-- use hardlinks
-- import extra files and their extensions
-- (Sonarr) episode title required
-
-**File management:**
-- unmonitor deleted episodes or movies
-- propers and repacks
-- analyse video files
-- rescan after refresh
-- change file date
-- recycle bin path and cleanup days
-
-**Permissions:** set permissions, chmod folder, chown group.
-
-**Saving:** Save sends `PUT config/mediamanagement` and `PUT config/naming`, only for sections that changed. Errors show in the banner and the form stays as edited.
-
-**Root folders:** a list with path and free space. Add by typing a path (`POST rootfolder`). Delete with long-press and confirmation (`DELETE rootfolder/{id}`).
-
-**Choices:** picker values come from the server's own enum strings. Labels are the web UI's wording.
+## 4. Media management settings — dropped
+The person dropped this on 2026-12-09. Naming, media management and root folders are reached through the web UI links in section 5.
 
 ## 5. Open Web UI
 Settings → instance shows:
 - An "Open Web UI" button.
 - A "More in the Web UI" section linking to the main sections, opened in Safari at the active URL:
-  - Profiles, Custom Formats, Indexers, Download Clients, Import Lists, Connect, Tags and System
+  - Media Management, Profiles, Custom Formats, Indexers, Download Clients, Import Lists, Connect, Tags and System
   - (Radarr) Collections and Discover
   - Library Import
 
@@ -250,7 +215,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 6. Phase 3a: Activity switch and History, global and per item, plus mark as failed.
 7. Phase 3b: Blocklist.
 8. Phase 3c: Missing.
-9. Phase 4: media management, naming and root folders, plus the Settings web UI links.
+9. The Settings web UI links (section 5), shipped with Phase 2c.
 
 ## Constraints
 - Swift 6, iOS 27, typed throws, no third-party dependencies. CI on GitHub Actions is the authority.
