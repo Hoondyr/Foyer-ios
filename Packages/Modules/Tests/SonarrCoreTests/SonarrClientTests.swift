@@ -193,4 +193,24 @@ import Testing
         let query = try #require(StubURLProtocol.requests(for: host).last?.url?.query)
         #expect(query.contains("includeUnknownSeriesItems=true"))
     }
+
+    @Test func deleteOneEpisodeFile() async throws {
+        StubURLProtocol.route(host: host, ["DELETE /sonarr/api/v3/episodefile/5": .json(Data())])
+        try await client.deleteEpisodeFiles(ids: [5])
+        let request = try #require(StubURLProtocol.requests(for: host).last)
+        #expect(request.httpMethod == "DELETE")
+        #expect(request.url?.path == "/sonarr/api/v3/episodefile/5")
+        #expect(StubURLProtocol.lastBody(host: host, "DELETE /sonarr/api/v3/episodefile/5")?.isEmpty ?? true)
+    }
+
+    @Test func deleteSeveralEpisodeFiles() async throws {
+        StubURLProtocol.route(host: host, ["DELETE /sonarr/api/v3/episodefile/bulk": .json(Data())])
+        try await client.deleteEpisodeFiles(ids: [5, 6])
+        #expect(try body("DELETE /sonarr/api/v3/episodefile/bulk") == .object(["episodeFileIds": .array([.number(5), .number(6)])]))
+    }
+
+    @Test func deleteNoEpisodeFilesSendsNothing() async throws {
+        try await client.deleteEpisodeFiles(ids: [])
+        #expect(StubURLProtocol.requests(for: host).isEmpty)
+    }
 }
