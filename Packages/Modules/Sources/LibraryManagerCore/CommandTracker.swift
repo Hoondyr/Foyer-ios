@@ -2,7 +2,8 @@ import Core
 import Foundation
 
 public enum CommandOutcome: Equatable, Sendable {
-    case finished
+    /// `message` is the server's completion text, such as "Episode search completed. 1 reports downloaded."
+    case finished(message: String?)
     case failed(String)
     case stillRunning
 }
@@ -34,7 +35,7 @@ public struct CommandTracker: Sendable {
             }
             switch current.state {
             case .completed:
-                return .finished
+                return .finished(message: current.message)
             case .failed, .aborted, .cancelled:
                 return .failed(current.message ?? "Search failed")
             case .queued, .started, .unknown:

@@ -28,7 +28,10 @@ struct ReleaseCard: View {
             if !release.rejections.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(release.rejections, id: \.self) { reason in
-                        Label(reason, systemImage: "xmark.octagon")
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Image(systemName: "xmark.octagon")
+                            Text(reason)
+                        }
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
@@ -110,8 +113,10 @@ struct ReleaseCard: View {
     }
 
     private var statusBadge: some View {
-        Label(release.rejected ? "Rejected" : "Approved",
-              systemImage: release.rejected ? "xmark.circle.fill" : "checkmark.circle.fill")
+        HStack(spacing: 4) {
+            Image(systemName: release.rejected ? "xmark.circle.fill" : "checkmark.circle.fill")
+            Text(release.rejected ? "Rejected" : "Approved")
+        }
             .font(.caption.weight(.semibold))
             .foregroundStyle(release.rejected ? Color.red : Color.green)
             .padding(.horizontal, 8)

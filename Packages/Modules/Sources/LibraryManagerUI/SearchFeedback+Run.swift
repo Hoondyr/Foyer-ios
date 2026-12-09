@@ -19,7 +19,7 @@ extension FeedbackCenter {
         }
         var outcome: CommandOutcome?
         if let id { outcome = await CommandTracker().wait(for: id, status: status) }
-        let result = SearchFeedback.result(outcome)
+        let result = SearchFeedback.result(outcome, for: label)
         if result.isFailure { fail(result.text) } else { succeed(result.text) }
     }
 }

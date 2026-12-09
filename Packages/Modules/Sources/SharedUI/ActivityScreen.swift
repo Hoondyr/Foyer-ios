@@ -2,14 +2,21 @@ import Core
 import SwiftUI
 
 /// Every service's download queue, refreshed every 5 seconds while on screen.
+/// Actions live in each row's long-press menu.
 public struct ActivityScreen: View {
+    private struct PendingRemoval: Identifiable {
+        let item: ActivityItem
+        let blocklist: Bool
+        var id: String { item.id }
+    }
+
     @Environment(AppEnvironment.self) private var environment
+    @Environment(FeedbackCenter.self) private var feedback
     @Binding private var downloadingCount: Int
     @State private var items: [ActivityItem] = []
     @State private var failures: [SourceFailure] = []
     @State private var hasLoaded = false
-    @State private var pendingRemoval: ActivityItem?
-    @State private var actionError: String?
+    @State private var pendingRemoval: PendingRemoval?
 
     public init(downloadingCount: Binding<Int> = .constant(0)) {
         _downloadingCount = downloadingCount
@@ -22,26 +29,18 @@ public struct ActivityScreen: View {
                     .listRowInsets(EdgeInsets())
             }
             ForEach(items) { item in
-                HStack(alignment: .top, spacing: 8) {
-                    ActivityRow(item: item)
-                    Menu {
-                        Button("Remove…", systemImage: "trash", role: .destructive) { pendingRemoval = item }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
-                            .frame(minWidth: 32, minHeight: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("Actions for \(item.title)")
-                    .buttonStyle(.borderless)
-                }
+                ActivityRow(item: item)
                     .contextMenu {
-                        Button("Remove", systemImage: "trash", role: .destructive) { Task { await remove(item, blocklist: false) } }
-                        Button("Remove and Blocklist", systemImage: "hand.raised", role: .destructive) { Task { await remove(item, blocklist: true) } }
+                        Button("Remove", systemImage: "trash", role: .destructive) {
+                            pendingRemoval = PendingRemoval(item: item, blocklist: false)
+                        }
+                        Button("Remove and Blocklist", systemImage: "hand.raised", role: .destructive) {
+                            pendingRemoval = PendingRemoval(item: item, blocklist: true)
+                        }
                     }
             }
         }
+        .listStyle(.plain)
         .overlay {
             if !hasLoaded {
                 ProgressView()
@@ -59,20 +58,18 @@ public struct ActivityScreen: View {
         }
         .navigationTitle("Activity")
         .confirmationDialog(
-            "Remove \(pendingRemoval?.title ?? "download")?",
+            pendingRemoval.map { $0.blocklist ? "Remove and blocklist \($0.item.title)?" : "Remove \($0.item.title)?" } ?? "",
             isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
             titleVisibility: .visible,
             presenting: pendingRemoval
-        ) { item in
-            Button("Remove", role: .destructive) { Task { await remove(item, blocklist: false) } }
-            Button("Remove and Blocklist", role: .destructive) { Task { await remove(item, blocklist: true) } }
-        } message: { _ in
-            Text("The download is removed from the download client. Blocklisting stops this release from being grabbed again.")
-        }
-        .alert("Couldn't Remove", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(actionError ?? "")
+        ) { pending in
+            Button(pending.blocklist ? "Remove and Blocklist" : "Remove", role: .destructive) {
+                Task { await remove(pending.item, blocklist: pending.blocklist) }
+            }
+        } message: { pending in
+            Text(pending.blocklist
+                ? "The download is removed from the download client and this release won't be grabbed again."
+                : "The download is removed from the download client.")
         }
     }
 
@@ -93,12 +90,12 @@ public struct ActivityScreen: View {
 
     private func remove(_ item: ActivityItem, blocklist: Bool) async {
         guard let source = sources.first(where: { $0.instance.id == item.instanceID }) else { return }
-        do throws(APIError) {
+        let removed = await feedback.run("Removing \(item.title)…", success: "Removed \(item.title)") { () async throws(APIError) in
             try await source.remove(itemID: item.id, blocklist: blocklist)
+        }
+        if removed {
             items.removeAll { $0.id == item.id }
             await load()
-        } catch {
-            actionError = error.userMessage
         }
     }
 }
@@ -107,44 +104,64 @@ private struct ActivityRow: View {
     let item: ActivityItem
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Image(systemName: item.status.symbol)
-                    .foregroundStyle(item.status.color)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.headline).lineLimit(1)
-                    if let subtitle = item.subtitle {
-                        Text(subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-            }
-            ProgressView(value: item.progress)
-                .tint(item.status.color)
-            HStack {
-                Text(item.status.label)
-                Spacer()
-                if item.sizeBytes > 0 {
-                    Text(Int64(Double(item.sizeBytes) * item.progress), format: .byteCount(style: .file))
-                    Text("of")
-                    Text(item.sizeBytes, format: .byteCount(style: .file))
-                }
-                if let timeLeft = item.timeLeft, item.status == .downloading {
-                    Text("·")
-                    Text(timeLeft, format: .units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            if let message = item.message {
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: item.status.symbol)
+                .font(.title3)
+                .foregroundStyle(item.status.color)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.title)
+                    .font(.headline)
                     .lineLimit(2)
+                if let subtitle = item.subtitle {
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                if showsProgress {
+                    ProgressView(value: item.progress)
+                        .tint(item.status.color)
+                        .padding(.vertical, 2)
+                }
+                statusLine
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                if let message = item.message {
+                    Text(message)
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .lineLimit(3)
+                }
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+
+    private var showsProgress: Bool {
+        switch item.status {
+        case .downloading, .paused, .queued: item.progress > 0
+        default: false
+        }
+    }
+
+    /// "Downloading · 1.2 GB of 4 GB · 12m left", built as one text so the separators stay even.
+    private var statusLine: Text {
+        var details = ""
+        if item.sizeBytes > 0 {
+            let done = Int64(Double(item.sizeBytes) * item.progress)
+            let size = item.sizeBytes.formatted(.byteCount(style: .file))
+            details += item.status == .downloading || item.status == .paused
+                ? " · \(done.formatted(.byteCount(style: .file))) of \(size)"
+                : " · \(size)"
+        }
+        if let timeLeft = item.timeLeft, item.status == .downloading {
+            details += " · \(timeLeft.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))) left"
+        }
+        return Text("\(Text(item.status.label).foregroundStyle(item.status.color))\(details)")
     }
 }
 
