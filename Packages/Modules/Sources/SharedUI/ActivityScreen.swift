@@ -44,6 +44,24 @@ public struct ActivityScreen: View {
                             pendingRemoval = PendingRemoval(item: item, blocklist: true)
                         }
                     }
+                    // Attached to the row so the confirmation points at this entry.
+                    .confirmationDialog(
+                        pendingRemoval?.blocklist == true ? "Remove and blocklist this download?" : "Remove this download?",
+                        isPresented: Binding(
+                            get: { pendingRemoval?.item.id == item.id },
+                            set: { if !$0, pendingRemoval?.item.id == item.id { pendingRemoval = nil } }
+                        ),
+                        titleVisibility: .visible,
+                        presenting: pendingRemoval
+                    ) { pending in
+                        Button(pending.blocklist ? "Remove and Blocklist" : "Remove", role: .destructive) {
+                            Task { await remove(pending.item, blocklist: pending.blocklist) }
+                        }
+                    } message: { pending in
+                        Text(pending.blocklist
+                            ? "\(pending.item.title)\n\nIt is removed from the download client and won't be grabbed again."
+                            : "\(pending.item.title)\n\nIt is removed from the download client.")
+                    }
             }
         }
         .listStyle(.plain)
@@ -65,20 +83,6 @@ public struct ActivityScreen: View {
         .navigationTitle("Activity")
         .sheet(item: $importing) { item in
             importView(for: item)
-        }
-        .confirmationDialog(
-            pendingRemoval.map { $0.blocklist ? "Remove and blocklist \($0.item.title)?" : "Remove \($0.item.title)?" } ?? "",
-            isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingRemoval
-        ) { pending in
-            Button(pending.blocklist ? "Remove and Blocklist" : "Remove", role: .destructive) {
-                Task { await remove(pending.item, blocklist: pending.blocklist) }
-            }
-        } message: { pending in
-            Text(pending.blocklist
-                ? "The download is removed from the download client and this release won't be grabbed again."
-                : "The download is removed from the download client.")
         }
     }
 
