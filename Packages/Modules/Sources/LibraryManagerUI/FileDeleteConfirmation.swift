@@ -34,6 +34,6 @@ public struct FileContextMenu: View {
         if let path = file.path ?? file.relativePath {
             Button("Copy Path", systemImage: "doc.on.doc") { UIPasteboard.general.string = path }
         }
-        Button("Delete…", systemImage: "trash", role: .destructive, action: delete)
+        Button("Delete", systemImage: "trash", role: .destructive, action: delete)
     }
 }

@@ -24,17 +24,41 @@ public struct HTTPProber: URLProber {
     }
 
     public func answers(_ baseURL: URL, timeout: Duration) async -> Bool {
+        await check(baseURL, timeout: timeout).answered
+    }
+
+    /// The same check as `answers`, with what happened, for showing in Test Connection.
+    public func check(_ baseURL: URL, timeout: Duration) async -> ProbeResult {
         let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
         var request = URLRequest(url: baseURL.appending(path: "ping"), timeoutInterval: seconds)
         request.httpMethod = "GET"
+        let started = Date()
+        func elapsed() -> String { String(format: "%.1f s", Date().timeIntervalSince(started)) }
         do {
             let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else { return false }
+            guard let http = response as? HTTPURLResponse else { return ProbeResult(answered: false, detail: "Not an HTTP reply") }
+            guard (200..<300).contains(http.statusCode) else {
+                return ProbeResult(answered: false, detail: "HTTP \(http.statusCode) from /ping")
+            }
             struct Ping: Decodable { let status: String }
-            guard let ping = try? JSONDecoder().decode(Ping.self, from: data) else { return false }
-            return ping.status.lowercased() == "ok"
+            guard let ping = try? JSONDecoder().decode(Ping.self, from: data), ping.status.lowercased() == "ok" else {
+                return ProbeResult(answered: false, detail: "/ping didn't return the server's reply")
+            }
+            return ProbeResult(answered: true, detail: "Answered in \(elapsed())")
+        } catch let error as URLError {
+            return ProbeResult(answered: false, detail: "URL error \(error.code.rawValue) after \(elapsed())")
         } catch {
-            return false
+            return ProbeResult(answered: false, detail: "\(error.localizedDescription) after \(elapsed())")
         }
+    }
+}
+
+public struct ProbeResult: Hashable, Sendable {
+    public let answered: Bool
+    public let detail: String
+
+    public init(answered: Bool, detail: String) {
+        self.answered = answered
+        self.detail = detail
     }
 }

@@ -62,7 +62,7 @@ struct MovieDetailScreen: View {
                         HStack {
                             Text("\(model.selection.ids.count) selected")
                             Spacer()
-                            Button("Delete…", systemImage: "trash", role: .destructive) {
+                            Button("Delete", systemImage: "trash", role: .destructive) {
                                 bulkPrompt = FileDeletePrompt(files: model.files.filter { model.selection.ids.contains($0.id) })
                             }
                             .disabled(model.selection.ids.isEmpty)

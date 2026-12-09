@@ -17,6 +17,7 @@ struct SeriesDetailScreen: View {
     @State private var successTick = 0
     @State private var releaseSearch: ReleaseSearchRequest?
     @State private var fileDetails: FileDetailsRequest?
+    @State private var filesScope: FilesScope?
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -35,20 +36,6 @@ struct SeriesDetailScreen: View {
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
-
-                if model.fileCount > 0 {
-                    Section {
-                        NavigationLink {
-                            SeriesFilesScreen(model: model)
-                        } label: {
-                            LabeledContent {
-                                Text("\(model.fileCount == 1 ? "1 file" : "\(model.fileCount) files") · \(model.filesSize.formatted(.byteCount(style: .file)))")
-                            } label: {
-                                Label("Files", systemImage: "doc.on.doc")
-                            }
-                        }
-                    }
-                }
 
                 ForEach(model.seasonOrder, id: \.self) { number in
                     Section {
@@ -75,6 +62,9 @@ struct SeriesDetailScreen: View {
                                 Task { await run { await model.toggleSeason(number) } }
                             }
                             .disabled(!model.canToggleSeason(number))
+                            if model.fileSeasons.contains(where: { $0.seasonNumber == number }) {
+                                Button("Season Files", systemImage: "doc.on.doc") { filesScope = FilesScope(season: number) }
+                            }
                         }
 
                         if expanded.contains(number) {
@@ -123,6 +113,9 @@ struct SeriesDetailScreen: View {
                         startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
+                        if model.fileCount > 0 {
+                            Button("Files", systemImage: "doc.on.doc") { filesScope = FilesScope(season: nil) }
+                        }
                         Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.load() } }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
@@ -135,6 +128,9 @@ struct SeriesDetailScreen: View {
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
+        .navigationDestination(item: $filesScope) { scope in
+            SeriesFilesScreen(model: model, season: scope.season)
+        }
         .sheet(item: $fileDetails) { request in
             NavigationStack {
                 FileDetailsScreen(file: request.file, episodes: request.episodes)
@@ -237,6 +233,12 @@ struct SeriesDetailScreen: View {
             if error != .cancelled { feedback.fail(error) }
         }
     }
+}
+
+private struct FilesScope: Identifiable, Hashable {
+    /// Nil shows every season.
+    let season: Int?
+    var id: Int { season ?? -1 }
 }
 
 private struct FileDetailsRequest: Identifiable {

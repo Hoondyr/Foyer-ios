@@ -55,8 +55,8 @@ public enum FileText {
             known(resolution: info.resolution),
             info.videoDynamicRangeType ?? info.videoDynamicRange,
             audio.isEmpty ? nil : audio,
-            info.audioLanguages,
-            info.subtitles.map { "Subs \($0)" },
+            languages(info.audioLanguages, limit: 3),
+            languages(info.subtitles, limit: 3).map { "Subs: \($0)" },
             known(runTime: info.runTime),
         ]
         let present = parts.compactMap { $0 }
@@ -89,8 +89,8 @@ public enum FileText {
             ("Channels", info?.audioChannels.flatMap { $0 > 0 ? channels($0) : nil }),
             ("Audio Bitrate", info?.audioBitrate.flatMap { $0 > 0 ? bitrate($0) : nil }),
             ("Audio Streams", info?.audioStreamCount.flatMap { $0 > 0 ? "\($0)" : nil }),
-            ("Audio Languages", info?.audioLanguages),
-            ("Subtitles", info?.subtitles),
+            ("Audio Languages", languages(info?.audioLanguages)),
+            ("Subtitles", languages(info?.subtitles)),
             ("Runtime", known(runTime: info?.runTime)),
         ]
         return pairs.compactMap { label, value in
@@ -110,4 +110,45 @@ public enum FileText {
         guard let runTime, runTime.contains(where: { $0.isNumber && $0 != "0" }) else { return nil }
         return runTime
     }
+
+    /// "eng/spa/spa" → "English, Spanish": one name per language, in the server's order.
+    /// With a limit, the rest are counted: "English, Arabic, Catalan +5".
+    public static func languages(_ raw: String?, limit: Int? = nil) -> String? {
+        guard let raw else { return nil }
+        var seen = Set<String>()
+        let names = raw.split(separator: "/")
+            .map { LanguageNames.name(for: $0.trimmingCharacters(in: .whitespaces)) }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+        guard !names.isEmpty else { return nil }
+        guard let limit, names.count > limit else { return names.joined(separator: ", ") }
+        return names.prefix(limit).joined(separator: ", ") + " +\(names.count - limit)"
+    }
+}
+
+/// English names for the ISO 639-2 codes the servers' media info uses.
+enum LanguageNames {
+    static func name(for code: String) -> String {
+        guard code.count == 3, code.allSatisfy(\.isLetter) else { return code }
+        return table[code.lowercased()] ?? code.uppercased()
+    }
+
+    static let table: [String: String] = [
+        "eng": "English", "spa": "Spanish", "fre": "French", "fra": "French", "ger": "German", "deu": "German",
+        "ita": "Italian", "por": "Portuguese", "dut": "Dutch", "nld": "Dutch", "jpn": "Japanese", "kor": "Korean",
+        "chi": "Chinese", "zho": "Chinese", "rus": "Russian", "ara": "Arabic", "hin": "Hindi", "tam": "Tamil",
+        "tel": "Telugu", "tha": "Thai", "vie": "Vietnamese", "ind": "Indonesian", "may": "Malay", "msa": "Malay",
+        "fil": "Filipino", "tgl": "Tagalog", "heb": "Hebrew", "tur": "Turkish", "gre": "Greek", "ell": "Greek",
+        "pol": "Polish", "cze": "Czech", "ces": "Czech", "slo": "Slovak", "slk": "Slovak", "slv": "Slovenian",
+        "hun": "Hungarian", "rum": "Romanian", "ron": "Romanian", "bul": "Bulgarian", "hrv": "Croatian",
+        "srp": "Serbian", "bos": "Bosnian", "ukr": "Ukrainian", "swe": "Swedish", "nor": "Norwegian",
+        "nob": "Norwegian Bokmål", "nno": "Norwegian Nynorsk", "dan": "Danish", "fin": "Finnish", "ice": "Icelandic",
+        "isl": "Icelandic", "est": "Estonian", "lav": "Latvian", "lit": "Lithuanian", "cat": "Catalan",
+        "baq": "Basque", "eus": "Basque", "glg": "Galician", "alb": "Albanian", "sqi": "Albanian", "mac": "Macedonian",
+        "mkd": "Macedonian", "per": "Persian", "fas": "Persian", "urd": "Urdu", "ben": "Bengali", "mal": "Malayalam",
+        "kan": "Kannada", "mar": "Marathi", "pan": "Punjabi", "guj": "Gujarati", "geo": "Georgian", "kat": "Georgian",
+        "arm": "Armenian", "hye": "Armenian", "aze": "Azerbaijani", "kaz": "Kazakh", "uzb": "Uzbek", "mon": "Mongolian",
+        "khm": "Khmer", "lao": "Lao", "bur": "Burmese", "mya": "Burmese", "wel": "Welsh", "cym": "Welsh",
+        "gle": "Irish", "lat": "Latin", "afr": "Afrikaans", "swa": "Swahili", "zul": "Zulu", "amh": "Amharic",
+        "som": "Somali", "yor": "Yoruba", "epo": "Esperanto", "bel": "Belarusian", "und": "",
+    ]
 }

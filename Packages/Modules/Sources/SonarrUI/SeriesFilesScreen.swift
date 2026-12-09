@@ -8,13 +8,15 @@ import SwiftUI
 /// Every file of a series, grouped by season, with Select mode for bulk delete.
 struct SeriesFilesScreen: View {
     @Bindable var model: SeriesDetailModel
+    /// Only this season's files, or every season when nil.
+    var season: Int?
     @State private var bulkPrompt: FileDeletePrompt?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
 
     var body: some View {
         List {
-            ForEach(model.fileSeasons) { season in
+            ForEach(seasons) { season in
                 Section {
                     ForEach(season.files) { file in
                         row(file)
@@ -26,22 +28,22 @@ struct SeriesFilesScreen: View {
         }
         .listStyle(.insetGrouped)
         .overlay {
-            if model.fileCount == 0 {
+            if seasons.isEmpty {
                 ContentUnavailableView("No Files", systemImage: "doc", description: Text("This series has no files on disk."))
             }
         }
         .refreshable { await model.load() }
-        .navigationTitle("Files")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if model.selection.isSelecting {
-                    let all = model.fileSeasons.flatMap(\.files).map(\.id)
+                    let all = seasons.flatMap(\.files).map(\.id)
                     Button(model.selection.ids.count == all.count ? "Deselect All" : "Select All") {
                         if model.selection.ids.count == all.count { model.selection.ids = [] } else { model.selection.selectAll(all) }
                     }
                     Button("Done") { withAnimation { model.selection.end() } }
-                } else if model.fileCount > 0 {
+                } else if !seasons.isEmpty {
                     Button("Select") { withAnimation { model.selection.isSelecting = true } }
                 }
             }
@@ -53,7 +55,7 @@ struct SeriesFilesScreen: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Delete…", systemImage: "trash", role: .destructive) {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
                         bulkPrompt = FileDeletePrompt(files: selectedFiles)
                     }
                     .buttonStyle(.borderedProminent)
@@ -85,8 +87,17 @@ struct SeriesFilesScreen: View {
         }
     }
 
+    private var seasons: [SeasonFiles] {
+        model.fileSeasons.filter { season == nil || $0.seasonNumber == season }
+    }
+
+    private var title: String {
+        guard let season else { return "Files" }
+        return season == 0 ? "Specials Files" : "Season \(season) Files"
+    }
+
     private var selectedFiles: [EpisodeFile] {
-        model.fileSeasons.flatMap(\.files).filter { model.selection.ids.contains($0.id) }
+        seasons.flatMap(\.files).filter { model.selection.ids.contains($0.id) }
     }
 
     private func sectionTitle(_ season: SeasonFiles) -> String {

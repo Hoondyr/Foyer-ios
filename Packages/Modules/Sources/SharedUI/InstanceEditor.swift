@@ -41,6 +41,8 @@ public struct InstanceEditor: View {
     @State private var fallbackAddress: String
     @State private var test: TestState = .idle
     @State private var fallbackTest: TestState = .idle
+    /// What the automatic address check saw for each URL, so a failing switch can be explained.
+    @State private var switchCheck: [String] = []
     @State private var saveError: String?
 
     public init(mode: Mode) {
@@ -146,6 +148,14 @@ public struct InstanceEditor: View {
                     if isEditing {
                         Toggle("Enabled", isOn: $isEnabled)
                     }
+                } footer: {
+                    if !switchCheck.isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Automatic switching check")
+                            ForEach(switchCheck, id: \.self) { Text($0) }
+                        }
+                        .textSelection(.enabled)
+                    }
                 }
             }
             .navigationTitle(isEditing ? name : "Add \(mode.kind.displayName)")
@@ -165,7 +175,7 @@ public struct InstanceEditor: View {
                 Text(saveError ?? "")
             }
             .onChange(of: address) { test = .idle }
-            .onChange(of: fallbackAddress) { fallbackTest = .idle }
+            .onChange(of: fallbackAddress) { fallbackTest = .idle; switchCheck = [] }
             .onChange(of: apiKey) { test = .idle; fallbackTest = .idle }
         }
     }
@@ -202,9 +212,18 @@ public struct InstanceEditor: View {
         test = .testing
         if case let .valid(fallbackURL) = fallback {
             fallbackTest = .testing
+            switchCheck = []
+            // First, the same /ping check with the same time limits the app uses to pick an
+            // address, before the full test warms up the connection.
+            let prober = HTTPProber()
+            async let home = prober.check(url, timeout: .seconds(2))
+            async let away = prober.check(fallbackURL, timeout: .seconds(8))
+            let (homeResult, awayResult) = await (home, away)
+            switchCheck = ["Address: \(homeResult.detail)", "Fallback: \(awayResult.detail)"]
             test = await Self.check(url, key: key, module: module, context: environment.context)
             fallbackTest = await Self.check(fallbackURL, key: key, module: module, context: environment.context)
         } else {
+            switchCheck = []
             fallbackTest = .idle
             test = await Self.check(url, key: key, module: module, context: environment.context)
         }

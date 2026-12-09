@@ -32,14 +32,26 @@ public struct FileDeletePrompt: Hashable, Sendable, Identifiable {
     public let ids: [Int]
     public var id: [Int] { ids }
 
-    static let listedLimit = 10
+    static let listedLimit = 3
 
     public init?(files: [MediaFile]) {
         guard !files.isEmpty else { return nil }
         ids = files.map(\.id)
         title = files.count == 1 ? "Delete this file from disk?" : "Delete \(files.count) files from disk?"
-        var lines = files.prefix(Self.listedLimit).map { $0.relativePath ?? $0.path ?? "File \($0.id)" }
-        if files.count > Self.listedLimit { lines.append("and \(files.count - Self.listedLimit) more") }
-        message = lines.joined(separator: "\n")
+        let names = files.prefix(Self.listedLimit).map(Self.name)
+        if files.count == 1 {
+            message = names[0]
+        } else {
+            let total = files.reduce(Int64(0)) { $0 + $1.size }
+            var lines = ["\(files.count) files · \(total.formatted(.byteCount(style: .file)))"] + names
+            if files.count > Self.listedLimit { lines.append("and \(files.count - Self.listedLimit) more") }
+            message = lines.joined(separator: "\n")
+        }
+    }
+
+    /// The file's name without its folders, so the confirmation stays short.
+    static func name(_ file: MediaFile) -> String {
+        guard let path = file.relativePath ?? file.path else { return "File \(file.id)" }
+        return path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? path
     }
 }
