@@ -39,6 +39,24 @@ public enum ManagerAPI {
         return nil
     }
 
+    /// GET api/v3/manualimport: the files the server finds for a download.
+    public static func manualImportFiles(downloadID: String) -> Endpoint<[ManualImportFile]> {
+        var endpoint = Endpoint<[ManualImportFile]>.json(.get, "api/v3/manualimport", query: [
+            URLQueryItem(name: "downloadId", value: downloadID),
+            URLQueryItem(name: "filterExistingFiles", value: "false"),
+        ])
+        endpoint.timeout = 120
+        return endpoint
+    }
+
+    /// POST api/v3/manualimport: re-checks edited files and returns them with fresh rejections.
+    public static func reprocess(_ items: [JSONValue]) -> Endpoint<[ManualImportFile]> {
+        .json(.post, "api/v3/manualimport", body: JSONValue.array(items))
+    }
+
+    public static func qualityDefinitions() -> Endpoint<[QualityOption]> { .json(.get, "api/v3/qualitydefinition") }
+    public static func languages() -> Endpoint<[LanguageOption]> { .json(.get, "api/v3/language") }
+
     public static func get(_ path: String) -> Endpoint<JSONValue> { .raw(.get, path) }
     public static func put(_ path: String, _ body: JSONValue) -> Endpoint<JSONValue> { .raw(.put, path, body: body) }
 }

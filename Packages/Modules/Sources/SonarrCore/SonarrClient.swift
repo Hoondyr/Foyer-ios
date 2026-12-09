@@ -167,3 +167,23 @@ public struct SonarrClient: SonarrServicing {
 
     public func grab(_ release: Release) async throws(APIError) { _ = try await send(ManagerAPI.grab(release)) }
 }
+
+extension SonarrClient {
+    /// Manual import matched against this server's series.
+    public func manualImporter() -> ManagerManualImporter {
+        let client = self
+        return ManagerManualImporter(
+            kind: .series, http: http, connection: connection,
+            mediaChoices: { () async throws(APIError) -> [ImportMediaChoice] in
+                try await client.series()
+                    .sorted { ($0.sortTitle ?? $0.title).localizedStandardCompare($1.sortTitle ?? $1.title) == .orderedAscending }
+                    .map { ImportMediaChoice(id: $0.id, title: $0.title, year: $0.year) }
+            },
+            episodes: { (seriesID: Int) async throws(APIError) -> [ImportEpisode] in
+                try await client.episodes(seriesID: seriesID).map {
+                    ImportEpisode(id: $0.id, seasonNumber: $0.seasonNumber, episodeNumber: $0.episodeNumber, title: $0.title, hasFile: $0.hasFile)
+                }
+            }
+        )
+    }
+}

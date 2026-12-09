@@ -116,3 +116,19 @@ extension RadarrServicing {
                       monitored: true, minimumAvailability: minimumAvailability, searchNow: searchNow)
     }
 }
+
+extension RadarrClient {
+    /// Manual import matched against this server's movies.
+    public func manualImporter() -> ManagerManualImporter {
+        let client = self
+        return ManagerManualImporter(
+            kind: .movie, http: http, connection: connection,
+            mediaChoices: { () async throws(APIError) -> [ImportMediaChoice] in
+                try await client.movies()
+                    .sorted { ($0.sortTitle ?? $0.title).localizedStandardCompare($1.sortTitle ?? $1.title) == .orderedAscending }
+                    .map { ImportMediaChoice(id: $0.id, title: $0.title, year: $0.year) }
+            },
+            episodes: { (_: Int) async throws(APIError) -> [ImportEpisode] in [] }
+        )
+    }
+}
