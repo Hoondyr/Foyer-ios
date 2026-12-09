@@ -183,4 +183,35 @@ import TestSupport
         #expect(ImportFeedback.result(.stillRunning, count: 3) == .init(text: "Still importing on the server", isFailure: false))
         #expect(ImportFeedback.result(nil, count: 3) == .init(text: "Import started", isFailure: false))
     }
+
+    @Test func fileWithoutEpisodesBlocksImport() throws {
+        var model = try model()
+        model.selectAll()
+        #expect(model.blockedFiles.map(\.path) == [samplePath])
+        #expect(!model.canImport)
+        #expect(model.blockReason == "Pick episodes for 1 file")
+        model.toggle(samplePath)
+        #expect(model.blockedFiles.isEmpty)
+        #expect(model.blockReason == nil)
+        #expect(model.canImport)
+    }
+
+    @Test func fileWithoutSeriesBlocksImport() throws {
+        var model = try model()
+        var files = model.files
+        files[0].mediaID = nil
+        model = ManualImportModel(kind: .series, files: files)
+        model.selectAll()
+        #expect(model.blockedFiles.count == 2)
+        #expect(model.blockReason == "Pick episodes for 2 files")
+    }
+
+    @Test func movieWithoutMatchBlocksImport() throws {
+        var files = try importFiles("manualimport-radarr")
+        files[0].mediaID = nil
+        files[0].rejections = []
+        let model = ManualImportModel(kind: .movie, files: files)
+        #expect(!model.canImport)
+        #expect(model.blockReason == "Pick a movie for 1 file")
+    }
 }
