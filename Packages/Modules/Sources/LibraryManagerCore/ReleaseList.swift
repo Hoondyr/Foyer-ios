@@ -74,10 +74,12 @@ public enum ReleaseEmptyReason: Equatable, Sendable {
 public struct ReleaseList: Sendable {
     public let releases: [Release]
     public let runtimeMinutes: Int?
+    public let seasonEpisodeCount: Int?
 
-    public init(releases: [Release], runtimeMinutes: Int?) {
+    public init(releases: [Release], runtimeMinutes: Int?, seasonEpisodeCount: Int? = nil) {
         self.releases = releases
         self.runtimeMinutes = runtimeMinutes
+        self.seasonEpisodeCount = seasonEpisodeCount
     }
 
     public var totalCount: Int { releases.count }
@@ -90,7 +92,9 @@ public struct ReleaseList: Sendable {
     /// Estimated average bitrate in megabits per second, from size and runtime.
     public func bitrateMbps(_ release: Release) -> Double? {
         guard let runtimeMinutes, runtimeMinutes > 0, release.size > 0 else { return nil }
-        let seconds = Double(runtimeMinutes * 60 * max(release.episodeCount, 1))
+        var episodes = max(release.episodeCount, 1)
+        if release.fullSeason, episodes == 1, let seasonEpisodeCount, seasonEpisodeCount > 1 { episodes = seasonEpisodeCount }
+        let seconds = Double(runtimeMinutes * 60 * episodes)
         return Double(release.size) * 8 / seconds / 1_000_000
     }
 

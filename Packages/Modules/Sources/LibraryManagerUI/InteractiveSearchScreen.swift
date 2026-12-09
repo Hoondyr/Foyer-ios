@@ -25,7 +25,7 @@ public struct InteractiveSearchScreen: View {
     @State private var descending = true
     @State private var showFilters = false
     @State private var confirmRejected: Release?
-    @State private var grabbed: Set<String> = []
+    @State private var grabs = GrabTracker()
 
     public init(search: any ReleaseSearching) {
         self.search = search
@@ -103,7 +103,7 @@ public struct InteractiveSearchScreen: View {
                     ReleaseCard(
                         release: release,
                         bitrateMbps: list.bitrateMbps(release),
-                        isGrabbed: grabbed.contains(release.guid),
+                        grabState: grabs.state(release.id),
                         grab: { Task { await grab(release, confirmed: false) } }
                     )
                 }
@@ -179,21 +179,23 @@ public struct InteractiveSearchScreen: View {
         state = .loading(previous: previous)
         do throws(APIError) {
             let releases = try await search.search()
-            state = .loaded(ReleaseList(releases: releases, runtimeMinutes: search.runtimeMinutes))
+            state = .loaded(ReleaseList(releases: releases, runtimeMinutes: search.runtimeMinutes, seasonEpisodeCount: search.seasonEpisodeCount))
         } catch {
             state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }
     }
 
     private func grab(_ release: Release, confirmed: Bool) async {
+        guard grabs.state(release.id) == .idle else { return }
         if release.rejected, !confirmed {
             feedback.tap()
             confirmRejected = release
             return
         }
+        guard grabs.begin(release.id) else { return }
         let ok = await feedback.run("Grabbing \(release.qualityName)…", success: "Sent to download client") { () async throws(APIError) in
             try await search.grab(release)
         }
-        if ok { grabbed.insert(release.guid) }
+        grabs.finish(release.id, succeeded: ok)
     }
 }

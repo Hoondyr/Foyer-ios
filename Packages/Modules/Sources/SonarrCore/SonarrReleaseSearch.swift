@@ -39,6 +39,9 @@ public struct SeasonReleaseSearch: ReleaseSearching {
 
     public var title: String { season == 0 ? "Specials" : "Season \(season)" }
     public var runtimeMinutes: Int? { series.runtime }
+    public var seasonEpisodeCount: Int? {
+        series.seasons.first { $0.seasonNumber == season }?.statistics?.totalEpisodeCount
+    }
     public func search() async throws(APIError) -> [Release] { try await client.releases(seriesID: series.id, season: season) }
     public func grab(_ release: Release) async throws(APIError) { try await client.grab(release) }
 }

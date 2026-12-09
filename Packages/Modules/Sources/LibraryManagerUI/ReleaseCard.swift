@@ -7,7 +7,7 @@ import UIKit
 struct ReleaseCard: View {
     let release: Release
     let bitrateMbps: Double?
-    let isGrabbed: Bool
+    let grabState: GrabTracker.State
     let grab: () -> Void
 
     var body: some View {
@@ -64,13 +64,19 @@ struct ReleaseCard: View {
 
             HStack(spacing: 10) {
                 Button(action: grab) {
-                    Label(isGrabbed ? "Sent" : "Download", systemImage: isGrabbed ? "checkmark" : "arrow.down.circle.fill")
-                        .frame(maxWidth: .infinity)
+                    Group {
+                        switch grabState {
+                        case .idle: Label("Download", systemImage: "arrow.down.circle.fill")
+                        case .inFlight: ProgressView()
+                        case .sent: Label("Sent", systemImage: "checkmark")
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(release.rejected ? .orange : .accentColor)
                 .controlSize(.large)
-                .disabled(isGrabbed)
+                .disabled(grabState != .idle)
 
                 if let infoUrl = release.infoUrl {
                     Link(destination: infoUrl) {
@@ -85,10 +91,14 @@ struct ReleaseCard: View {
         .padding(.vertical, 6)
         .buttonStyle(.borderless)
         .swipeActions(edge: .trailing) {
-            Button("Download", systemImage: "arrow.down.circle", action: grab).tint(.accentColor)
+            if grabState == .idle {
+                Button("Download", systemImage: "arrow.down.circle", action: grab).tint(.accentColor)
+            }
         }
         .contextMenu {
-            Button("Download", systemImage: "arrow.down.circle", action: grab)
+            if grabState == .idle {
+                Button("Download", systemImage: "arrow.down.circle", action: grab)
+            }
             if let infoUrl = release.infoUrl {
                 Link(destination: infoUrl) { Label("Open Indexer Page", systemImage: "safari") }
             }

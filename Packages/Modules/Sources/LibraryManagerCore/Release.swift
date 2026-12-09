@@ -15,7 +15,8 @@ public enum ReleaseProtocol: String, LenientEnum, Hashable, CaseIterable {
 
 /// One result of an interactive (manual) search, as Sonarr and Radarr report it.
 public struct Release: Decodable, Identifiable, Hashable, Sendable {
-    public var id: String { guid }
+    /// The server caches results by indexer and guid; the same guid can come from two indexers.
+    public var id: String { "\(indexerId)_\(guid)" }
     public let guid: String
     public let indexerId: Int
     public let indexer: String
@@ -88,7 +89,7 @@ public struct Release: Decodable, Identifiable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case guid, indexerId, indexer, title, quality, qualityWeight, customFormatScore, customFormats, size, languages
         case seeders, leechers, `protocol`, publishDate, ageHours, approved, rejected, rejections, infoUrl, fullSeason
-        case episodeNumbers, mappedEpisodeInfo
+        case episodeNumbers, mappedEpisodeInfo, mappedEpisodeNumbers
     }
 
     public init(from decoder: any Decoder) throws {
@@ -115,7 +116,8 @@ public struct Release: Decodable, Identifiable, Hashable, Sendable {
         fullSeason = try c.decodeIfPresent(Bool.self, forKey: .fullSeason) ?? false
         let mapped = (try? c.decodeIfPresent([JSONValue].self, forKey: .mappedEpisodeInfo))??.count ?? 0
         let numbers = (try? c.decodeIfPresent([Int].self, forKey: .episodeNumbers))??.count ?? 0
-        episodeCount = max(mapped > 0 ? mapped : numbers, 1)
+        let mappedNumbers = (try? c.decodeIfPresent([Int].self, forKey: .mappedEpisodeNumbers))??.count ?? 0
+        episodeCount = max(mapped, numbers, mappedNumbers, 1)
     }
 }
 
@@ -149,6 +151,34 @@ public struct CommandStatus: Decodable, Hashable, Sendable {
 public protocol ReleaseSearching: Sendable {
     var title: String { get }
     var runtimeMinutes: Int? { get }
+    /// Episodes in the season, for season packs that don't list their episodes.
+    var seasonEpisodeCount: Int? { get }
     func search() async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
+}
+
+extension ReleaseSearching {
+    public var seasonEpisodeCount: Int? { nil }
+}
+
+/// Which grabs are running or done, so a release can't be sent twice.
+public struct GrabTracker: Sendable {
+    public enum State: Equatable, Sendable { case idle, inFlight, sent }
+
+    private var states: [String: State] = [:]
+
+    public init() {}
+
+    public func state(_ id: String) -> State { states[id] ?? .idle }
+
+    /// Returns false when this release is already being grabbed or was sent.
+    public mutating func begin(_ id: String) -> Bool {
+        guard state(id) == .idle else { return false }
+        states[id] = .inFlight
+        return true
+    }
+
+    public mutating func finish(_ id: String, succeeded: Bool) {
+        states[id] = succeeded ? .sent : nil
+    }
 }

@@ -221,6 +221,9 @@ struct SeriesDetailScreen: View {
         if await model.delete(deleteFiles: files) {
             onDelete()
             dismiss()
+        } else if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
         }
     }
 }
