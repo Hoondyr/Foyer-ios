@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import LibraryManagerCore
 
-private actor Script {
+actor CommandScript {
     var states: [CommandState]
     var sleeps = 0
     init(_ states: [CommandState]) { self.states = states }
@@ -12,12 +12,12 @@ private actor Script {
 }
 
 @Suite struct CommandTrackerTests {
-    func tracker(_ script: Script, limit: Duration = .seconds(300)) -> CommandTracker {
+    func tracker(_ script: CommandScript, limit: Duration = .seconds(300)) -> CommandTracker {
         CommandTracker(interval: .seconds(2), limit: limit, sleep: { _ in await script.slept() })
     }
 
     @Test func trackerFinishesWhenCompleted() async {
-        let script = Script([.queued, .started, .completed])
+        let script = CommandScript([.queued, .started, .completed])
         let outcome = await tracker(script).wait(for: 7) { id async throws(APIError) in
             CommandStatus(id: id, state: await script.next(), message: nil)
         }
@@ -26,21 +26,21 @@ private actor Script {
     }
 
     @Test func trackerReportsFailureMessage() async {
-        let outcome = await tracker(Script([])).wait(for: 7) { id async throws(APIError) in
+        let outcome = await tracker(CommandScript([])).wait(for: 7) { id async throws(APIError) in
             CommandStatus(id: id, state: .failed, message: "Indexer down")
         }
         #expect(outcome == .failed("Indexer down"))
     }
 
     @Test func trackerReportsPollFailure() async {
-        let outcome = await tracker(Script([])).wait(for: 7) { _ async throws(APIError) -> CommandStatus in
+        let outcome = await tracker(CommandScript([])).wait(for: 7) { _ async throws(APIError) -> CommandStatus in
             throw .timedOut
         }
         #expect(outcome == .failed(APIError.timedOut.userMessage))
     }
 
     @Test func trackerTimesOut() async {
-        let script = Script([.started])
+        let script = CommandScript([.started])
         let outcome = await tracker(script, limit: .seconds(6)).wait(for: 7) { id async throws(APIError) in
             CommandStatus(id: id, state: await script.next(), message: nil)
         }
