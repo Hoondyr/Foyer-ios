@@ -272,8 +272,8 @@
 
 ### Task 6: Device checklist and merge
 
-- [ ] **Step 1:** Run the final whole-branch review, as executing-plans describes, then do the fix pass.
-- [ ] **Step 2:** Fast-forward `main` once CI is green.
+- [x] **Step 1:** Run the final whole-branch review, as executing-plans describes, then do the fix pass.
+- [x] **Step 2:** Fast-forward `main` once CI is green.
 - [ ] **Step 3:** Post the device checklist for the person:
   - Interactive search on an episode, a season pack and a movie.
   - Filter by two indexers, then Clear Filters.
