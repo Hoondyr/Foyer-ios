@@ -155,7 +155,7 @@ public struct MediaFile: Decodable, Identifiable, Hashable, Sendable {
         self.mediaInfo = mediaInfo
     }
 
-    private struct Named: Decodable { let name: String? }
+    private struct Named: Decodable { let id: Int?; let name: String? }
     private struct Quality: Decodable { let revision: FileRevision? }
 
     public init(from decoder: any Decoder) throws {
@@ -165,16 +165,19 @@ public struct MediaFile: Decodable, Identifiable, Hashable, Sendable {
         qualityName = c.decodeQualityName(forKey: .quality)
         relativePath = try c.decodeIfPresent(String.self, forKey: .relativePath)
         path = try c.decodeIfPresent(String.self, forKey: .path)
-        seasonNumber = try c.decodeIfPresent(Int.self, forKey: .seasonNumber)
+        seasonNumber = try? c.decodeIfPresent(Int.self, forKey: .seasonNumber)
         dateAdded = try? c.decodeIfPresent(Date.self, forKey: .dateAdded)
-        releaseGroup = try c.decodeIfPresent(String.self, forKey: .releaseGroup).flatMap { $0.isEmpty ? nil : $0 }
-        sceneName = try c.decodeIfPresent(String.self, forKey: .sceneName).flatMap { $0.isEmpty ? nil : $0 }
-        edition = try c.decodeIfPresent(String.self, forKey: .edition).flatMap { $0.isEmpty ? nil : $0 }
-        languages = ((try? c.decodeArray(Named.self, forKey: .languages)) ?? []).compactMap(\.name)
+        releaseGroup = (try? c.decodeIfPresent(String.self, forKey: .releaseGroup)).flatMap { $0.isEmpty ? nil : $0 }
+        sceneName = (try? c.decodeIfPresent(String.self, forKey: .sceneName)).flatMap { $0.isEmpty ? nil : $0 }
+        edition = (try? c.decodeIfPresent(String.self, forKey: .edition)).flatMap { $0.isEmpty ? nil : $0 }
+        // Servers send `{"id": 0, "name": "Unknown"}` when they couldn't tell; that's no language.
+        languages = ((try? c.decodeArray(Named.self, forKey: .languages)) ?? [])
+            .filter { $0.id != 0 && $0.name != "Unknown" }
+            .compactMap(\.name)
         customFormats = ((try? c.decodeArray(Named.self, forKey: .customFormats)) ?? []).compactMap(\.name)
-        customFormatScore = try c.decodeIfPresent(Int.self, forKey: .customFormatScore) ?? 0
+        customFormatScore = (try? c.decodeIfPresent(Int.self, forKey: .customFormatScore)) ?? 0
         revision = (try? c.decodeIfPresent(Quality.self, forKey: .quality))?.revision ?? FileRevision()
-        releaseType = try c.decodeIfPresent(FileReleaseType.self, forKey: .releaseType)
+        releaseType = try? c.decodeIfPresent(FileReleaseType.self, forKey: .releaseType)
         mediaInfo = try? c.decodeIfPresent(MediaInfo.self, forKey: .mediaInfo)
     }
 

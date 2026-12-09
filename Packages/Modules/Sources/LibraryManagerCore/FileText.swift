@@ -49,15 +49,15 @@ public enum FileText {
 
     public static func mediaLine(_ info: MediaInfo?) -> String? {
         guard let info else { return nil }
-        let audio = [info.audioCodec, info.audioChannels.map(channels)].compactMap { $0 }.joined(separator: " ")
+        let audio = [info.audioCodec, info.audioChannels.flatMap { $0 > 0 ? channels($0) : nil }].compactMap { $0 }.joined(separator: " ")
         let parts: [String?] = [
             info.videoCodec,
-            info.resolution,
+            known(resolution: info.resolution),
             info.videoDynamicRangeType ?? info.videoDynamicRange,
             audio.isEmpty ? nil : audio,
             info.audioLanguages,
             info.subtitles.map { "Subs \($0)" },
-            info.runTime,
+            known(runTime: info.runTime),
         ]
         let present = parts.compactMap { $0 }
         return present.isEmpty ? nil : present.joined(separator: " · ")
@@ -68,7 +68,7 @@ public enum FileText {
         let pairs: [(String, String?)] = [
             ("Path", file.path),
             ("Relative Path", file.relativePath),
-            ("Size", file.size.formatted(.byteCount(style: .file))),
+            ("Size", file.size > 0 ? file.size.formatted(.byteCount(style: .file)) : nil),
             ("Added", file.dateAdded.map { $0.formatted(date: .abbreviated, time: .shortened) }),
             ("Quality", quality(file)),
             ("Custom Formats", file.customFormats.isEmpty ? nil : file.customFormats.joined(separator: ", ")),
@@ -79,7 +79,7 @@ public enum FileText {
             ("Scene Name", file.sceneName),
             ("Edition", file.edition),
             ("Video Codec", info?.videoCodec),
-            ("Resolution", info?.resolution),
+            ("Resolution", known(resolution: info?.resolution)),
             ("Dynamic Range", info?.videoDynamicRangeType ?? info?.videoDynamicRange),
             ("Bit Depth", info?.videoBitDepth.flatMap { $0 > 0 ? "\($0)-bit" : nil }),
             ("Video Bitrate", info?.videoBitrate.flatMap { $0 > 0 ? bitrate($0) : nil }),
@@ -91,11 +91,23 @@ public enum FileText {
             ("Audio Streams", info?.audioStreamCount.flatMap { $0 > 0 ? "\($0)" : nil }),
             ("Audio Languages", info?.audioLanguages),
             ("Subtitles", info?.subtitles),
-            ("Runtime", info?.runTime),
+            ("Runtime", known(runTime: info?.runTime)),
         ]
         return pairs.compactMap { label, value in
             guard let value, !value.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
             return FileDetailRow(label: label, value: value)
         }
+    }
+
+    /// "0x0" means the server couldn't read the picture size.
+    static func known(resolution: String?) -> String? {
+        guard let resolution, resolution != "0x0" else { return nil }
+        return resolution
+    }
+
+    /// A runtime of all zeros ("0:00", "00:00:00") means the server couldn't read it.
+    static func known(runTime: String?) -> String? {
+        guard let runTime, runTime.contains(where: { $0.isNumber && $0 != "0" }) else { return nil }
+        return runTime
     }
 }

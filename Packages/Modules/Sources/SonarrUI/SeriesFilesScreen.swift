@@ -67,6 +67,7 @@ struct SeriesFilesScreen: View {
             }
         }
         .sensoryFeedback(.success, trigger: successTick)
+        .onDisappear { model.selection.end() }
     }
 
     @ViewBuilder

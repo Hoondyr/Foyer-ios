@@ -186,7 +186,10 @@ public final class SeriesDetailModel {
         do {
             try await client.deleteEpisodeFiles(ids: ids)
         } catch {
+            // A bulk delete can fail partway, so reload to show what's really left. The selection is
+            // pruned, not ended, so the person can retry the rest.
             lastActionError = error
+            await load()
             return false
         }
         selection.end()
