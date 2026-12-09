@@ -8,12 +8,15 @@ public struct ServiceInstance: Codable, Hashable, Sendable, Identifiable {
     public var name: String
     public var baseURL: URL
     public var isEnabled: Bool
+    /// Tried when `baseURL` doesn't answer, for example a VPN or reverse-proxy address.
+    public var fallbackURL: URL?
 
-    public init(id: UUID = UUID(), kindID: String, name: String, baseURL: URL, isEnabled: Bool = true) {
+    public init(id: UUID = UUID(), kindID: String, name: String, baseURL: URL, isEnabled: Bool = true, fallbackURL: URL? = nil) {
         self.id = id
         self.kindID = kindID
         self.name = name
         self.baseURL = baseURL
         self.isEnabled = isEnabled
+        self.fallbackURL = fallbackURL
     }
 }
