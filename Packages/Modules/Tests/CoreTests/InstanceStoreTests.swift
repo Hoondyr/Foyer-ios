@@ -65,6 +65,21 @@ import Testing
         defaults.set(Data("x".utf8), forKey: "instances.v1")
         #expect(makeStore().instances.isEmpty)
     }
+
+    @Test func decodesInstanceSavedBeforeFallback() throws {
+        let json = #"{"id":"6F1C2B9A-0000-4000-8000-000000000001","kindID":"sonarr","name":"S","baseURL":"http://a","isEnabled":true}"#
+        let instance = try JSONDecoder().decode(ServiceInstance.self, from: Data(json.utf8))
+        #expect(instance.fallbackURL == nil)
+        #expect(instance.baseURL == URL(string: "http://a"))
+    }
+
+    @Test func fallbackRoundTrips() throws {
+        var instance = sonarr()
+        instance.fallbackURL = URL(string: "https://sonarr.example.com/")
+        let store = makeStore()
+        try store.add(instance, apiKey: "k")
+        #expect(makeStore().instances.first?.fallbackURL == URL(string: "https://sonarr.example.com/"))
+    }
 }
 
 @Suite struct StaticConnectionProviderTests {
@@ -90,20 +105,5 @@ import Testing
         #expect(Loadable<Int>.loading(previous: 1).value == 1)
         #expect(Loadable<Int>.loaded(2).value == 2)
         #expect(Loadable<Int>.failed(.timedOut, previous: 3).value == 3)
-    }
-
-    @Test func decodesInstanceSavedBeforeFallback() throws {
-        let json = #"{"id":"6F1C2B9A-0000-4000-8000-000000000001","kindID":"sonarr","name":"S","baseURL":"http://a","isEnabled":true}"#
-        let instance = try JSONDecoder().decode(ServiceInstance.self, from: Data(json.utf8))
-        #expect(instance.fallbackURL == nil)
-        #expect(instance.baseURL == URL(string: "http://a"))
-    }
-
-    @Test func fallbackRoundTrips() throws {
-        var instance = sonarr()
-        instance.fallbackURL = URL(string: "https://sonarr.example.com/")
-        let store = makeStore()
-        try store.add(instance, apiKey: "k")
-        #expect(makeStore().instances.first?.fallbackURL == URL(string: "https://sonarr.example.com/"))
     }
 }
