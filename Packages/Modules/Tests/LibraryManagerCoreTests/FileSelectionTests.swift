@@ -34,25 +34,26 @@ import Testing
     @Test func promptForOneFile() throws {
         let prompt = try #require(FileDeletePrompt(files: [file(5, "Season 01/a.mkv")]))
         #expect(prompt.title == "Delete this file from disk?")
-        #expect(prompt.message == "Season 01/a.mkv")
+        #expect(prompt.message == "a.mkv")
         #expect(prompt.ids == [5])
     }
 
     @Test func promptForSeveralFiles() throws {
-        let prompt = try #require(FileDeletePrompt(files: [file(1, "a.mkv"), file(2, nil, path: "/tv/b.mkv"), file(3, nil)]))
+        let prompt = try #require(FileDeletePrompt(files: [file(1, "S1/a.mkv"), file(2, nil, path: "/tv/b.mkv"), file(3, nil)]))
         #expect(prompt.title == "Delete 3 files from disk?")
-        #expect(prompt.message == "a.mkv\n/tv/b.mkv\nFile 3")
+        #expect(prompt.message == "3 files · 3 bytes\na.mkv\nb.mkv\nFile 3")
         #expect(prompt.ids == [1, 2, 3])
     }
 
     @Test func promptCapsPathList() throws {
-        let files = (1...40).map { file($0, "f\($0).mkv") }
+        let files = (1...18).map { file($0, "Season 02/Arcane (2021) - S02E\($0) - Long Title [Bluray-2160p].mkv") }
         let prompt = try #require(FileDeletePrompt(files: files))
         let lines = prompt.message.split(separator: "\n")
-        #expect(lines.count == 11)
-        #expect(lines[9] == "f10.mkv")
-        #expect(lines.last == "and 30 more")
-        #expect(prompt.ids.count == 40)
+        #expect(lines.count == 5)
+        #expect(lines[0].hasPrefix("18 files · "))
+        #expect(lines[1] == "Arcane (2021) - S02E1 - Long Title [Bluray-2160p].mkv")
+        #expect(lines.last == "and 15 more")
+        #expect(prompt.ids.count == 18)
     }
 
     @Test func promptForNoFilesIsNil() {

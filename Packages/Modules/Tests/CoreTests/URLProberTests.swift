@@ -44,4 +44,31 @@ import TestSupport
         #expect(await prober.answers(base, timeout: .seconds(8)))
         #expect(try #require(StubURLProtocol.requests(for: host).last).timeoutInterval == 8)
     }
+
+    @Test func checkExplainsSuccess() async {
+        StubURLProtocol.route(host: host, ["GET /sonarr/ping": .json(Data(#"{"status":"OK"}"#.utf8))])
+        let result = await prober.check(base, timeout: .seconds(8))
+        #expect(result.answered)
+        #expect(result.detail.hasPrefix("Answered in "))
+    }
+
+    @Test func checkExplainsHTTPStatus() async {
+        StubURLProtocol.route(host: host, ["GET /sonarr/ping": .json(Data(), status: 401)])
+        let result = await prober.check(base, timeout: .seconds(8))
+        #expect(!result.answered)
+        #expect(result.detail == "HTTP 401 from /ping")
+    }
+
+    @Test func checkExplainsWrongReply() async {
+        StubURLProtocol.route(host: host, ["GET /sonarr/ping": .json(Data("<html>Log in</html>".utf8))])
+        let result = await prober.check(base, timeout: .seconds(8))
+        #expect(result.detail == "/ping didn't return the server's reply")
+    }
+
+    @Test func checkExplainsNetworkError() async {
+        StubURLProtocol.register(host: host) { _ in .failure(URLError(.cannotFindHost)) }
+        let result = await prober.check(base, timeout: .seconds(8))
+        #expect(!result.answered)
+        #expect(result.detail.hasPrefix("URL error -1003 after "))
+    }
 }

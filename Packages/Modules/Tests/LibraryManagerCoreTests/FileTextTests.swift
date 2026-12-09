@@ -38,7 +38,7 @@ import TestSupport
 
     @Test func mediaLineForFullInfo() throws {
         let info = try #require(try mediaFile("episodefile-full").mediaInfo)
-        #expect(FileText.mediaLine(info) == "x265 · 1920x1080 · HDR10 · EAC3 5.1 · English/Japanese · Subs English/Spanish · 23:40")
+        #expect(FileText.mediaLine(info) == "x265 · 1920x1080 · HDR10 · EAC3 5.1 · English, Japanese · Subs: English, Spanish · 23:40")
     }
 
     @Test func mediaLineFallsBackToDynamicRange() {
@@ -88,5 +88,27 @@ import TestSupport
         #expect(!labels.contains("Resolution"))
         #expect(!labels.contains("Runtime"))
         #expect(!labels.contains("Size"))
+    }
+
+    @Test func languageListsAreNamedAndDeduplicated() {
+        #expect(FileText.languages("eng/eng") == "English")
+        #expect(FileText.languages("eng/spa/spa/ger/chi/chi/chi") == "English, Spanish, German, Chinese")
+        #expect(FileText.languages("English/Japanese") == "English, Japanese")
+        #expect(FileText.languages("") == nil)
+        #expect(FileText.languages(nil) == nil)
+        #expect(FileText.languages("xyz") == "XYZ")
+    }
+
+    @Test func languageListsCanBeShortened() {
+        let raw = "eng/eng/ara/cat/cze/dan/ger/gre/spa/spa"
+        #expect(FileText.languages(raw, limit: 3) == "English, Arabic, Catalan +5")
+        #expect(FileText.languages("eng/fre", limit: 3) == "English, French")
+    }
+
+    @Test func cardShortensSubtitlesButDetailsListAll() {
+        let info = MediaInfo(subtitles: "eng/ara/cat/cze/dan")
+        #expect(FileText.mediaLine(info) == "Subs: English, Arabic, Catalan +2")
+        let file = MediaFile(id: 1, size: 1, qualityName: "q", relativePath: "a", mediaInfo: info)
+        #expect(FileText.detailRows(file).first { $0.label == "Subtitles" }?.value == "English, Arabic, Catalan, Czech, Danish")
     }
 }
