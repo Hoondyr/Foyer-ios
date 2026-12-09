@@ -25,6 +25,7 @@ import Testing
         let events = try await RadarrCalendarSource(instance: instance, http: http, connections: connections).events(in: range)
         #expect(events.map(\.subtitle) == ["In Cinemas", "Digital Release"])
         #expect(events.map(\.title) == ["Soon", "Soon"])
+        #expect(events.map(\.mediaID) == [9, 9])
         #expect(Set(events.map(\.id)).count == 2)
     }
 

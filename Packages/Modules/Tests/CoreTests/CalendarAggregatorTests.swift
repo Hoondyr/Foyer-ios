@@ -74,3 +74,11 @@ import Testing
         #expect(result.days.isEmpty && result.failures.isEmpty)
     }
 }
+
+@Suite struct CalendarPagingTests {
+    @Test func growsByThirtyUpToAYear() {
+        #expect(CalendarPaging.next(after: 30) == 60)
+        #expect(CalendarPaging.next(after: 350) == 365)
+        #expect(CalendarPaging.next(after: 365) == nil)
+    }
+}

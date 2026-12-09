@@ -35,6 +35,7 @@ import Testing
         #expect(event.poster?.url.absoluteString == "https://\(host)/MediaCover/2/poster.jpg")
         #expect(event.instanceID == instance.id)
         #expect(event.kindID == "sonarr")
+        #expect(event.mediaID == 2)
     }
 
     @Test func skipsEpisodesWithoutAirDate() async throws {
