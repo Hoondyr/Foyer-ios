@@ -114,7 +114,7 @@ final class RouteLog: @unchecked Sendable {
         #expect(await prober.calls == [remote])
     }
 
-    @Test func staleRechecksEvenWithin30Seconds() async throws {
+    @Test func networkChangeTriesMainFirstSoHomeWins() async throws {
         let prober = FakeProber(answering: [remote])
         let provider = provider(prober)
         let target = try instance(fallback: remote)
@@ -122,8 +122,34 @@ final class RouteLog: @unchecked Sendable {
         await prober.resetCalls()
         await prober.set([main, remote])
         await provider.markStale()
-        #expect(try await provider.connection(for: target).baseURL == remote)
-        #expect(await prober.calls == [remote])
+        #expect(try await provider.connection(for: target).baseURL == main)
+        #expect(await prober.calls == [main])
+    }
+
+    @Test func staleDuringProbeIsCheckedAgain() async throws {
+        let prober = FakeProber(answering: [main, remote], delay: .milliseconds(100))
+        let provider = provider(prober)
+        let target = try instance(fallback: remote)
+        async let first = provider.connection(for: target)
+        try await Task.sleep(for: .milliseconds(30))
+        await provider.markStale()
+        _ = try await first
+        await prober.resetCalls()
+        _ = try await provider.connection(for: target)
+        #expect(await prober.calls == [main])
+    }
+
+    @Test func editedURLsDoNotJoinAnOldProbe() async throws {
+        let prober = FakeProber(answering: [remote], delay: .milliseconds(100))
+        let provider = provider(prober)
+        var target = try instance(fallback: remote)
+        async let first = provider.connection(for: target)
+        try await Task.sleep(for: .milliseconds(30))
+        let other = URL(string: "https://other.example.com/")!
+        target.fallbackURL = other
+        await prober.set([other])
+        #expect(try await provider.connection(for: target).baseURL == other)
+        _ = try await first
     }
 
     @Test func changedURLsForgetOldChoice() async throws {

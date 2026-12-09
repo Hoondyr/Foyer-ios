@@ -18,9 +18,12 @@ import Testing
         let environment = environment()
         let id = UUID()
         let url = URL(string: "https://sonarr.example.com/")!
-        #expect(environment.routeRevision == 0)
+        let other = UUID()
+        #expect(environment.routeRevision(for: id) == 0)
         environment.routeChanged(id, to: url)
-        #expect(environment.routeRevision == 1)
+        #expect(environment.routeRevision(for: id) == 1)
+        // Only screens for the instance that switched reload.
+        #expect(environment.routeRevision(for: other) == 0)
         #expect(environment.activeRoutes[id] == url)
     }
 }

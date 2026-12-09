@@ -28,6 +28,12 @@ import TestSupport
         #expect(await !prober.answers(base))
     }
 
+    @Test func proberRejectsPagesThatAreNotTheServer() async {
+        // A router or captive page that answers 200 for any path.
+        StubURLProtocol.route(host: host, ["GET /sonarr/ping": .json(Data("<html>Log in</html>".utf8))])
+        #expect(await !prober.answers(base))
+    }
+
     @Test func proberRejectsMissingRoute() async {
         StubURLProtocol.route(host: host, [:])
         #expect(await !prober.answers(base))
