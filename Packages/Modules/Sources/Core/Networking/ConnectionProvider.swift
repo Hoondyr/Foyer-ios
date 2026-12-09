@@ -49,13 +49,24 @@ public actor FailoverConnectionProvider: ConnectionProvider {
         var stale = false
     }
 
+    private struct Probe {
+        let main: URL
+        let fallback: URL
+        let generation: Int
+        let task: Task<URL, Never>
+    }
+
     private let secrets: any SecretStore
     private let prober: any URLProber
     private let recheckAfter: Duration
     private let now: @Sendable () -> ContinuousClock.Instant
     private let onRouteChange: @Sendable (UUID, URL) -> Void
     private var routes: [UUID: Route] = [:]
-    private var probes: [UUID: Task<URL, Never>] = [:]
+    private var probes: [UUID: Probe] = [:]
+    /// The URL pair each instance was last asked for, so a probe for edited-away URLs isn't saved.
+    private var latest: [UUID: (main: URL, fallback: URL)] = [:]
+    /// Goes up on every network change, so probes started on the old network don't count as fresh.
+    private var generation = 0
 
     public init(
         secrets: any SecretStore,
@@ -79,38 +90,49 @@ public actor FailoverConnectionProvider: ConnectionProvider {
         return Connection(baseURL: await resolve(instance.id, main: instance.baseURL, fallback: fallback), apiKey: key)
     }
 
-    /// Call after a network change or when the app comes back: every choice is checked again on next use.
+    /// Call after a network change or when the app comes back: every choice is checked again
+    /// on next use, starting with the main URL so being back home switches back to it.
     public func markStale() {
+        generation += 1
         for id in routes.keys { routes[id]?.stale = true }
     }
 
     public func activeURL(for id: UUID) -> URL? { routes[id]?.chosen }
 
     private func resolve(_ id: UUID, main: URL, fallback: URL) async -> URL {
-        var known = routes[id]
-        if let route = known, route.main != main || route.fallback != fallback {
+        latest[id] = (main, fallback)
+        if let route = routes[id], route.main != main || route.fallback != fallback {
             routes[id] = nil
-            known = nil
         }
+        let known = routes[id]
         if let route = known, !route.stale, now() - route.checkedAt < recheckAfter {
             return route.chosen
         }
-        if let running = probes[id] { return await running.value }
+        if let running = probes[id], running.main == main, running.fallback == fallback, running.generation == generation {
+            return await running.task.value
+        }
 
-        let first = known?.chosen ?? main
+        // Periodic rechecks try the remembered URL first (no delay away from home); after a
+        // network change, the main URL goes first.
+        let first = (known?.stale ?? true) ? main : (known?.chosen ?? main)
         let second = first == main ? fallback : main
+        let startedIn = generation
         let prober = prober
         let task = Task<URL, Never> {
             if await prober.answers(first) { return first }
             if await prober.answers(second) { return second }
             return main
         }
-        probes[id] = task
+        probes[id] = Probe(main: main, fallback: fallback, generation: startedIn, task: task)
         let chosen = await task.value
-        probes[id] = nil
+        if probes[id]?.task == task { probes[id] = nil }
 
-        if let previous = known?.chosen, previous != chosen { onRouteChange(id, chosen) }
-        routes[id] = Route(main: main, fallback: fallback, chosen: chosen, checkedAt: now())
+        // The URLs may have been edited while probing: only the current pair is remembered.
+        if let wanted = latest[id], wanted.main == main, wanted.fallback == fallback {
+            let current = routes[id].flatMap { $0.main == main && $0.fallback == fallback ? $0 : nil }
+            if let previous = current?.chosen ?? known?.chosen, previous != chosen { onRouteChange(id, chosen) }
+            routes[id] = Route(main: main, fallback: fallback, chosen: chosen, checkedAt: now(), stale: startedIn != generation)
+        }
         return chosen
     }
 }
