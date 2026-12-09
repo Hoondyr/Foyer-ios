@@ -1,0 +1,118 @@
+import Core
+import Foundation
+
+/// One change the person makes to one or more files.
+public enum ImportEdit: Sendable {
+    case media(id: Int, title: String, year: Int?)
+    case season(Int)
+    case episodes([ImportEpisode])
+    case quality(QualityOption)
+    case languages([LanguageOption])
+    case releaseGroup(String)
+}
+
+/// The files of one download, which of them will be imported, and the edits made to them.
+public struct ManualImportModel: Sendable {
+    public let kind: ImportKind
+    public private(set) var files: [ManualImportFile]
+    public var selection: Set<String>
+    public var mode: ImportMode = .auto
+
+    /// Files without problems start selected; files with problems wait for the person.
+    public init(kind: ImportKind, files: [ManualImportFile]) {
+        self.kind = kind
+        self.files = files
+        selection = Set(files.filter(\.rejections.isEmpty).map(\.id))
+    }
+
+    public var selectedFiles: [ManualImportFile] { files.filter { selection.contains($0.id) } }
+    public var selectedWithProblems: [ManualImportFile] { selectedFiles.filter { !$0.rejections.isEmpty } }
+    public var canImport: Bool { !selection.isEmpty }
+
+    public var importTitle: String {
+        switch selection.count {
+        case 0: "Import Files"
+        case 1: "Import 1 File"
+        case let count: "Import \(count) Files"
+        }
+    }
+
+    public mutating func toggle(_ id: String) {
+        if selection.contains(id) { selection.remove(id) } else { selection.insert(id) }
+    }
+
+    public mutating func selectAll() { selection = Set(files.map(\.id)) }
+    public mutating func selectNone() { selection = [] }
+
+    /// Applies an edit and returns the changed files, which should be re-checked with the server.
+    @discardableResult
+    public mutating func apply(_ edit: ImportEdit, to ids: Set<String>) -> [ManualImportFile] {
+        var changed: [ManualImportFile] = []
+        for index in files.indices where ids.contains(files[index].id) {
+            Self.apply(edit, to: &files[index])
+            changed.append(files[index])
+        }
+        return changed
+    }
+
+    private static func apply(_ edit: ImportEdit, to file: inout ManualImportFile) {
+        switch edit {
+        case let .media(id, title, year):
+            file.mediaID = id
+            file.mediaTitle = title
+            file.mediaYear = year
+            file.seasonNumber = nil
+            file.episodes = []
+        case let .season(number):
+            file.seasonNumber = number
+            file.episodes = []
+        case let .episodes(episodes):
+            file.episodes = episodes.sorted { $0.episodeNumber < $1.episodeNumber }
+        case let .quality(option):
+            file.quality = option.modelJSON
+        case let .languages(languages):
+            file.languages = .array(languages.map { .object(["id": .number(Double($0.id)), "name": .string($0.name)]) })
+        case let .releaseGroup(group):
+            let trimmed = group.trimmingCharacters(in: .whitespacesAndNewlines)
+            file.releaseGroup = trimmed.isEmpty ? nil : trimmed
+        }
+    }
+
+    /// Takes the server's re-check. Its rejections always win; its match only fills what the
+    /// person left empty. A file that comes back clean becomes selected.
+    public mutating func merge(rechecked: [ManualImportFile]) {
+        for reply in rechecked {
+            guard let index = files.firstIndex(where: { $0.path == reply.path }) else { continue }
+            var file = files[index]
+            file.rejections = reply.rejections
+            if file.mediaID == nil {
+                file.mediaID = reply.mediaID
+                file.mediaTitle = reply.mediaTitle
+                file.mediaYear = reply.mediaYear
+            }
+            if file.seasonNumber == nil, file.mediaID == reply.mediaID { file.seasonNumber = reply.seasonNumber }
+            if file.episodes.isEmpty, file.seasonNumber == reply.seasonNumber { file.episodes = reply.episodes }
+            if file.quality == nil { file.quality = reply.quality }
+            if file.languageNames.isEmpty, !reply.languageNames.isEmpty { file.languages = reply.languages }
+            if file.releaseGroup == nil { file.releaseGroup = reply.releaseGroup }
+            files[index] = file
+            if reply.rejections.isEmpty { selection.insert(file.id) }
+        }
+    }
+}
+
+/// The words the feedback banner uses for a manual import.
+public enum ImportFeedback {
+    private static func files(_ count: Int) -> String { count == 1 ? "1 file" : "\(count) files" }
+
+    public static func working(count: Int) -> String { "Importing \(files(count))…" }
+
+    public static func result(_ outcome: CommandOutcome?, count: Int) -> SearchFeedback.Result {
+        switch outcome {
+        case nil: .init(text: "Import started", isFailure: false)
+        case .finished: .init(text: "Imported \(files(count))", isFailure: false)
+        case let .failed(message): .init(text: "Import failed: \(message)", isFailure: true)
+        case .stillRunning: .init(text: "Still importing on the server", isFailure: false)
+        }
+    }
+}
