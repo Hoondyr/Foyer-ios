@@ -8,6 +8,19 @@ public enum MovieStatus: String, LenientEnum {
 
 public typealias MovieFile = MediaFile
 
+/// A subtitle, metadata or other file the server keeps beside a movie file.
+public struct ExtraFile: Decodable, Identifiable, Hashable, Sendable {
+    public let id: Int
+    public let relativePath: String?
+    public let type: String?
+
+    public init(id: Int, relativePath: String?, type: String?) {
+        self.id = id
+        self.relativePath = relativePath
+        self.type = type
+    }
+}
+
 public struct Movie: Decodable, Identifiable, Hashable, Sendable {
     public var id: Int
     public var title: String

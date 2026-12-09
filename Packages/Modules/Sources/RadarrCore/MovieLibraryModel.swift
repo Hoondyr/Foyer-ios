@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import LibraryManagerCore
 import Observation
 
 @MainActor
@@ -80,6 +81,9 @@ public final class MovieLibraryModel {
 @Observable
 public final class MovieDetailModel {
     public private(set) var movie: Loadable<Movie> = .idle
+    public private(set) var files: [MovieFile] = []
+    public private(set) var extras: [ExtraFile] = []
+    public var selection = FileSelection()
     public var lastActionError: APIError?
 
     @ObservationIgnored public let movieID: Int
@@ -95,9 +99,19 @@ public final class MovieDetailModel {
         let previous = movie.value
         movie = .loading(previous: previous)
         do {
-            movie = .loaded(try await client.movie(id: movieID))
-        } catch {
+            async let movieTask = client.movie(id: movieID)
+            async let filesTask = client.movieFiles(movieID: movieID)
+            async let extrasTask = try? client.extraFiles(movieID: movieID)
+            let (loaded, loadedFiles) = try await (movieTask, filesTask)
+            extras = await extrasTask ?? []
+            files = loadedFiles
+            selection.prune(to: Set(loadedFiles.map(\.id)))
+            movie = .loaded(loaded)
+        } catch let error as APIError {
             movie = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
+        } catch {
+            movie = Task.isCancelled || error is CancellationError
+                ? .restoring(previous) : .failed(.unreachable(error.localizedDescription), previous: previous)
         }
     }
 
@@ -120,6 +134,19 @@ public final class MovieDetailModel {
 
     public func search() async {
         do { try await client.searchMovie(id: movieID) } catch { lastActionError = error }
+    }
+
+    /// Deletes files from disk. On success the selection ends and the movie reloads.
+    public func deleteFiles(ids: [Int]) async -> Bool {
+        do {
+            try await client.deleteMovieFiles(ids: ids)
+        } catch {
+            lastActionError = error
+            return false
+        }
+        selection.end()
+        await load()
+        return true
     }
 
     public func delete(deleteFiles: Bool) async -> Bool {
