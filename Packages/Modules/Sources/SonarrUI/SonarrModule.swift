@@ -99,7 +99,7 @@ struct SonarrLibraryRoot: View {
     @Environment(AppEnvironment.self) private var environment
 
     private var loadKey: InstanceLoadKey {
-        InstanceLoadKey(instance: instance, revision: environment.instances.revision, route: environment.routeRevision)
+        InstanceLoadKey(instance: instance, revision: environment.instances.revision, route: environment.routeRevision(for: instance.id))
     }
 
     private var instance: ServiceInstance {

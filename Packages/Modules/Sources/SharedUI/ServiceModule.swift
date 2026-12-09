@@ -60,7 +60,7 @@ extension ServiceModule {
 public struct InstanceLoadKey: Hashable {
     public let instance: ServiceInstance
     public let revision: Int
-    /// `AppEnvironment.routeRevision`, so a switch to the fallback URL reloads too.
+    /// `AppEnvironment.routeRevision(for:)`, so a switch to the fallback URL reloads too.
     public let route: Int
 
     public init(instance: ServiceInstance, revision: Int, route: Int = 0) {

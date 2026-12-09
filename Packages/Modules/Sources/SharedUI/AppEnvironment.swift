@@ -9,9 +9,9 @@ public final class AppEnvironment {
     public let registry: ServiceRegistry
     public let instances: InstanceStore
     public let context: ServiceContext
-    /// Goes up whenever an instance switches between its main and fallback URL, so open
-    /// screens reload against the new address.
-    public private(set) var routeRevision = 0
+    /// Per instance, goes up whenever it switches between its main and fallback URL, so only
+    /// that instance's open screens reload against the new address.
+    private var routeRevisions: [UUID: Int] = [:]
     /// The URL each instance with a fallback is using right now.
     public private(set) var activeRoutes: [UUID: URL] = [:]
     private var failover: FailoverConnectionProvider?
@@ -43,9 +43,11 @@ public final class AppEnvironment {
         return environment
     }
 
+    public func routeRevision(for id: UUID) -> Int { routeRevisions[id] ?? 0 }
+
     public func routeChanged(_ id: UUID, to url: URL) {
         activeRoutes[id] = url
-        routeRevision += 1
+        routeRevisions[id, default: 0] += 1
     }
 
     /// After a network change or when the app comes back: re-check every instance that has a
