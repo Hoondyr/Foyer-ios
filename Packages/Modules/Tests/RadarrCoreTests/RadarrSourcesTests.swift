@@ -36,6 +36,8 @@ import Testing
         #expect(item.subtitle == "2026")
         #expect(item.progress == 0.75)
         #expect(item.timeLeft == .seconds(3_600))
+        #expect(item.downloadID == "QB999")
+        #expect(!item.needsImportAction)
     }
 
     @Test func removeCallsDelete() async throws {

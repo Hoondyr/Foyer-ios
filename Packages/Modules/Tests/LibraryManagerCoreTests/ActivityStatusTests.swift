@@ -3,6 +3,16 @@ import Testing
 @testable import LibraryManagerCore
 
 @Suite struct ActivityStatusTests {
+    @Test func needsImportActionStates() {
+        #expect(needsImportAction(status: "completed", trackedDownloadState: "importPending"))
+        #expect(needsImportAction(status: "completed", trackedDownloadState: "importBlocked"))
+        #expect(needsImportAction(status: "completed", trackedDownloadState: "failedPending"))
+        #expect(needsImportAction(status: "Warning", trackedDownloadState: "downloading"))
+        #expect(!needsImportAction(status: "downloading", trackedDownloadState: "downloading"))
+        #expect(!needsImportAction(status: "completed", trackedDownloadState: "imported"))
+        #expect(!needsImportAction(status: nil, trackedDownloadState: nil))
+    }
+
     @Test func mapsServerStates() {
         #expect(activityStatus(status: "downloading", trackedDownloadState: "downloading") == .downloading)
         #expect(activityStatus(status: "completed", trackedDownloadState: "importPending") == .importing)

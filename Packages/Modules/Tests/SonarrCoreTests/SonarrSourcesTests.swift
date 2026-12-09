@@ -55,10 +55,14 @@ import Testing
         #expect(first.status == .downloading)
         #expect(first.timeLeft == .seconds(754))
         #expect(first.sizeBytes == 100)
+        #expect(first.downloadID == "SABnzbd_nzo_abc")
+        #expect(!first.needsImportAction)
         let second = items[1]
         #expect(second.title == "Unknown.Release")
         #expect(second.status == .warning)
         #expect(second.message == "No files found are eligible for import")
+        #expect(second.downloadID == "QB123")
+        #expect(second.needsImportAction)
     }
 
     @Test func removeCallsDeleteWithBlocklist() async throws {
