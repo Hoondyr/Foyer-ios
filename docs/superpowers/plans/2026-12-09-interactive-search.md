@@ -61,7 +61,7 @@
   - `CommandStatus { id: Int, state: CommandState, message: String? }`, where `CommandState` is `queued, started, completed, failed, aborted, cancelled, unknown` (LenientEnum, decoded from `status`).
   - `ManagerAPI.commandID(from: JSONValue) -> Int?`: reads `id` from a command POST reply.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `releases.json` holds three releases:
     1. An approved torrent with 2 custom formats and an `infoUrl`.
     2. A rejected torrent with 2 string rejections.
@@ -89,13 +89,13 @@
 
   - In HTTPClientTests: `@Test func endpointTimeoutOverridesDefault()` checks that `makeRequest` for an endpoint with `timeout: 120` gives `request.timeoutInterval == 120`, and that the default stays 15.
 
-- [ ] **Step 2: Push the tests-only commit and confirm CI fails** because `Release` and `ManagerAPI.releases` aren't defined.
-- [ ] **Step 3: Implement** the Produces list. `Release.init(from:)` decodes by hand:
+- [x] **Step 2: Push the tests-only commit and confirm CI fails** because `Release` and `ManagerAPI.releases` aren't defined.
+- [x] **Step 3: Implement** the Produces list. `Release.init(from:)` decodes by hand:
   - Quality via `decodeQualityName`.
   - Rejections from either `[String]` or `[{reason}]`.
   - `qualityWeight` defaults to 0.
-- [ ] **Step 4: Push and confirm CI is green.**
-- [ ] **Step 5: Commit** `feat: release model, release and command endpoints`.
+- [x] **Step 4: Push and confirm CI is green.**
+- [x] **Step 5: Commit** `feat: release model, release and command endpoints`.
 
 ### Task 2: Release list: filter, sort and bitrate
 
@@ -120,7 +120,7 @@
     - `var totalCount: Int`, `var rejectedCount: Int`
     - `static func emptyReason(filtered: [Release], all: [Release]) -> EmptyReason?`, where `EmptyReason` is `.noResults` or `.noMatches`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```swift
 @Test func defaultOrderApprovedThenScoreThenWeight()   // rejected high score sorts after an approved low score
@@ -139,10 +139,10 @@
 
   - Byte units are decimal: 1 GB = 1,000,000,000 bytes, which matches `ByteCountFormatter.file`.
 
-- [ ] **Step 2: Push the tests and confirm CI fails.** This may share a red push with Task 1, if that's recorded as a ruling.
-- [ ] **Step 3: Implement.** Sorting is stable. Ties fall back to the default order, then the title.
-- [ ] **Step 4: Confirm CI is green.**
-- [ ] **Step 5: Commit** `feat: release list filtering, sorting and bitrate estimate`.
+- [x] **Step 2: Push the tests and confirm CI fails.** This may share a red push with Task 1, if that's recorded as a ruling.
+- [x] **Step 3: Implement.** Sorting is stable. Ties fall back to the default order, then the title.
+- [x] **Step 4: Confirm CI is green.**
+- [x] **Step 5: Commit** `feat: release list filtering, sorting and bitrate estimate`.
 
 ### Task 3: Command tracker
 
@@ -163,7 +163,7 @@
     - A thrown error gives `.failed(error.userMessage)`.
     - Reaching the limit gives `.stillRunning`.
 
-- [ ] **Step 1: Write the failing tests** (the injected `sleep` records the calls and returns immediately)
+- [x] **Step 1: Write the failing tests** (the injected `sleep` records the calls and returns immediately)
 
 ```swift
 @Test func trackerFinishesWhenCompleted()       // queued, started, completed → .finished after 2 sleeps
@@ -172,10 +172,10 @@
 @Test func trackerTimesOut()                    // interval 2 s, limit 6 s, always "started" → .stillRunning after 3 sleeps
 ```
 
-- [ ] **Step 2: Confirm CI fails.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Confirm CI is green.**
-- [ ] **Step 5: Commit** `feat: command tracker`.
+- [x] **Step 2: Confirm CI fails.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Confirm CI is green.**
+- [x] **Step 5: Commit** `feat: command tracker`.
 
 ### Task 4: Service calls (Sonarr and Radarr)
 
@@ -208,17 +208,17 @@
     - Titles: `"S02E05 · Title"`, `"Season 2"` and the movie title.
     - Runtime: `Series.runtime` for Sonarr, `Movie.runtime` for Radarr.
 
-- [ ] **Step 1: Write the failing tests** (StubURLProtocol)
+- [x] **Step 1: Write the failing tests** (StubURLProtocol)
   - `episodeReleasesQuery`: the request has `episodeId=10`.
   - `seasonReleasesQuery`: the request has `seriesId=1` and `seasonNumber=2`.
   - `movieReleasesQuery`: the request has `movieId=9`.
   - `searchReturnsCommandID`: the POST command reply `{"id":77}` gives 77.
   - `commandStatusPath`: `GET /api/v3/command/77`.
   - `episodeSearchTitle`: `EpisodeReleaseSearch(series: "Show", episode: S2E5 "Pilot")`, so `title == "S02E05 · Pilot"`.
-- [ ] **Step 2: Confirm CI fails.**
-- [ ] **Step 3: Implement.** Update the fakes so they return `nil` command IDs and record the calls.
-- [ ] **Step 4: Confirm CI is green.** The existing model tests should still pass unchanged.
-- [ ] **Step 5: Commit** `feat: release search and command status for Sonarr and Radarr`.
+- [x] **Step 2: Confirm CI fails.**
+- [x] **Step 3: Implement.** Update the fakes so they return `nil` command IDs and record the calls.
+- [x] **Step 4: Confirm CI is green.** The existing model tests should still pass unchanged.
+- [x] **Step 5: Commit** `feat: release search and command status for Sonarr and Radarr`.
 
 ### Task 5: Feedback center, the interactive search screen, and wiring
 
