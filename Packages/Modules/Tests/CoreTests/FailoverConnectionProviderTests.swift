@@ -6,6 +6,8 @@ actor FakeProber: URLProber {
     var answering: Set<URL>
     private(set) var calls: [URL] = []
     private(set) var timeouts: [URL: Duration] = [:]
+    private(set) var inFlight = 0
+    private(set) var mostInFlight = 0
     let delay: Duration?
     let delays: [URL: Duration]
 
@@ -19,6 +21,9 @@ actor FakeProber: URLProber {
     func answers(_ baseURL: URL, timeout: Duration) async -> Bool {
         calls.append(baseURL)
         timeouts[baseURL] = timeout
+        inFlight += 1
+        mostInFlight = max(mostInFlight, inFlight)
+        defer { inFlight -= 1 }
         let wait = delays[baseURL] ?? delay ?? .zero
         if wait > timeout {
             try? await Task.sleep(for: timeout)
@@ -223,10 +228,8 @@ final class RouteLog: @unchecked Sendable {
 
     @Test func bothAreAskedAtOnce() async throws {
         let prober = FakeProber(answering: [remote], delays: [main: .seconds(5), remote: .milliseconds(50)])
-        let started = ContinuousClock.now
         #expect(try await provider(prober).connection(for: try instance(fallback: remote)).baseURL == remote)
-        // One after the other would take at least 100 ms (main's window) plus 50 ms.
-        #expect(ContinuousClock.now - started < .milliseconds(140))
+        #expect(await prober.mostInFlight == 2)
     }
 
     @Test func roundWithNoAnswerIsRetriedSoon() async throws {
