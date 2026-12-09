@@ -72,20 +72,6 @@ public struct Release: Decodable, Identifiable, Hashable, Sendable {
 
     private struct Named: Decodable { let name: String? }
 
-    /// Sonarr v4 sends rejection strings; newer versions send `{"reason": …}` objects.
-    private struct Rejection: Decodable {
-        let text: String?
-        init(from decoder: any Decoder) throws {
-            if let string = try? decoder.singleValueContainer().decode(String.self) {
-                text = string
-            } else {
-                let c = try decoder.container(keyedBy: Keys.self)
-                text = try c.decodeIfPresent(String.self, forKey: .reason) ?? c.decodeIfPresent(String.self, forKey: .message)
-            }
-        }
-        enum Keys: String, CodingKey { case reason, message }
-    }
-
     private enum CodingKeys: String, CodingKey {
         case guid, indexerId, indexer, title, quality, qualityWeight, customFormatScore, customFormats, size, languages
         case seeders, leechers, `protocol`, publishDate, ageHours, approved, rejected, rejections, infoUrl, fullSeason
@@ -111,7 +97,7 @@ public struct Release: Decodable, Identifiable, Hashable, Sendable {
         ageHours = try c.decodeIfPresent(Double.self, forKey: .ageHours) ?? 0
         approved = try c.decodeIfPresent(Bool.self, forKey: .approved) ?? false
         rejected = try c.decodeIfPresent(Bool.self, forKey: .rejected) ?? false
-        rejections = try c.decodeArray(Rejection.self, forKey: .rejections).compactMap(\.text)
+        rejections = try c.decodeArray(RejectionText.self, forKey: .rejections).compactMap(\.text)
         infoUrl = (try? c.decodeIfPresent(String.self, forKey: .infoUrl)).flatMap { $0.flatMap(URL.init(string:)) }
         fullSeason = try c.decodeIfPresent(Bool.self, forKey: .fullSeason) ?? false
         let mapped = (try? c.decodeIfPresent([JSONValue].self, forKey: .mappedEpisodeInfo))??.count ?? 0
@@ -181,4 +167,20 @@ public struct GrabTracker: Sendable {
     public mutating func finish(_ id: String, succeeded: Bool) {
         states[id] = succeeded ? .sent : nil
     }
+}
+
+/// A rejection reason. Sonarr v4 sends strings; newer versions send `{"reason": …}` objects.
+struct RejectionText: Decodable {
+    let text: String?
+
+    init(from decoder: any Decoder) throws {
+        if let string = try? decoder.singleValueContainer().decode(String.self) {
+            text = string
+        } else {
+            let c = try decoder.container(keyedBy: Keys.self)
+            text = try c.decodeIfPresent(String.self, forKey: .reason) ?? c.decodeIfPresent(String.self, forKey: .message)
+        }
+    }
+
+    private enum Keys: String, CodingKey { case reason, message }
 }
