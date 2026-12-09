@@ -16,6 +16,7 @@ struct SeriesDetailScreen: View {
     @State private var confirmDelete = false
     @State private var successTick = 0
     @State private var releaseSearch: ReleaseSearchRequest?
+    @State private var fileDetails: FileDetailsRequest?
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -34,6 +35,20 @@ struct SeriesDetailScreen: View {
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+
+                if model.fileCount > 0 {
+                    Section {
+                        NavigationLink {
+                            SeriesFilesScreen(model: model)
+                        } label: {
+                            LabeledContent {
+                                Text("\(model.fileCount == 1 ? "1 file" : "\(model.fileCount) files") · \(model.filesSize.formatted(.byteCount(style: .file)))")
+                            } label: {
+                                Label("Files", systemImage: "doc.on.doc")
+                            }
+                        }
+                    }
+                }
 
                 ForEach(model.seasonOrder, id: \.self) { number in
                     Section {
@@ -82,6 +97,11 @@ struct SeriesDetailScreen: View {
                                     Button("Interactive Search", systemImage: "list.bullet.rectangle") {
                                         releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: session.client, series: series, episode: episode))
                                     }
+                                    if let fileID = episode.episodeFileId, let file = model.files[fileID] {
+                                        Button("File Details…", systemImage: "doc.text.magnifyingglass") {
+                                            fileDetails = FileDetailsRequest(file: file, episodes: FileText.episodes(model.episodeNumbers(forFile: fileID)))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -115,6 +135,14 @@ struct SeriesDetailScreen: View {
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
+        .sheet(item: $fileDetails) { request in
+            NavigationStack {
+                FileDetailsScreen(file: request.file, episodes: request.episodes)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { fileDetails = nil } }
+                    }
+            }
+        }
         .onChange(of: model.series.value) { _, series in
             if let series { onChange(series) }
         }
@@ -209,6 +237,12 @@ struct SeriesDetailScreen: View {
             if error != .cancelled { feedback.fail(error) }
         }
     }
+}
+
+private struct FileDetailsRequest: Identifiable {
+    let file: EpisodeFile
+    let episodes: String?
+    var id: Int { file.id }
 }
 
 private struct SeasonHeader: View {
