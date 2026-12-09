@@ -28,19 +28,6 @@ struct SeriesListScreen: View {
                 NavigationLink(value: SeriesRoute(id: series.id)) {
                     SeriesRow(series: series, connection: session.connection)
                 }
-                .swipeActions(edge: .leading) {
-                    Button(series.monitored ? "Unmonitor" : "Monitor", systemImage: series.monitored ? "bookmark.slash" : "bookmark") {
-                        Task { await run { await model.toggleMonitored(series.id) } }
-                    }
-                    .tint(.orange)
-                }
-                .swipeActions(edge: .trailing) {
-                    Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = series }
-                    Button("Search", systemImage: "magnifyingglass") {
-                        startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
-                    }
-                    .tint(.blue)
-                }
                 .contextMenu {
                     Button(series.monitored ? "Unmonitor" : "Monitor", systemImage: series.monitored ? "bookmark.slash" : "bookmark") {
                         Task { await run { await model.toggleMonitored(series.id) } }

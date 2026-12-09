@@ -35,7 +35,7 @@ struct ReleaseCard: View {
                 }
             }
 
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                 GridRow {
                     field("Score", "number.square", score).gridCellColumns(2)
                 }
@@ -64,17 +64,25 @@ struct ReleaseCard: View {
 
             HStack(spacing: 10) {
                 Button(action: grab) {
-                    Group {
+                    HStack(spacing: 8) {
                         switch grabState {
-                        case .idle: Label("Download", systemImage: "arrow.down.circle.fill")
-                        case .inFlight: ProgressView()
-                        case .sent: Label("Sent", systemImage: "checkmark")
+                        case .idle:
+                            Image(systemName: "arrow.down")
+                            Text(release.rejected ? "Download Anyway" : "Download")
+                        case .inFlight:
+                            ProgressView().tint(.white)
+                        case .sent:
+                            Image(systemName: "checkmark")
+                            Text("Sent")
                         }
                     }
+                    .font(.body.weight(.semibold))
                     .frame(maxWidth: .infinity)
                 }
+                // Approved: filled accent. Rejected: a quieter tinted button so it doesn't invite a tap.
                 .buttonStyle(.borderedProminent)
-                .tint(release.rejected ? .orange : .accentColor)
+                .tint(release.rejected ? Color.secondary.opacity(0.35) : Color.accentColor)
+                .foregroundStyle(release.rejected ? Color.primary : Color.white)
                 .controlSize(.large)
                 .disabled(grabState != .idle)
 
@@ -84,17 +92,12 @@ struct ReleaseCard: View {
                             .accessibilityLabel("Open Indexer Page")
                     }
                     .buttonStyle(.bordered)
+                    .tint(.secondary)
                     .controlSize(.large)
                 }
             }
         }
-        .padding(.vertical, 6)
-        .buttonStyle(.borderless)
-        .swipeActions(edge: .trailing) {
-            if grabState == .idle {
-                Button("Download", systemImage: "arrow.down.circle", action: grab).tint(.accentColor)
-            }
-        }
+        .padding(.vertical, 4)
         .contextMenu {
             if grabState == .idle {
                 Button("Download", systemImage: "arrow.down.circle", action: grab)

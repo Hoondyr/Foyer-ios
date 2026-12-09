@@ -23,11 +23,6 @@ public struct SettingsScreen: View {
                                 InstanceRow(instance: instance, kind: kind)
                             }
                             .tint(.primary)
-                            .swipeActions {
-                                Button("Remove", systemImage: "trash", role: .destructive) {
-                                    pendingRemoval = instance
-                                }
-                            }
                             .contextMenu {
                                 Button("Edit", systemImage: "pencil") { editing = .edit(instance, kind) }
                                 Button("Remove", systemImage: "trash", role: .destructive) { pendingRemoval = instance }

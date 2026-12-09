@@ -37,7 +37,32 @@ struct SeriesDetailScreen: View {
 
                 ForEach(model.seasonOrder, id: \.self) { number in
                     Section {
-                        DisclosureGroup(isExpanded: binding(for: number)) {
+                        SeasonHeader(
+                            number: number,
+                            season: series.seasons.first { $0.seasonNumber == number },
+                            episodes: model.episodesBySeason[number] ?? [],
+                            seriesMonitored: series.monitored,
+                            canToggle: model.canToggleSeason(number),
+                            isExpanded: expanded.contains(number),
+                            toggle: { Task { await run { await model.toggleSeason(number) } } },
+                            toggleExpanded: { withAnimation { binding(for: number).wrappedValue.toggle() } },
+                            search: { searchSeason(number, series: series) },
+                            interactiveSearch: {
+                                releaseSearch = ReleaseSearchRequest(SeasonReleaseSearch(client: session.client, series: series, season: number))
+                            }
+                        )
+                        .contextMenu {
+                            Button("Search Season", systemImage: "magnifyingglass") { searchSeason(number, series: series) }
+                            Button("Interactive Search", systemImage: "list.bullet.rectangle") {
+                                releaseSearch = ReleaseSearchRequest(SeasonReleaseSearch(client: session.client, series: series, season: number))
+                            }
+                            Button("Toggle Monitoring", systemImage: "bookmark") {
+                                Task { await run { await model.toggleSeason(number) } }
+                            }
+                            .disabled(!model.canToggleSeason(number))
+                        }
+
+                        if expanded.contains(number) {
                             ForEach(model.episodesBySeason[number] ?? []) { episode in
                                 EpisodeRow(
                                     episode: episode,
@@ -46,66 +71,18 @@ struct SeriesDetailScreen: View {
                                     canToggle: model.canToggleEpisode(episode.id),
                                     toggle: { Task { await run { await model.toggleEpisode(episode.id) } } }
                                 )
-                                    .swipeActions(edge: .leading) {
-                                        Button(episode.monitored ? "Unmonitor" : "Monitor", systemImage: episode.monitored ? "bookmark.slash" : "bookmark") {
-                                            Task { await run { await model.toggleEpisode(episode.id) } }
-                                        }
-                                        .tint(.orange)
-                                        .disabled(!model.canToggleEpisode(episode.id))
+                                .contextMenu {
+                                    Button(episode.monitored ? "Unmonitor" : "Monitor", systemImage: "bookmark") {
+                                        Task { await run { await model.toggleEpisode(episode.id) } }
                                     }
-                                    .swipeActions(edge: .trailing) {
-                                        Button("Search", systemImage: "magnifyingglass") {
-                                            startSearch(episodeCode(episode)) { () async throws(APIError) -> Int? in try await session.client.searchEpisodes(ids: [episode.id]) }
-                                        }
-                                        .tint(.blue)
-                                        Button("Interactive", systemImage: "list.bullet.rectangle") {
-                                            releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: session.client, series: series, episode: episode))
-                                        }
-                                        .tint(.indigo)
+                                    .disabled(!model.canToggleEpisode(episode.id))
+                                    Button("Search", systemImage: "magnifyingglass") {
+                                        startSearch(episodeCode(episode)) { () async throws(APIError) -> Int? in try await session.client.searchEpisodes(ids: [episode.id]) }
                                     }
-                                    .contextMenu {
-                                        Button(episode.monitored ? "Unmonitor" : "Monitor", systemImage: "bookmark") {
-                                            Task { await run { await model.toggleEpisode(episode.id) } }
-                                        }
-                                        .disabled(!model.canToggleEpisode(episode.id))
-                                        Button("Search", systemImage: "magnifyingglass") {
-                                            startSearch(episodeCode(episode)) { () async throws(APIError) -> Int? in try await session.client.searchEpisodes(ids: [episode.id]) }
-                                        }
-                                        Button("Interactive Search", systemImage: "list.bullet.rectangle") {
-                                            releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: session.client, series: series, episode: episode))
-                                        }
+                                    Button("Interactive Search", systemImage: "list.bullet.rectangle") {
+                                        releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: session.client, series: series, episode: episode))
                                     }
-                            }
-                        } label: {
-                            SeasonHeader(
-                                number: number,
-                                season: series.seasons.first { $0.seasonNumber == number },
-                                episodes: model.episodesBySeason[number] ?? [],
-                                seriesMonitored: series.monitored,
-                                canToggle: model.canToggleSeason(number),
-                                toggle: { Task { await run { await model.toggleSeason(number) } } }
-                            )
-                            .swipeActions(edge: .trailing) {
-                                Button("Search Season", systemImage: "magnifyingglass") {
-                                    startSearch(number == 0 ? "Specials" : "Season \(number)") { () async throws(APIError) -> Int? in try await session.client.searchSeason(seriesID: series.id, season: number) }
                                 }
-                                .tint(.blue)
-                                Button("Interactive", systemImage: "list.bullet.rectangle") {
-                                    releaseSearch = ReleaseSearchRequest(SeasonReleaseSearch(client: session.client, series: series, season: number))
-                                }
-                                .tint(.indigo)
-                            }
-                            .contextMenu {
-                                Button("Search Season", systemImage: "magnifyingglass") {
-                                    startSearch(number == 0 ? "Specials" : "Season \(number)") { () async throws(APIError) -> Int? in try await session.client.searchSeason(seriesID: series.id, season: number) }
-                                }
-                                Button("Interactive Search", systemImage: "list.bullet.rectangle") {
-                                    releaseSearch = ReleaseSearchRequest(SeasonReleaseSearch(client: session.client, series: series, season: number))
-                                }
-                                Button("Toggle Monitoring", systemImage: "bookmark") {
-                                    Task { await run { await model.toggleSeason(number) } }
-                                }
-                                .disabled(!model.canToggleSeason(number))
                             }
                         }
                     }
@@ -213,6 +190,12 @@ struct SeriesDetailScreen: View {
         }
     }
 
+    private func searchSeason(_ number: Int, series: Series) {
+        startSearch(number == 0 ? "Specials" : "Season \(number)") { () async throws(APIError) -> Int? in
+            try await session.client.searchSeason(seriesID: series.id, season: number)
+        }
+    }
+
     private func episodeCode(_ episode: Episode) -> String {
         String(format: "S%02dE%02d", episode.seasonNumber, episode.episodeNumber)
     }
@@ -234,7 +217,11 @@ private struct SeasonHeader: View {
     let episodes: [Episode]
     let seriesMonitored: Bool
     let canToggle: Bool
+    let isExpanded: Bool
     let toggle: () -> Void
+    let toggleExpanded: () -> Void
+    let search: () -> Void
+    let interactiveSearch: () -> Void
 
     private var isEffectivelyMonitored: Bool {
         MonitorRules.isEffectivelyMonitored(series: seriesMonitored, season: season?.monitored, episode: nil)
@@ -255,14 +242,24 @@ private struct SeasonHeader: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
-            if let season {
-                Button(season.monitored ? "Unmonitor season" : "Monitor season", systemImage: season.monitored ? "bookmark.fill" : "bookmark.slash", action: toggle)
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(isEffectivelyMonitored ? Color.orange : Color.secondary)
-                    .buttonStyle(.borderless)
-                    .disabled(!canToggle)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: toggleExpanded)
+            HStack(spacing: 18) {
+                Button("Search season", systemImage: "magnifyingglass", action: search)
+                Button("Interactive search", systemImage: "list.bullet.rectangle", action: interactiveSearch)
+                if let season {
+                    Button(season.monitored ? "Unmonitor season" : "Monitor season", systemImage: season.monitored ? "bookmark.fill" : "bookmark.slash", action: toggle)
+                        .foregroundStyle(isEffectivelyMonitored ? Color.orange : Color.secondary)
+                        .disabled(!canToggle)
+                }
+                Button(isExpanded ? "Collapse" : "Expand", systemImage: "chevron.down", action: toggleExpanded)
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 0 : -90))
             }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .font(.body)
         }
     }
 }
@@ -296,13 +293,10 @@ struct EpisodeRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(episode.title ?? "TBA").lineLimit(2)
                     .foregroundStyle(isEffectivelyMonitored ? Color.primary : Color.secondary)
-                HStack(spacing: 6) {
-                    if let airDate = episode.airDateUtc {
-                        Text(airDate, format: .dateTime.day().month().year())
-                    }
-                    statusText
-                }
-                .font(.caption)
+                // One flowing line, so a long quality wraps under the date instead of beside it.
+                detailLine
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             // A real button, like the season header's, so tapping the bookmark toggles it.
@@ -317,7 +311,12 @@ struct EpisodeRow: View {
         .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder private var statusText: some View {
+    private var detailLine: Text {
+        let date = episode.airDateUtc.map { Text($0, format: .dateTime.day().month().year()) + Text("  ") } ?? Text("")
+        return date + statusText
+    }
+
+    private var statusText: Text {
         switch state {
         case let .downloaded(detail): Text(detail).foregroundStyle(.green)
         case .missing: Text("Missing").foregroundStyle(.red)

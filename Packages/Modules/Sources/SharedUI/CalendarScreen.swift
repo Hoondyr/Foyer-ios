@@ -9,6 +9,7 @@ public struct CalendarScreen: View {
     @State private var hasLoaded = false
     @State private var daysAhead = 30
     @State private var hiddenInstances: Set<UUID> = []
+    @State private var isLoadingMore = false
 
     public init() {}
 
@@ -38,19 +39,23 @@ public struct CalendarScreen: View {
                 ForEach(visibleDays) { day in
                     Section {
                         ForEach(day.events) { event in
-                            CalendarEventRow(event: event)
+                            if let destination = destination(for: event) {
+                                NavigationLink(value: destination) { CalendarEventRow(event: event) }
+                            } else {
+                                CalendarEventRow(event: event)
+                            }
                         }
                     } header: {
                         Text(title(for: day.id))
                     }
                     .id(day.id)
                 }
-                if hasLoaded, !visibleDays.isEmpty {
-                    Button("Load Next 30 Days") {
-                        daysAhead += 30
-                        Task { await load() }
-                    }
-                    .frame(maxWidth: .infinity)
+                if hasLoaded, !visibleDays.isEmpty, CalendarPaging.next(after: daysAhead) != nil {
+                    // Reaching the end loads the next 30 days on its own.
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
+                        .onAppear { Task { await loadMore() } }
                 }
             }
             .overlay {
@@ -76,6 +81,15 @@ public struct CalendarScreen: View {
             }
         }
         .navigationTitle("Calendar")
+        .navigationDestination(for: CalendarDestination.self) { destination in
+            if let instance = environment.instances.instances.first(where: { $0.id == destination.instanceID }),
+               let view = environment.registry.module(for: destination.kindID)?
+                .detailView(mediaID: destination.mediaID, instance: instance, context: environment.context) {
+                view
+            } else {
+                ContentUnavailableView("Not Available", systemImage: "questionmark.circle")
+            }
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu("Filter", systemImage: hiddenInstances.isEmpty
@@ -91,6 +105,26 @@ public struct CalendarScreen: View {
                     }
                 }
             }
+        }
+    }
+
+    private func destination(for event: CalendarEvent) -> CalendarDestination? {
+        guard let mediaID = event.mediaID else { return nil }
+        return CalendarDestination(kindID: event.kindID, instanceID: event.instanceID, mediaID: mediaID)
+    }
+
+    private func loadMore() async {
+        guard !isLoadingMore, let next = CalendarPaging.next(after: daysAhead) else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        // Keep going past empty months so the end of the list always moves.
+        let before = days.count
+        var target: Int? = next
+        while let window = target, days.count == before {
+            daysAhead = window
+            await load()
+            if Task.isCancelled { return }
+            target = CalendarPaging.next(after: daysAhead)
         }
     }
 
@@ -170,4 +204,11 @@ struct FailureBanner: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.orange.gradient)
     }
+}
+
+/// Where a calendar entry leads: its series or movie on its own server.
+struct CalendarDestination: Hashable {
+    let kindID: String
+    let instanceID: UUID
+    let mediaID: Int
 }

@@ -91,13 +91,6 @@ public struct InteractiveSearchScreen: View {
     private func results(_ list: ReleaseList) -> some View {
         let shown = list.visible(filter: filter, sortField: sortField, descending: descending)
         return List {
-            Section {
-                Text(summary(shown: shown.count, list: list))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
-            }
             ForEach(shown) { release in
                 Section {
                     ReleaseCard(
@@ -106,11 +99,18 @@ public struct InteractiveSearchScreen: View {
                         grabState: grabs.state(release.id),
                         grab: { Task { await grab(release, confirmed: false) } }
                     )
+                } header: {
+                    // The count rides on the first card's header instead of its own empty section.
+                    if release.id == shown.first?.id {
+                        Text(summary(shown: shown.count, list: list))
+                            .textCase(nil)
+                    }
                 }
-                .listSectionSpacing(12)
             }
         }
         .listStyle(.insetGrouped)
+        .listSectionSpacing(12)
+        .contentMargins(.top, 4, for: .scrollContent)
         .refreshable { await load() }
         .overlay {
             switch ReleaseList.emptyReason(filtered: shown, all: list.releases) {

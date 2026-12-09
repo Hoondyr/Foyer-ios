@@ -29,6 +29,40 @@ public struct RadarrModule: ServiceModule {
     public func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String {
         try await RadarrClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey)).status().version
     }
+
+    public func detailView(mediaID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView? {
+        AnyView(RadarrDetailLoader(mediaID: mediaID, instance: instance, context: context))
+    }
+}
+
+/// Opens one movie's detail screen on its own, for example from the calendar.
+struct RadarrDetailLoader: View {
+    let mediaID: Int
+    let instance: ServiceInstance
+    let context: ServiceContext
+
+    @State private var session: RadarrSession?
+    @State private var error: APIError?
+
+    var body: some View {
+        Group {
+            if let session {
+                MovieDetailScreen(movieID: mediaID, session: session, onChange: { _ in }, onDelete: {})
+            } else if let error {
+                ContentUnavailableView("Can't Open \(instance.name)", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: instance) {
+            do throws(APIError) {
+                let connection = try await context.connections.connection(for: instance)
+                session = RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection)
+            } catch {
+                self.error = error
+            }
+        }
+    }
 }
 
 struct RadarrSession {

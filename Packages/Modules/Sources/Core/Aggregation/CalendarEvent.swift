@@ -13,10 +13,12 @@ public struct CalendarEvent: Identifiable, Hashable, Sendable {
     public let kindID: String
     /// A release day rather than a time (show no time of day).
     public let isAllDay: Bool
+    /// The series or movie id on its server, so the calendar can open it.
+    public let mediaID: Int?
 
     public init(
         id: String, date: Date, title: String, subtitle: String?, detail: String?,
-        poster: ImageSource?, hasFile: Bool, instanceID: UUID, kindID: String, isAllDay: Bool = false
+        poster: ImageSource?, hasFile: Bool, instanceID: UUID, kindID: String, isAllDay: Bool = false, mediaID: Int? = nil
     ) {
         self.id = id
         self.date = date
@@ -28,6 +30,7 @@ public struct CalendarEvent: Identifiable, Hashable, Sendable {
         self.instanceID = instanceID
         self.kindID = kindID
         self.isAllDay = isAllDay
+        self.mediaID = mediaID
     }
 }
 

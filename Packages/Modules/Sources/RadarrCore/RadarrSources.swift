@@ -45,7 +45,8 @@ public struct RadarrCalendarSource: CalendarSource {
                     hasFile: movie.hasFile,
                     instanceID: instance.id,
                     kindID: instance.kindID,
-                    isAllDay: true
+                    isAllDay: true,
+                    mediaID: movie.id
                 )
             }
         }

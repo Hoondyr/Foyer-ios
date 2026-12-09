@@ -22,10 +22,20 @@ public struct ActivityScreen: View {
                     .listRowInsets(EdgeInsets())
             }
             ForEach(items) { item in
-                ActivityRow(item: item)
-                    .swipeActions {
-                        Button("Remove", systemImage: "trash", role: .destructive) { pendingRemoval = item }
+                HStack(alignment: .top, spacing: 8) {
+                    ActivityRow(item: item)
+                    Menu {
+                        Button("Remove…", systemImage: "trash", role: .destructive) { pendingRemoval = item }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 32, minHeight: 32)
+                            .contentShape(Rectangle())
                     }
+                    .accessibilityLabel("Actions for \(item.title)")
+                    .buttonStyle(.borderless)
+                }
                     .contextMenu {
                         Button("Remove", systemImage: "trash", role: .destructive) { Task { await remove(item, blocklist: false) } }
                         Button("Remove and Blocklist", systemImage: "hand.raised", role: .destructive) { Task { await remove(item, blocklist: true) } }

@@ -37,6 +37,12 @@ public protocol ServiceModule {
     func activitySource(for instance: ServiceInstance, context: ServiceContext) -> (any ActivitySource)?
     /// Returns the server's version string when the URL and key work.
     func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String
+    /// The detail screen for a series or movie, opened from the calendar.
+    func detailView(mediaID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView?
+}
+
+extension ServiceModule {
+    public func detailView(mediaID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
 }
 
 /// What a library tab reloads on: the chosen instance and the store's revision, so a new

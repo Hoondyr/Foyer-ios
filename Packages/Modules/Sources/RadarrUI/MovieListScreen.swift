@@ -28,19 +28,6 @@ struct MovieListScreen: View {
                 NavigationLink(value: MovieRoute(id: movie.id)) {
                     MovieRow(movie: movie, connection: session.connection)
                 }
-                .swipeActions(edge: .leading) {
-                    Button(movie.monitored ? "Unmonitor" : "Monitor", systemImage: movie.monitored ? "bookmark.slash" : "bookmark") {
-                        Task { await run { await model.toggleMonitored(movie.id) } }
-                    }
-                    .tint(.orange)
-                }
-                .swipeActions(edge: .trailing) {
-                    Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = movie }
-                    Button("Search", systemImage: "magnifyingglass") {
-                        startSearch(movie.title) { () async throws(APIError) -> Int? in try await session.client.searchMovie(id: movie.id) }
-                    }
-                    .tint(.blue)
-                }
                 .contextMenu {
                     Button(movie.monitored ? "Unmonitor" : "Monitor", systemImage: movie.monitored ? "bookmark.slash" : "bookmark") {
                         Task { await run { await model.toggleMonitored(movie.id) } }

@@ -27,7 +27,8 @@ public struct SonarrCalendarSource: CalendarSource {
                 poster: episode.series.flatMap { CoverImages.source($0.images, type: .poster, connection: connection) },
                 hasFile: episode.hasFile,
                 instanceID: instance.id,
-                kindID: instance.kindID
+                kindID: instance.kindID,
+                mediaID: episode.seriesId
             )
         }
     }
