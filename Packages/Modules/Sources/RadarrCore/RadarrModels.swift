@@ -121,6 +121,7 @@ public struct RadarrQueueRecord: Decodable, Identifiable, Sendable {
     public let timeleft: String?
     public let errorMessage: String?
     public let statusMessages: [QueueStatusMessage]
+    public let downloadId: String?
     public let movie: Movie?
 
     public init(from decoder: any Decoder) throws {
@@ -134,11 +135,12 @@ public struct RadarrQueueRecord: Decodable, Identifiable, Sendable {
         timeleft = try c.decodeIfPresent(String.self, forKey: .timeleft)
         errorMessage = try c.decodeIfPresent(String.self, forKey: .errorMessage)
         statusMessages = try c.decodeArray(QueueStatusMessage.self, forKey: .statusMessages)
+        downloadId = try c.decodeIfPresent(String.self, forKey: .downloadId)
         movie = try c.decodeIfPresent(Movie.self, forKey: .movie)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, status, trackedDownloadState, size, sizeleft, timeleft, errorMessage, statusMessages, movie
+        case id, title, status, trackedDownloadState, size, sizeleft, timeleft, errorMessage, statusMessages, downloadId, movie
     }
 }
 

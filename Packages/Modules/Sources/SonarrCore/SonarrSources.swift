@@ -60,7 +60,9 @@ public struct SonarrActivitySource: ActivitySource {
                 sizeBytes: Int64(record.size),
                 message: queueMessage(errorMessage: record.errorMessage, statusMessages: record.statusMessages),
                 instanceID: instance.id,
-                kindID: instance.kindID
+                kindID: instance.kindID,
+                downloadID: record.downloadId,
+                needsImportAction: needsImportAction(status: record.status, trackedDownloadState: record.trackedDownloadState)
             )
         }
     }

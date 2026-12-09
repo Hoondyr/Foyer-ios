@@ -21,6 +21,12 @@ public func activityStatus(status: String?, trackedDownloadState: String?) -> Ac
     }
 }
 
+/// True when a finished download is waiting or blocked on import, or the server flags a warning.
+public func needsImportAction(status: String?, trackedDownloadState: String?) -> Bool {
+    let tracked = trackedDownloadState?.lowercased() ?? ""
+    return status?.lowercased() == "warning" || ["importpending", "importblocked", "failedpending"].contains(tracked)
+}
+
 /// The best human-readable problem for a queue record, if any.
 public func queueMessage(errorMessage: String?, statusMessages: [QueueStatusMessage]) -> String? {
     if let errorMessage, !errorMessage.isEmpty { return errorMessage }
