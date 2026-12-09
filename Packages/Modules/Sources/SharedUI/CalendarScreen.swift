@@ -130,7 +130,7 @@ public struct CalendarScreen: View {
 
     /// Reload when servers are added, removed, toggled or given a new key.
     private var reloadKey: [InstanceLoadKey] {
-        environment.enabledInstances().map { InstanceLoadKey(instance: $0, revision: environment.instances.revision) }
+        environment.enabledInstances().map { InstanceLoadKey(instance: $0, revision: environment.instances.revision, route: environment.routeRevision) }
     }
 
     private func load() async {

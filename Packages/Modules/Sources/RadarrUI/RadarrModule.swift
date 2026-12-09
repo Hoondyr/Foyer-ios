@@ -97,7 +97,7 @@ struct RadarrLibraryRoot: View {
     @Environment(AppEnvironment.self) private var environment
 
     private var loadKey: InstanceLoadKey {
-        InstanceLoadKey(instance: instance, revision: environment.instances.revision)
+        InstanceLoadKey(instance: instance, revision: environment.instances.revision, route: environment.routeRevision)
     }
 
     private var instance: ServiceInstance {

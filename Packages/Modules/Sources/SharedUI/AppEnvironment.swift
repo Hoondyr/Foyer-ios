@@ -9,6 +9,13 @@ public final class AppEnvironment {
     public let registry: ServiceRegistry
     public let instances: InstanceStore
     public let context: ServiceContext
+    /// Goes up whenever an instance switches between its main and fallback URL, so open
+    /// screens reload against the new address.
+    public private(set) var routeRevision = 0
+    /// The URL each instance with a fallback is using right now.
+    public private(set) var activeRoutes: [UUID: URL] = [:]
+    private var failover: FailoverConnectionProvider?
+    private var networkWatcher: NetworkWatcher?
 
     public init(registry: ServiceRegistry, instances: InstanceStore, context: ServiceContext) {
         self.registry = registry
@@ -16,14 +23,51 @@ public final class AppEnvironment {
         self.context = context
     }
 
-    /// The production setup: Keychain for API keys, standard defaults, one URL per instance.
+    /// The production setup: Keychain for API keys, standard defaults, and main/fallback URL switching.
     public static func live(modules: [any ServiceModule]) -> AppEnvironment {
         let secrets = KeychainStore()
-        return AppEnvironment(
+        let relay = RouteRelay()
+        let failover = FailoverConnectionProvider(secrets: secrets, prober: HTTPProber()) { id, url in
+            Task { @MainActor in relay.environment?.routeChanged(id, to: url) }
+        }
+        let environment = AppEnvironment(
             registry: ServiceRegistry(modules: modules),
             instances: InstanceStore(defaults: .standard, secrets: secrets),
-            context: ServiceContext(http: HTTPClient(), connections: StaticConnectionProvider(secrets: secrets))
+            context: ServiceContext(http: HTTPClient(), connections: failover)
         )
+        relay.environment = environment
+        environment.failover = failover
+        environment.networkWatcher = NetworkWatcher { [weak environment] in
+            Task { @MainActor in await environment?.networkMayHaveChanged() }
+        }
+        return environment
+    }
+
+    public func routeChanged(_ id: UUID, to url: URL) {
+        activeRoutes[id] = url
+        routeRevision += 1
+    }
+
+    /// After a network change or when the app comes back: re-check every instance that has a
+    /// fallback, so a switch shows up before the next request needs it.
+    public func networkMayHaveChanged() async {
+        guard let failover else { return }
+        await failover.markStale()
+        for instance in enabledInstances() where instance.fallbackURL != nil {
+            if let connection = try? await failover.connection(for: instance), activeRoutes[instance.id] == nil {
+                activeRoutes[instance.id] = connection.baseURL
+            }
+        }
+    }
+
+    /// Fills in which URL each instance with a fallback is using, for the Settings list.
+    public func refreshActiveRoutes() async {
+        guard let failover else { return }
+        for instance in enabledInstances() where instance.fallbackURL != nil {
+            if let connection = try? await failover.connection(for: instance) {
+                activeRoutes[instance.id] = connection.baseURL
+            }
+        }
     }
 
     /// Enabled instances of every registered kind, in registration order.
@@ -38,4 +82,9 @@ public final class AppEnvironment {
             return registry.module(for: kind.id)?.libraryTab(for: enabled, context: context)
         }
     }
+}
+
+/// Lets the connection provider, which is made first, reach the environment it belongs to.
+private final class RouteRelay: @unchecked Sendable {
+    @MainActor weak var environment: AppEnvironment?
 }

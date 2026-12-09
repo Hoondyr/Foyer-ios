@@ -38,13 +38,19 @@ public struct InstanceEditor: View {
     @State private var apiKey = ""
     @State private var isEnabled: Bool
     @State private var revealKey = false
+    @State private var fallbackAddress: String
     @State private var test: TestState = .idle
+    @State private var fallbackTest: TestState = .idle
     @State private var saveError: String?
 
     public init(mode: Mode) {
         self.mode = mode
         _name = State(initialValue: mode.existing?.name ?? mode.kind.displayName)
-        _address = State(initialValue: mode.existing?.baseURL.absoluteString ?? "")
+        let defaults = DefaultAddresses.load(from: .standard)
+        _address = State(initialValue: mode.existing?.baseURL.absoluteString
+            ?? DefaultAddresses.prefill(defaults.main, port: mode.kind.defaultPort))
+        _fallbackAddress = State(initialValue: mode.existing.map { $0.fallbackURL?.absoluteString ?? "" }
+            ?? DefaultAddresses.prefill(defaults.fallback, port: mode.kind.defaultPort))
         _isEnabled = State(initialValue: mode.existing?.isEnabled ?? true)
     }
 
@@ -52,8 +58,10 @@ public struct InstanceEditor: View {
     private var isEditing: Bool { mode.existing != nil }
     private var trimmedKey: String { apiKey.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private var fallback: ServerURL.OptionalAddress { ServerURL.optional(fallbackAddress) }
+
     private var canSave: Bool {
-        normalizedURL != nil && !name.trimmingCharacters(in: .whitespaces).isEmpty && (isEditing || !trimmedKey.isEmpty)
+        normalizedURL != nil && fallback != .invalid && !name.trimmingCharacters(in: .whitespaces).isEmpty && (isEditing || !trimmedKey.isEmpty)
     }
 
     private var addressPrompt: String {
@@ -75,6 +83,20 @@ public struct InstanceEditor: View {
                         Text("That doesn't look like a valid address.").foregroundStyle(.red)
                     } else {
                         Text("A LAN address like \(addressPrompt) or an HTTPS address with a path both work.")
+                    }
+                }
+
+                Section {
+                    TextField("Fallback Address (optional)", text: $fallbackAddress, prompt: Text("https://sonarr.example.com"))
+                        .keyboardType(.URL)
+                        .textContentType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } footer: {
+                    if fallback == .invalid {
+                        Text("That doesn't look like a valid address.").foregroundStyle(.red)
+                    } else {
+                        Text("Used when the address above doesn't answer, for example a VPN or reverse-proxy address.")
                     }
                 }
 
@@ -106,10 +128,18 @@ public struct InstanceEditor: View {
                     Button {
                         Task { await runTest() }
                     } label: {
-                        HStack {
-                            Text("Test Connection")
-                            Spacer()
-                            testStatus
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text("Test Connection")
+                                Spacer()
+                                if case .valid = fallback { EmptyView() } else { statusView(test) }
+                            }
+                            if case .valid = fallback {
+                                HStack { Text("Address").foregroundStyle(.secondary); Spacer(); statusView(test) }
+                                    .font(.callout)
+                                HStack { Text("Fallback").foregroundStyle(.secondary); Spacer(); statusView(fallbackTest) }
+                                    .font(.callout)
+                            }
                         }
                     }
                     .disabled(normalizedURL == nil || test == .testing || (trimmedKey.isEmpty && !isEditing))
@@ -135,11 +165,12 @@ public struct InstanceEditor: View {
                 Text(saveError ?? "")
             }
             .onChange(of: address) { test = .idle }
-            .onChange(of: apiKey) { test = .idle }
+            .onChange(of: fallbackAddress) { fallbackTest = .idle }
+            .onChange(of: apiKey) { test = .idle; fallbackTest = .idle }
         }
     }
 
-    @ViewBuilder private var testStatus: some View {
+    @ViewBuilder private func statusView(_ test: TestState) -> some View {
         switch test {
         case .idle:
             EmptyView()
@@ -169,25 +200,37 @@ public struct InstanceEditor: View {
             return
         }
         test = .testing
+        if case let .valid(fallbackURL) = fallback {
+            fallbackTest = .testing
+            test = await Self.check(url, key: key, module: module, context: environment.context)
+            fallbackTest = await Self.check(fallbackURL, key: key, module: module, context: environment.context)
+        } else {
+            fallbackTest = .idle
+            test = await Self.check(url, key: key, module: module, context: environment.context)
+        }
+    }
+
+    private static func check(_ url: URL, key: String, module: any ServiceModule, context: ServiceContext) async -> TestState {
         do {
-            let version = try await module.testConnection(baseURL: url, apiKey: key, context: environment.context)
-            test = .success(version)
+            return .success(try await module.testConnection(baseURL: url, apiKey: key, context: context))
         } catch {
-            test = .failure(error.userMessage)
+            return .failure(error.userMessage)
         }
     }
 
     private func save() {
         guard let url = normalizedURL else { return }
+        let fallbackURL: URL? = if case let .valid(value) = fallback { value } else { nil }
         let trimmedName = name.trimmingCharacters(in: .whitespaces)
         do {
             if var instance = mode.existing {
                 instance.name = trimmedName
                 instance.baseURL = url
+                instance.fallbackURL = fallbackURL
                 instance.isEnabled = isEnabled
                 try environment.instances.update(instance, apiKey: trimmedKey.isEmpty ? nil : trimmedKey)
             } else {
-                let instance = ServiceInstance(kindID: mode.kind.id, name: trimmedName, baseURL: url)
+                let instance = ServiceInstance(kindID: mode.kind.id, name: trimmedName, baseURL: url, fallbackURL: fallbackURL)
                 try environment.instances.add(instance, apiKey: trimmedKey)
             }
             dismiss()

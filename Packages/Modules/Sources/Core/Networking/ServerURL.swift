@@ -25,3 +25,17 @@ public enum ServerURL {
         return url
     }
 }
+
+extension ServerURL {
+    public enum OptionalAddress: Equatable, Sendable {
+        case none
+        case valid(URL)
+        case invalid
+    }
+
+    /// For optional fields such as the fallback address: empty means "no address".
+    public static func optional(_ input: String) -> OptionalAddress {
+        guard !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .none }
+        do { return .valid(try normalize(input)) } catch { return .invalid }
+    }
+}

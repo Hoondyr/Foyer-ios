@@ -7,6 +7,7 @@ public struct SettingsScreen: View {
     @State private var editing: InstanceEditor.Mode?
     @State private var pendingRemoval: ServiceInstance?
     @State private var errorMessage: String?
+    @State private var defaults = DefaultAddresses.load(from: .standard)
 
     public init() {}
 
@@ -42,11 +43,28 @@ public struct SettingsScreen: View {
                 }
             }
 
+            Section {
+                TextField("Main Address", text: $defaults.main, prompt: Text("http://192.168.1.10"))
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("Fallback Address", text: $defaults.fallback, prompt: Text("https://example.com"))
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+            } header: {
+                Text("Default Addresses")
+            } footer: {
+                Text("New services start with these addresses plus their default port, for example :8989 for Sonarr.")
+            }
+            .onChange(of: defaults) { defaults.save(to: .standard) }
+
             Section("About") {
                 LabeledContent("Version", value: Self.versionString)
             }
         }
         .navigationTitle("Settings")
+        .task { await environment.refreshActiveRoutes() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu("Add Server", systemImage: "plus") {
@@ -90,6 +108,13 @@ public struct SettingsScreen: View {
 private struct InstanceRow: View {
     let instance: ServiceInstance
     let kind: ServiceKind
+    @Environment(AppEnvironment.self) private var environment
+
+    /// Shown only for instances with a fallback, once the app knows which URL works.
+    private var usingFallback: Bool {
+        guard let fallback = instance.fallbackURL else { return false }
+        return environment.activeRoutes[instance.id] == fallback
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -99,10 +124,15 @@ private struct InstanceRow: View {
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(instance.name)
-                Text(instance.baseURL.absoluteString)
+                Text((usingFallback ? instance.fallbackURL : instance.baseURL)?.absoluteString ?? "")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if usingFallback {
+                    Text("Using fallback")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.orange)
+                }
             }
             Spacer()
             if !instance.isEnabled {
