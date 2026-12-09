@@ -77,6 +77,11 @@ Device testing showed two gaps:
   - When it ends, the banner shows "Search finished" or "Search failed: <message>", with a success or error haptic, then fades after 3 s.
 - Grab shows "Sent to download client" or the server's error.
 - Monitor toggles keep their current haptic. Their errors move from the alert into the same banner.
+- **Haptics** (added by the person at approval):
+  - A light impact the moment Search, Grab or a monitor toggle is tapped.
+  - A success haptic when a search command finishes or a grab is accepted.
+  - An error haptic on any failure.
+  - Opening interactive search, changing a filter and changing the sort give a selection tick.
 
 ## Left to the builder
 - Exact spacing, fonts and the icon for each field, as long as it's native SF Symbols and system styles.
