@@ -18,6 +18,10 @@ import Testing
             log.lines.append("b-end")
         }
         _ = await (first, second)
-        #expect(log.lines == ["a-start", "a-end", "b-start", "b-end"])
+        // The two `async let` children may reach `run` in either order; what matters is that
+        // one finishes before the other starts.
+        let inOrder = ["a-start", "a-end", "b-start", "b-end"]
+        let reversed = ["b-start", "b-end", "a-start", "a-end"]
+        #expect(log.lines == inOrder || log.lines == reversed)
     }
 }
