@@ -1,6 +1,26 @@
 import Core
 import Foundation
 
+/// The file resources the servers expose: episode files on Sonarr, movie files on Radarr.
+public enum FileResource: Sendable {
+    case episodeFile, movieFile
+
+    public var path: String {
+        switch self {
+        case .episodeFile: "api/v3/episodefile"
+        case .movieFile: "api/v3/moviefile"
+        }
+    }
+
+    /// The id list key in a bulk request.
+    public var bulkKey: String {
+        switch self {
+        case .episodeFile: "episodeFileIds"
+        case .movieFile: "movieFileIds"
+        }
+    }
+}
+
 /// Endpoints that are identical on Sonarr and Radarr.
 public enum ManagerAPI {
     public static func systemStatus() -> Endpoint<SystemStatus> { .json(.get, "api/v3/system/status") }
@@ -57,6 +77,16 @@ public enum ManagerAPI {
     public static func qualityDefinitions() -> Endpoint<[QualityOption]> { .json(.get, "api/v3/qualitydefinition") }
     public static func languages() -> Endpoint<[LanguageOption]> { .json(.get, "api/v3/language") }
 
+    /// DELETE one file from disk.
+    public static func deleteFile(_ resource: FileResource, id: Int) -> Endpoint<EmptyResponse> {
+        .empty(.delete, "\(resource.path)/\(id)")
+    }
+
+    /// DELETE several files from disk in one request.
+    public static func deleteFiles(_ resource: FileResource, ids: [Int]) -> Endpoint<EmptyResponse> {
+        .empty(.delete, "\(resource.path)/bulk", body: JSONValue.object([resource.bulkKey: .array(ids.map { .number(Double($0)) })]))
+    }
+
     public static func get(_ path: String) -> Endpoint<JSONValue> { .raw(.get, path) }
     public static func put(_ path: String, _ body: JSONValue) -> Endpoint<JSONValue> { .raw(.put, path, body: body) }
 }
@@ -68,5 +98,14 @@ extension HTTPClient {
         var resource = try await send(ManagerAPI.get(path), on: connection)
         change(&resource)
         _ = try await send(ManagerAPI.put(path, resource), on: connection)
+    }
+
+    /// Deletes files from disk: nothing for no ids, the single endpoint for one, the bulk endpoint for more.
+    public func deleteFiles(_ resource: FileResource, ids: [Int], on connection: Connection) async throws(APIError) {
+        switch ids.count {
+        case 0: return
+        case 1: _ = try await send(ManagerAPI.deleteFile(resource, id: ids[0]), on: connection)
+        default: _ = try await send(ManagerAPI.deleteFiles(resource, ids: ids), on: connection)
+        }
     }
 }
