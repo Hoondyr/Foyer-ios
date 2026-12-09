@@ -1,5 +1,6 @@
 import Core
 import LibraryManagerCore
+import LibraryManagerUI
 import SharedUI
 import SonarrCore
 import SwiftUI
@@ -12,6 +13,7 @@ struct SeriesListScreen: View {
     @AppStorage("sonarr.sort") private var sort: SeriesSortOption = .title
     @State private var pendingDelete: Series?
     @State private var successTick = 0
+    @Environment(FeedbackCenter.self) private var feedback
     @State private var showAdd = false
     @State private var justAdded: SeriesRoute?
 
@@ -35,7 +37,7 @@ struct SeriesListScreen: View {
                 .swipeActions(edge: .trailing) {
                     Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = series }
                     Button("Search", systemImage: "magnifyingglass") {
-                        Task { await run { await model.search(series.id) } }
+                        startSearch(series.title) { try await session.client.searchSeries(id: series.id) }
                     }
                     .tint(.blue)
                 }
@@ -44,7 +46,7 @@ struct SeriesListScreen: View {
                         Task { await run { await model.toggleMonitored(series.id) } }
                     }
                     Button("Search Monitored Episodes", systemImage: "magnifyingglass") {
-                        Task { await run { await model.search(series.id) } }
+                        startSearch(series.title) { try await session.client.searchSeries(id: series.id) }
                     }
                     Divider()
                     Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = series }
@@ -110,11 +112,6 @@ struct SeriesListScreen: View {
             Button("Delete", role: .destructive) { Task { await run { await model.delete(series.id, deleteFiles: false) } } }
             Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(series.id, deleteFiles: true) } } }
         }
-        .alert("Something Went Wrong", isPresented: Binding(get: { model.lastActionError != nil }, set: { if !$0 { model.lastActionError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.lastActionError?.userMessage ?? "")
-        }
         .sensoryFeedback(.success, trigger: successTick)
         .onAppear {
             model.filter = filter
@@ -127,11 +124,25 @@ struct SeriesListScreen: View {
         }
     }
 
+    /// Starts a server search and follows it in the feedback banner.
+    private func startSearch(_ label: String, _ start: @escaping () async throws(APIError) -> Int?) {
+        let client = session.client
+        Task {
+            await feedback.search(label, start: start, status: { id async throws(APIError) in try await client.commandStatus(id: id) })
+        }
+    }
+
     /// Runs an action and gives haptic feedback when it succeeded.
     private func run(_ action: () async -> Void) async {
+        feedback.tap()
         model.lastActionError = nil
         await action()
-        if model.lastActionError == nil { successTick += 1 }
+        if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
+        } else {
+            successTick += 1
+        }
     }
 }
 

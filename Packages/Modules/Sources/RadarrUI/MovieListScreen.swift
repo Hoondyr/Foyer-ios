@@ -1,5 +1,6 @@
 import Core
 import LibraryManagerCore
+import LibraryManagerUI
 import RadarrCore
 import SharedUI
 import SwiftUI
@@ -12,6 +13,7 @@ struct MovieListScreen: View {
     @AppStorage("radarr.sort") private var sort: MovieSortOption = .title
     @State private var pendingDelete: Movie?
     @State private var successTick = 0
+    @Environment(FeedbackCenter.self) private var feedback
     @State private var showAdd = false
     @State private var justAdded: MovieRoute?
 
@@ -35,7 +37,7 @@ struct MovieListScreen: View {
                 .swipeActions(edge: .trailing) {
                     Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = movie }
                     Button("Search", systemImage: "magnifyingglass") {
-                        Task { await run { await model.search(movie.id) } }
+                        startSearch(movie.title) { try await session.client.searchMovie(id: movie.id) }
                     }
                     .tint(.blue)
                 }
@@ -44,7 +46,7 @@ struct MovieListScreen: View {
                         Task { await run { await model.toggleMonitored(movie.id) } }
                     }
                     Button("Search", systemImage: "magnifyingglass") {
-                        Task { await run { await model.search(movie.id) } }
+                        startSearch(movie.title) { try await session.client.searchMovie(id: movie.id) }
                     }
                     Divider()
                     Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = movie }
@@ -105,11 +107,6 @@ struct MovieListScreen: View {
             Button("Delete", role: .destructive) { Task { await run { await model.delete(movie.id, deleteFiles: false) } } }
             Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(movie.id, deleteFiles: true) } } }
         }
-        .alert("Something Went Wrong", isPresented: Binding(get: { model.lastActionError != nil }, set: { if !$0 { model.lastActionError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.lastActionError?.userMessage ?? "")
-        }
         .sensoryFeedback(.success, trigger: successTick)
         .onAppear {
             model.filter = filter
@@ -122,10 +119,24 @@ struct MovieListScreen: View {
         }
     }
 
+    /// Starts a server search and follows it in the feedback banner.
+    private func startSearch(_ label: String, _ start: @escaping () async throws(APIError) -> Int?) {
+        let client = session.client
+        Task {
+            await feedback.search(label, start: start, status: { id async throws(APIError) in try await client.commandStatus(id: id) })
+        }
+    }
+
     private func run(_ action: () async -> Void) async {
+        feedback.tap()
         model.lastActionError = nil
         await action()
-        if model.lastActionError == nil { successTick += 1 }
+        if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
+        } else {
+            successTick += 1
+        }
     }
 }
 

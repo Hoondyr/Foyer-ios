@@ -1,5 +1,6 @@
 import Core
 import LibraryManagerCore
+import LibraryManagerUI
 import RadarrCore
 import SharedUI
 import SwiftUI
@@ -13,6 +14,8 @@ struct MovieDetailScreen: View {
     @State private var showFullOverview = false
     @State private var confirmDelete = false
     @State private var successTick = 0
+    @State private var releaseSearch: ReleaseSearchRequest?
+    @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
     init(movieID: Int, session: RadarrSession, onChange: @escaping (Movie) -> Void, onDelete: @escaping () -> Void) {
@@ -56,7 +59,10 @@ struct MovieDetailScreen: View {
                         Task { await run { await model.toggleMonitored() } }
                     }
                     Button("Search", systemImage: "magnifyingglass") {
-                        Task { await run { await model.search() } }
+                        startSearch(movie.title) { try await session.client.searchMovie(id: movie.id) }
+                    }
+                    Button("Interactive Search", systemImage: "list.bullet.rectangle") {
+                        releaseSearch = ReleaseSearchRequest(MovieReleaseSearch(client: session.client, movie: movie))
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
                         Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.load() } }
@@ -69,12 +75,8 @@ struct MovieDetailScreen: View {
             Button("Delete", role: .destructive) { Task { await delete(files: false) } }
             Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
         }
-        .alert("Something Went Wrong", isPresented: Binding(get: { model.lastActionError != nil }, set: { if !$0 { model.lastActionError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.lastActionError?.userMessage ?? "")
-        }
         .sensoryFeedback(.success, trigger: successTick)
+        .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
         .onChange(of: model.movie.value) { _, movie in
             if let movie { onChange(movie) }
         }
@@ -134,10 +136,24 @@ struct MovieDetailScreen: View {
         }
     }
 
+    /// Starts a server search and follows it in the feedback banner.
+    private func startSearch(_ label: String, _ start: @escaping () async throws(APIError) -> Int?) {
+        let client = session.client
+        Task {
+            await feedback.search(label, start: start, status: { id async throws(APIError) in try await client.commandStatus(id: id) })
+        }
+    }
+
     private func run(_ action: () async -> Void) async {
+        feedback.tap()
         model.lastActionError = nil
         await action()
-        if model.lastActionError == nil { successTick += 1 }
+        if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
+        } else {
+            successTick += 1
+        }
     }
 
     private func delete(files: Bool) async {

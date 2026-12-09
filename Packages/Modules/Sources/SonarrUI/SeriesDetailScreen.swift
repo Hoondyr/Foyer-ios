@@ -1,5 +1,6 @@
 import Core
 import LibraryManagerCore
+import LibraryManagerUI
 import SharedUI
 import SonarrCore
 import SwiftUI
@@ -14,6 +15,8 @@ struct SeriesDetailScreen: View {
     @State private var showFullOverview = false
     @State private var confirmDelete = false
     @State private var successTick = 0
+    @State private var releaseSearch: ReleaseSearchRequest?
+    @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
     init(seriesID: Int, session: SonarrSession, onChange: @escaping (Series) -> Void, onDelete: @escaping () -> Void) {
@@ -52,9 +55,13 @@ struct SeriesDetailScreen: View {
                                     }
                                     .swipeActions(edge: .trailing) {
                                         Button("Search", systemImage: "magnifyingglass") {
-                                            Task { await run { await model.searchEpisode(episode.id) } }
+                                            startSearch(episodeCode(episode)) { try await session.client.searchEpisodes(ids: [episode.id]) }
                                         }
                                         .tint(.blue)
+                                        Button("Interactive", systemImage: "list.bullet.rectangle") {
+                                            releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: session.client, series: series, episode: episode))
+                                        }
+                                        .tint(.indigo)
                                     }
                                     .contextMenu {
                                         Button(episode.monitored ? "Unmonitor" : "Monitor", systemImage: "bookmark") {
@@ -62,7 +69,10 @@ struct SeriesDetailScreen: View {
                                         }
                                         .disabled(!model.canToggleEpisode(episode.id))
                                         Button("Search", systemImage: "magnifyingglass") {
-                                            Task { await run { await model.searchEpisode(episode.id) } }
+                                            startSearch(episodeCode(episode)) { try await session.client.searchEpisodes(ids: [episode.id]) }
+                                        }
+                                        Button("Interactive Search", systemImage: "list.bullet.rectangle") {
+                                            releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: session.client, series: series, episode: episode))
                                         }
                                     }
                             }
@@ -77,13 +87,20 @@ struct SeriesDetailScreen: View {
                             )
                             .swipeActions(edge: .trailing) {
                                 Button("Search Season", systemImage: "magnifyingglass") {
-                                    Task { await run { await model.searchSeason(number) } }
+                                    startSearch(number == 0 ? "Specials" : "Season \(number)") { try await session.client.searchSeason(seriesID: series.id, season: number) }
                                 }
                                 .tint(.blue)
+                                Button("Interactive", systemImage: "list.bullet.rectangle") {
+                                    releaseSearch = ReleaseSearchRequest(SeasonReleaseSearch(client: session.client, series: series, season: number))
+                                }
+                                .tint(.indigo)
                             }
                             .contextMenu {
                                 Button("Search Season", systemImage: "magnifyingglass") {
-                                    Task { await run { await model.searchSeason(number) } }
+                                    startSearch(number == 0 ? "Specials" : "Season \(number)") { try await session.client.searchSeason(seriesID: series.id, season: number) }
+                                }
+                                Button("Interactive Search", systemImage: "list.bullet.rectangle") {
+                                    releaseSearch = ReleaseSearchRequest(SeasonReleaseSearch(client: session.client, series: series, season: number))
                                 }
                                 Button("Toggle Monitoring", systemImage: "bookmark") {
                                     Task { await run { await model.toggleSeason(number) } }
@@ -106,7 +123,7 @@ struct SeriesDetailScreen: View {
                         Task { await run { await model.toggleSeriesMonitored() } }
                     }
                     Button("Search Monitored", systemImage: "magnifyingglass") {
-                        Task { await run { await model.searchMonitored() } }
+                        startSearch(series.title) { try await session.client.searchSeries(id: series.id) }
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
                         Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.load() } }
@@ -119,12 +136,8 @@ struct SeriesDetailScreen: View {
             Button("Delete", role: .destructive) { Task { await delete(files: false) } }
             Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
         }
-        .alert("Something Went Wrong", isPresented: Binding(get: { model.lastActionError != nil }, set: { if !$0 { model.lastActionError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.lastActionError?.userMessage ?? "")
-        }
         .sensoryFeedback(.success, trigger: successTick)
+        .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
         .onChange(of: model.series.value) { _, series in
             if let series { onChange(series) }
         }
@@ -180,10 +193,28 @@ struct SeriesDetailScreen: View {
         )
     }
 
+    /// Starts a server search and follows it in the feedback banner.
+    private func startSearch(_ label: String, _ start: @escaping () async throws(APIError) -> Int?) {
+        let client = session.client
+        Task {
+            await feedback.search(label, start: start, status: { id async throws(APIError) in try await client.commandStatus(id: id) })
+        }
+    }
+
     private func run(_ action: () async -> Void) async {
+        feedback.tap()
         model.lastActionError = nil
         await action()
-        if model.lastActionError == nil { successTick += 1 }
+        if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
+        } else {
+            successTick += 1
+        }
+    }
+
+    private func episodeCode(_ episode: Episode) -> String {
+        String(format: "S%02dE%02d", episode.seasonNumber, episode.episodeNumber)
     }
 
     private func delete(files: Bool) async {

@@ -24,5 +24,7 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // Sits above the tab bar; the only place haptics play, so sheets don't double them.
+        .feedbackBanner(bottomPadding: 64, haptics: true)
     }
 }
