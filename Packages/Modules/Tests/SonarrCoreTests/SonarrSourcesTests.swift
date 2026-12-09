@@ -32,7 +32,7 @@ import Testing
         #expect(event.subtitle == "S01E05 · Arrival")
         #expect(event.date == (try Date("2026-12-10T02:00:00Z", strategy: .iso8601)))
         #expect(event.hasFile == false)
-        #expect(event.poster?.url.absoluteString == "https://\(host)/MediaCover/2/poster.jpg")
+        #expect(event.poster?.url.absoluteString == "https://\(host)/api/v3/mediacover/2/poster.jpg")
         #expect(event.instanceID == instance.id)
         #expect(event.kindID == "sonarr")
         #expect(event.mediaID == 2)

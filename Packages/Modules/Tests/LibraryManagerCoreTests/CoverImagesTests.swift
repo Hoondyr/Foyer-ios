@@ -9,7 +9,7 @@ import Testing
     @Test func prefersLocalURLWithApiKeyHeader() throws {
         let images = [MediaImage(coverType: .poster, url: "/MediaCover/1/poster.jpg?lastWrite=1", remoteUrl: URL(string: "https://r/p.jpg"))]
         let source = try #require(CoverImages.source(images, type: .poster, connection: connection))
-        #expect(source.url.absoluteString == "https://h/sonarr/MediaCover/1/poster.jpg?lastWrite=1")
+        #expect(source.url.absoluteString == "https://h/sonarr/api/v3/mediacover/1/poster.jpg?lastWrite=1")
         #expect(source.headers == ["X-Api-Key": "k"])
     }
 
