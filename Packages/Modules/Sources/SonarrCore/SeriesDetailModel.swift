@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import LibraryManagerCore
 import Observation
 
 @MainActor
@@ -9,6 +10,7 @@ public final class SeriesDetailModel {
     public private(set) var episodesBySeason: [Int: [Episode]] = [:]
     public private(set) var files: [Int: EpisodeFile] = [:]
     public var lastActionError: APIError?
+    public var selection = FileSelection()
 
     @ObservationIgnored public let seriesID: Int
     @ObservationIgnored public let client: any SonarrServicing
@@ -57,6 +59,7 @@ public final class SeriesDetailModel {
             episodesBySeason = Dictionary(grouping: episodes, by: \.seasonNumber).mapValues { $0.sorted { $0.episodeNumber < $1.episodeNumber } }
             files = Dictionary(episodeFiles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             series = .loaded(loaded)
+            selection.prune(to: Set(files.keys))
         } catch let error as APIError {
             series = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         } catch {
@@ -144,11 +147,73 @@ public final class SeriesDetailModel {
         }
     }
 
+    // MARK: Files
+
+    public var fileCount: Int { files.count }
+    public var filesSize: Int64 { files.values.reduce(0) { $0 + $1.size } }
+
+    /// Episode numbers a file covers, sorted.
+    public func episodeNumbers(forFile id: Int) -> [Int] {
+        episodesBySeason.values.joined().filter { $0.episodeFileId == id }.map(\.episodeNumber).sorted()
+    }
+
+    /// Files grouped by season: newest first, specials last.
+    public var fileSeasons: [SeasonFiles] {
+        var seasonOfFile: [Int: Int] = [:]
+        var firstEpisode: [Int: Int] = [:]
+        for episode in episodesBySeason.values.joined() {
+            guard let fileID = episode.episodeFileId else { continue }
+            seasonOfFile[fileID] = seasonOfFile[fileID] ?? episode.seasonNumber
+            firstEpisode[fileID] = min(firstEpisode[fileID] ?? .max, episode.episodeNumber)
+        }
+        let grouped = Dictionary(grouping: files.values) { $0.seasonNumber ?? seasonOfFile[$0.id] ?? 0 }
+        return grouped.keys.sorted { lhs, rhs in
+            if lhs == 0 { return false }
+            if rhs == 0 { return true }
+            return lhs > rhs
+        }.map { season in
+            let sorted = (grouped[season] ?? []).sorted { lhs, rhs in
+                let left = firstEpisode[lhs.id] ?? .max, right = firstEpisode[rhs.id] ?? .max
+                if left != right { return left < right }
+                return (lhs.relativePath ?? "") < (rhs.relativePath ?? "")
+            }
+            return SeasonFiles(seasonNumber: season, files: sorted)
+        }
+    }
+
+    /// Deletes files from disk. On success the selection ends and the series reloads.
+    public func deleteFiles(ids: [Int]) async -> Bool {
+        do {
+            try await client.deleteEpisodeFiles(ids: ids)
+        } catch {
+            // A bulk delete can fail partway, so reload to show what's really left. The selection is
+            // pruned, not ended, so the person can retry the rest.
+            lastActionError = error
+            await load()
+            return false
+        }
+        selection.end()
+        await load()
+        return true
+    }
+
     private func locate(_ episodeID: Int) -> (Int, Int)? {
         for (season, episodes) in episodesBySeason {
             if let index = episodes.firstIndex(where: { $0.id == episodeID }) { return (season, index) }
         }
         return nil
+    }
+}
+
+public struct SeasonFiles: Identifiable, Hashable, Sendable {
+    public let seasonNumber: Int
+    public let files: [EpisodeFile]
+    public var id: Int { seasonNumber }
+    public var totalSize: Int64 { files.reduce(0) { $0 + $1.size } }
+
+    public init(seasonNumber: Int, files: [EpisodeFile]) {
+        self.seasonNumber = seasonNumber
+        self.files = files
     }
 }
 

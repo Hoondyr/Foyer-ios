@@ -6,28 +6,19 @@ public enum MovieStatus: String, LenientEnum {
     case tba, announced, inCinemas, released, deleted, unknown
 }
 
-public struct MovieFile: Decodable, Identifiable, Hashable, Sendable {
+public typealias MovieFile = MediaFile
+
+/// A subtitle, metadata or other file the server keeps beside a movie file.
+public struct ExtraFile: Decodable, Identifiable, Hashable, Sendable {
     public let id: Int
-    public let size: Int64
-    public let qualityName: String
     public let relativePath: String?
+    public let type: String?
 
-    public init(id: Int, size: Int64, qualityName: String, relativePath: String?) {
+    public init(id: Int, relativePath: String?, type: String?) {
         self.id = id
-        self.size = size
-        self.qualityName = qualityName
         self.relativePath = relativePath
+        self.type = type
     }
-
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(Int.self, forKey: .id)
-        size = try c.decodeIfPresent(Int64.self, forKey: .size) ?? 0
-        qualityName = c.decodeQualityName(forKey: .quality)
-        relativePath = try c.decodeIfPresent(String.self, forKey: .relativePath)
-    }
-
-    private enum CodingKeys: String, CodingKey { case id, size, quality, relativePath }
 }
 
 public struct Movie: Decodable, Identifiable, Hashable, Sendable {

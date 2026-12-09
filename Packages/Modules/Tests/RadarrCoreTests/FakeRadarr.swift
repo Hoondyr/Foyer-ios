@@ -6,10 +6,16 @@ import LibraryManagerCore
 actor FakeRadarr: RadarrServicing {
     var movieList: [Movie] = []
     var failure: APIError?
+    var fileList: [MovieFile] = []
+    var extraList: [ExtraFile] = []
+    var extrasFailure: APIError?
     private(set) var calls: [String] = []
 
     func set(movies: [Movie]) { movieList = movies }
     func set(failure: APIError?) { self.failure = failure }
+    func set(files: [MovieFile]) { fileList = files }
+    func set(extras: [ExtraFile]) { extraList = extras }
+    func set(extrasFailure: APIError?) { self.extrasFailure = extrasFailure }
 
     private func record(_ call: String) throws(APIError) {
         calls.append(call)
@@ -38,4 +44,14 @@ actor FakeRadarr: RadarrServicing {
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus { try record("command/\(id)"); return CommandStatus(id: id, state: .completed, message: nil) }
     func releases(movieID: Int) async throws(APIError) -> [Release] { try record("releases/\(movieID)"); return [] }
     func grab(_ release: Release) async throws(APIError) { try record("grab/\(release.guid)") }
+    func movieFiles(movieID: Int) async throws(APIError) -> [MovieFile] { try record("files/\(movieID)"); return fileList }
+    func extraFiles(movieID: Int) async throws(APIError) -> [ExtraFile] {
+        try record("extras/\(movieID)")
+        if let extrasFailure { throw extrasFailure }
+        return extraList
+    }
+    func deleteMovieFiles(ids: [Int]) async throws(APIError) {
+        try record("delete-files/\(ids)")
+        fileList.removeAll { ids.contains($0.id) }
+    }
 }

@@ -19,6 +19,9 @@ public protocol RadarrServicing: Sendable {
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus
     func releases(movieID: Int) async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
+    func movieFiles(movieID: Int) async throws(APIError) -> [MovieFile]
+    func extraFiles(movieID: Int) async throws(APIError) -> [ExtraFile]
+    func deleteMovieFiles(ids: [Int]) async throws(APIError)
 }
 
 public struct RadarrClient: RadarrServicing {
@@ -37,6 +40,18 @@ public struct RadarrClient: RadarrServicing {
     public func movies() async throws(APIError) -> [Movie] { try await send(.json(.get, "api/v3/movie")) }
 
     public func movie(id: Int) async throws(APIError) -> Movie { try await send(.json(.get, "api/v3/movie/\(id)")) }
+
+    public func movieFiles(movieID: Int) async throws(APIError) -> [MovieFile] {
+        try await send(.json(.get, "api/v3/moviefile", query: [URLQueryItem(name: "movieId", value: "\(movieID)")]))
+    }
+
+    public func extraFiles(movieID: Int) async throws(APIError) -> [ExtraFile] {
+        try await send(.json(.get, "api/v3/extrafile", query: [URLQueryItem(name: "movieId", value: "\(movieID)")]))
+    }
+
+    public func deleteMovieFiles(ids: [Int]) async throws(APIError) {
+        try await http.deleteFiles(.movieFile, ids: ids, on: connection)
+    }
 
     public func setMovieMonitored(id: Int, _ monitored: Bool) async throws(APIError) {
         try await http.patch("api/v3/movie/\(id)", on: connection) { $0["monitored"] = .bool(monitored) }

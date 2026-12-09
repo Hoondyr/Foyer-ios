@@ -27,6 +27,7 @@ public protocol SonarrServicing: Sendable {
     func releases(episodeID: Int) async throws(APIError) -> [Release]
     func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
+    func deleteEpisodeFiles(ids: [Int]) async throws(APIError)
 }
 
 public struct SonarrClient: SonarrServicing {
@@ -56,6 +57,10 @@ public struct SonarrClient: SonarrServicing {
 
     public func episodeFiles(seriesID: Int) async throws(APIError) -> [EpisodeFile] {
         try await send(.json(.get, "api/v3/episodefile", query: [URLQueryItem(name: "seriesId", value: "\(seriesID)")]))
+    }
+
+    public func deleteEpisodeFiles(ids: [Int]) async throws(APIError) {
+        try await http.deleteFiles(.episodeFile, ids: ids, on: connection)
     }
 
     public func setSeriesMonitored(id: Int, _ monitored: Bool) async throws(APIError) {

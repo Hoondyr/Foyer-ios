@@ -15,6 +15,7 @@ struct MovieDetailScreen: View {
     @State private var confirmDelete = false
     @State private var successTick = 0
     @State private var releaseSearch: ReleaseSearchRequest?
+    @State private var bulkPrompt: FileDeletePrompt?
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -34,10 +35,54 @@ struct MovieDetailScreen: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
 
-                Section("File") {
-                    MovieFileStatus(movie: movie)
-                    if let path = movie.movieFile?.relativePath {
-                        Text(path).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                Section {
+                    if model.files.isEmpty {
+                        MovieFileStatus(movie: movie)
+                    } else {
+                        ForEach(model.files) { file in
+                            movieFileRow(file)
+                        }
+                    }
+                } header: {
+                    HStack {
+                        Text("Files")
+                        Spacer()
+                        if model.files.count > 1 {
+                            Button(model.selection.isSelecting ? "Done" : "Select") {
+                                withAnimation {
+                                    if model.selection.isSelecting { model.selection.end() } else { model.selection.isSelecting = true }
+                                }
+                            }
+                            .font(.footnote)
+                            .textCase(nil)
+                        }
+                    }
+                } footer: {
+                    if model.selection.isSelecting {
+                        HStack {
+                            Text("\(model.selection.ids.count) selected")
+                            Spacer()
+                            Button("Delete…", systemImage: "trash", role: .destructive) {
+                                bulkPrompt = FileDeletePrompt(files: model.files.filter { model.selection.ids.contains($0.id) })
+                            }
+                            .disabled(model.selection.ids.isEmpty)
+                            .fileDeleteConfirmation($bulkPrompt) { ids in Task { await deleteFiles(ids) } }
+                        }
+                    }
+                }
+
+                if !model.extras.isEmpty {
+                    Section("Extra Files") {
+                        ForEach(model.extras) { extra in
+                            LabeledContent {
+                                Text(extra.type.map { $0.capitalized } ?? "")
+                            } label: {
+                                Text(extra.relativePath ?? "File \(extra.id)")
+                                    .font(.callout)
+                                    .lineLimit(2)
+                                    .truncationMode(.middle)
+                            }
+                        }
                     }
                 }
 
@@ -84,6 +129,24 @@ struct MovieDetailScreen: View {
             guard case .idle = model.movie else { return }
             await model.load()
         }
+    }
+
+    @ViewBuilder
+    private func movieFileRow(_ file: MovieFile) -> some View {
+        if model.selection.isSelecting {
+            Button {
+                model.selection.toggle(file.id)
+            } label: {
+                FileCard(file: file, episodes: nil, isSelecting: true, isSelected: model.selection.ids.contains(file.id))
+            }
+            .buttonStyle(.plain)
+        } else {
+            MovieFileRow(file: file) { ids in Task { await deleteFiles(ids) } }
+        }
+    }
+
+    private func deleteFiles(_ ids: [Int]) async {
+        await run { _ = await model.deleteFiles(ids: ids) }
     }
 
     private func header(_ movie: Movie) -> some View {
@@ -164,5 +227,24 @@ struct MovieDetailScreen: View {
             model.lastActionError = nil
             if error != .cancelled { feedback.fail(error) }
         }
+    }
+}
+
+/// A movie file that opens File Details on tap and confirms its own delete from the long-press menu.
+private struct MovieFileRow: View {
+    let file: MovieFile
+    let delete: ([Int]) -> Void
+    @State private var prompt: FileDeletePrompt?
+
+    var body: some View {
+        NavigationLink {
+            FileDetailsScreen(file: file, episodes: nil)
+        } label: {
+            FileCard(file: file, episodes: nil)
+        }
+        .contextMenu {
+            FileContextMenu(file: file) { prompt = FileDeletePrompt(files: [file]) }
+        }
+        .fileDeleteConfirmation($prompt, delete: delete)
     }
 }
