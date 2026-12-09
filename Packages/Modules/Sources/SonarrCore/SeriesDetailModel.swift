@@ -29,6 +29,23 @@ public final class SeriesDetailModel {
         }
     }
 
+    public func canToggleSeason(_ number: Int) -> Bool {
+        guard let series = series.value, let season = series.seasons.first(where: { $0.seasonNumber == number }) else { return false }
+        return MonitorRules.canToggle(monitored: season.monitored, seriesMonitored: series.monitored)
+    }
+
+    public func canToggleEpisode(_ id: Int) -> Bool {
+        guard let series = series.value, let (season, index) = locate(id), let episode = episodesBySeason[season]?[index] else { return false }
+        return MonitorRules.canToggle(monitored: episode.monitored, seriesMonitored: series.monitored)
+    }
+
+    /// False when the episode or any parent is unmonitored; the screen greys these out.
+    public func isEffectivelyMonitored(_ episode: Episode) -> Bool {
+        guard let series = series.value else { return episode.monitored }
+        let season = series.seasons.first { $0.seasonNumber == episode.seasonNumber }?.monitored
+        return MonitorRules.isEffectivelyMonitored(series: series.monitored, season: season, episode: episode.monitored)
+    }
+
     public func load() async {
         let previous = series.value
         series = .loading(previous: previous)
@@ -69,6 +86,7 @@ public final class SeriesDetailModel {
     }
 
     private func performToggleSeason(_ number: Int) async {
+        guard canToggleSeason(number) else { return }
         guard let current = series.value, let season = current.seasons.first(where: { $0.seasonNumber == number }) else { return }
         let target = !season.monitored
         let previousEpisodes = episodesBySeason[number]
@@ -92,6 +110,7 @@ public final class SeriesDetailModel {
     }
 
     private func performToggleEpisode(_ id: Int) async {
+        guard canToggleEpisode(id) else { return }
         guard let (season, index) = locate(id), let episode = episodesBySeason[season]?[index] else { return }
         let target = !episode.monitored
         episodesBySeason[season]?[index].monitored = target

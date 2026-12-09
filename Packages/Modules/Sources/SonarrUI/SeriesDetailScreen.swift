@@ -36,12 +36,19 @@ struct SeriesDetailScreen: View {
                     Section {
                         DisclosureGroup(isExpanded: binding(for: number)) {
                             ForEach(model.episodesBySeason[number] ?? []) { episode in
-                                EpisodeRow(episode: episode, file: episode.episodeFileId.flatMap { model.files[$0] })
+                                EpisodeRow(
+                                    episode: episode,
+                                    file: episode.episodeFileId.flatMap { model.files[$0] },
+                                    isEffectivelyMonitored: model.isEffectivelyMonitored(episode),
+                                    canToggle: model.canToggleEpisode(episode.id),
+                                    toggle: { Task { await run { await model.toggleEpisode(episode.id) } } }
+                                )
                                     .swipeActions(edge: .leading) {
                                         Button(episode.monitored ? "Unmonitor" : "Monitor", systemImage: episode.monitored ? "bookmark.slash" : "bookmark") {
                                             Task { await run { await model.toggleEpisode(episode.id) } }
                                         }
                                         .tint(.orange)
+                                        .disabled(!model.canToggleEpisode(episode.id))
                                     }
                                     .swipeActions(edge: .trailing) {
                                         Button("Search", systemImage: "magnifyingglass") {
@@ -53,6 +60,7 @@ struct SeriesDetailScreen: View {
                                         Button(episode.monitored ? "Unmonitor" : "Monitor", systemImage: "bookmark") {
                                             Task { await run { await model.toggleEpisode(episode.id) } }
                                         }
+                                        .disabled(!model.canToggleEpisode(episode.id))
                                         Button("Search", systemImage: "magnifyingglass") {
                                             Task { await run { await model.searchEpisode(episode.id) } }
                                         }
@@ -63,6 +71,8 @@ struct SeriesDetailScreen: View {
                                 number: number,
                                 season: series.seasons.first { $0.seasonNumber == number },
                                 episodes: model.episodesBySeason[number] ?? [],
+                                seriesMonitored: series.monitored,
+                                canToggle: model.canToggleSeason(number),
                                 toggle: { Task { await run { await model.toggleSeason(number) } } }
                             )
                             .swipeActions(edge: .trailing) {
@@ -78,6 +88,7 @@ struct SeriesDetailScreen: View {
                                 Button("Toggle Monitoring", systemImage: "bookmark") {
                                     Task { await run { await model.toggleSeason(number) } }
                                 }
+                                .disabled(!model.canToggleSeason(number))
                             }
                         }
                     }
@@ -187,7 +198,13 @@ private struct SeasonHeader: View {
     let number: Int
     let season: Season?
     let episodes: [Episode]
+    let seriesMonitored: Bool
+    let canToggle: Bool
     let toggle: () -> Void
+
+    private var isEffectivelyMonitored: Bool {
+        MonitorRules.isEffectivelyMonitored(series: seriesMonitored, season: season?.monitored, episode: nil)
+    }
 
     private var counts: (files: Int, total: Int) {
         if let stats = season?.statistics { return (stats.episodeFileCount, stats.episodeCount) }
@@ -199,6 +216,7 @@ private struct SeasonHeader: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(number == 0 ? "Specials" : "Season \(number)").font(.headline)
+                    .foregroundStyle(isEffectivelyMonitored ? Color.primary : Color.secondary)
                 Text("\(counts.files) of \(counts.total) episodes")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -207,8 +225,9 @@ private struct SeasonHeader: View {
             if let season {
                 Button(season.monitored ? "Unmonitor season" : "Monitor season", systemImage: season.monitored ? "bookmark.fill" : "bookmark.slash", action: toggle)
                     .labelStyle(.iconOnly)
-                    .foregroundStyle(season.monitored ? Color.orange : Color.secondary)
+                    .foregroundStyle(isEffectivelyMonitored ? Color.orange : Color.secondary)
                     .buttonStyle(.borderless)
+                    .disabled(!canToggle)
             }
         }
     }
@@ -217,6 +236,9 @@ private struct SeasonHeader: View {
 struct EpisodeRow: View {
     let episode: Episode
     let file: EpisodeFile?
+    var isEffectivelyMonitored = true
+    var canToggle = true
+    var toggle: (() -> Void)?
 
     private enum FileState {
         case downloaded(String), missing, unaired, unmonitored
@@ -228,7 +250,7 @@ struct EpisodeRow: View {
             return .downloaded(detail)
         }
         guard let airDate = episode.airDateUtc, airDate <= .now else { return .unaired }
-        return episode.monitored ? .missing : .unmonitored
+        return isEffectivelyMonitored ? .missing : .unmonitored
     }
 
     var body: some View {
@@ -239,6 +261,7 @@ struct EpisodeRow: View {
                 .frame(minWidth: 22, alignment: .trailing)
             VStack(alignment: .leading, spacing: 3) {
                 Text(episode.title ?? "TBA").lineLimit(2)
+                    .foregroundStyle(isEffectivelyMonitored ? Color.primary : Color.secondary)
                 HStack(spacing: 6) {
                     if let airDate = episode.airDateUtc {
                         Text(airDate, format: .dateTime.day().month().year())
@@ -248,12 +271,16 @@ struct EpisodeRow: View {
                 .font(.caption)
             }
             Spacer(minLength: 0)
-            Image(systemName: episode.monitored ? "bookmark.fill" : "bookmark.slash")
-                .font(.caption)
-                .foregroundStyle(episode.monitored ? Color.orange : Color.secondary)
-                .accessibilityLabel(episode.monitored ? "Monitored" : "Not monitored")
+            // A real button, like the season header's, so tapping the bookmark toggles it.
+            Button(episode.monitored ? "Unmonitor episode" : "Monitor episode",
+                   systemImage: episode.monitored ? "bookmark.fill" : "bookmark.slash") { toggle?() }
+                .labelStyle(.iconOnly)
+                .font(.subheadline)
+                .foregroundStyle(isEffectivelyMonitored ? Color.orange : Color.secondary)
+                .buttonStyle(.borderless)
+                .disabled(toggle == nil || !canToggle)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private var statusText: some View {
