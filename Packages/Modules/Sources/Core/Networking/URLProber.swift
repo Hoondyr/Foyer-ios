@@ -32,6 +32,8 @@ public struct HTTPProber: URLProber {
         let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
         var request = URLRequest(url: baseURL.appending(path: "ping"), timeoutInterval: seconds)
         request.httpMethod = "GET"
+        // Never a saved reply: one saved at home made the home address look reachable away from home.
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         let started = Date()
         func elapsed() -> String { String(format: "%.1f s", Date().timeIntervalSince(started)) }
         do {

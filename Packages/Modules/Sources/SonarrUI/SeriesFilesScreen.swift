@@ -42,30 +42,17 @@ struct SeriesFilesScreen: View {
                     Button(model.selection.ids.count == all.count ? "Deselect All" : "Select All") {
                         if model.selection.ids.count == all.count { model.selection.ids = [] } else { model.selection.selectAll(all) }
                     }
+                    Button(model.selection.ids.isEmpty ? "Delete" : "Delete (\(model.selection.ids.count))", systemImage: "trash", role: .destructive) {
+                        bulkPrompt = FileDeletePrompt(files: selectedFiles)
+                    }
+                    .labelStyle(.titleOnly)
+                    .tint(.red)
+                    .disabled(model.selection.ids.isEmpty)
+                    .fileDeleteConfirmation($bulkPrompt) { ids in Task { await delete(ids) } }
                     Button("Done") { withAnimation { model.selection.end() } }
                 } else if !seasons.isEmpty {
                     Button("Select") { withAnimation { model.selection.isSelecting = true } }
                 }
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if model.selection.isSelecting {
-                HStack {
-                    Text(model.selection.ids.isEmpty ? "No files selected" : "\(model.selection.ids.count) selected")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Delete", systemImage: "trash", role: .destructive) {
-                        bulkPrompt = FileDeletePrompt(files: selectedFiles)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
-                    .disabled(model.selection.ids.isEmpty)
-                    .fileDeleteConfirmation($bulkPrompt) { ids in Task { await delete(ids) } }
-                }
-                .padding(.horizontal)
-                .padding(.vertical, 10)
-                .background(.bar)
             }
         }
         .sensoryFeedback(.success, trigger: successTick)

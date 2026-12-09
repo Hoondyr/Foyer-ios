@@ -63,6 +63,8 @@ public struct HTTPClient: Sendable {
         guard let finalURL = components.url else { throw .invalidURL(url.absoluteString) }
 
         var request = URLRequest(url: finalURL, timeoutInterval: endpoint.timeout ?? timeout)
+        // Library data changes on the server; a saved copy would show stale or unreachable servers as fine.
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.httpMethod = endpoint.method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(connection.apiKey, forHTTPHeaderField: "X-Api-Key")
