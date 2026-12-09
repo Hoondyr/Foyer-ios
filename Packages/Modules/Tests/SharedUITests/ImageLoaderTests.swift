@@ -76,4 +76,18 @@ import UIKit
         _ = try await loader.image(for: source, maxPixelSize: 300)
         #expect(StubURLProtocol.requests(for: host).count == 1) // register() reset the log; the retry hit the network
     }
+
+    @Test func usesThePublicCopyWhenTheServerRefuses() async throws {
+        // Away from home the server can ask for a login for covers; the public copy still works.
+        let publicHost = uniqueHost()
+        StubURLProtocol.register(host: host) { _ in .response(status: 401, body: Data()) }
+        StubURLProtocol.register(host: publicHost) { _ in
+            .response(status: 200, body: Self.posterPNG, headers: ["Content-Type": "image/png"])
+        }
+        let loader = ImageLoader(session: StubURLProtocol.session())
+        let withFallback = ImageSource(url: source.url, headers: source.headers, fallback: URL(string: "https://\(publicHost)/p.jpg")!)
+        _ = try await loader.image(for: withFallback, maxPixelSize: 300)
+        let sent = try #require(StubURLProtocol.requests(for: publicHost).last)
+        #expect(sent.value(forHTTPHeaderField: "X-Api-Key") == nil)
+    }
 }

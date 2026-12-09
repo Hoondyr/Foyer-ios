@@ -11,6 +11,7 @@ import Testing
         let source = try #require(CoverImages.source(images, type: .poster, connection: connection))
         #expect(source.url.absoluteString == "https://h/sonarr/MediaCover/1/poster.jpg?lastWrite=1")
         #expect(source.headers == ["X-Api-Key": "k"])
+        #expect(source.fallback?.absoluteString == "https://r/p.jpg")
     }
 
     @Test func fallsBackToRemoteURL() throws {
