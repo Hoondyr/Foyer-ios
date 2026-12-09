@@ -1,0 +1,48 @@
+import Core
+import Foundation
+
+public enum CommandOutcome: Equatable, Sendable {
+    case finished
+    case failed(String)
+    case stillRunning
+}
+
+/// Polls a server command (such as a search) until it ends or the time limit passes.
+public struct CommandTracker: Sendable {
+    public let interval: Duration
+    public let limit: Duration
+    private let sleep: @Sendable (Duration) async throws -> Void
+
+    public init(
+        interval: Duration = .seconds(2),
+        limit: Duration = .seconds(300),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.interval = interval
+        self.limit = limit
+        self.sleep = sleep
+    }
+
+    public func wait(for id: Int, status: @Sendable (Int) async throws(APIError) -> CommandStatus) async -> CommandOutcome {
+        var elapsed = Duration.zero
+        while true {
+            let current: CommandStatus
+            do throws(APIError) {
+                current = try await status(id)
+            } catch {
+                return .failed(error.userMessage)
+            }
+            switch current.state {
+            case .completed:
+                return .finished
+            case .failed, .aborted, .cancelled:
+                return .failed(current.message ?? "Search failed")
+            case .queued, .started, .unknown:
+                break
+            }
+            if elapsed >= limit { return .stillRunning }
+            do { try await sleep(interval) } catch { return .stillRunning }
+            elapsed += interval
+        }
+    }
+}

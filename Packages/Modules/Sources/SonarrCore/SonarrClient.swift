@@ -11,9 +11,9 @@ public protocol SonarrServicing: Sendable {
     func setSeriesMonitored(id: Int, _ monitored: Bool) async throws(APIError)
     func setSeasonMonitored(seriesID: Int, season: Int, _ monitored: Bool) async throws(APIError)
     func setEpisodesMonitored(ids: [Int], _ monitored: Bool) async throws(APIError)
-    func searchSeries(id: Int) async throws(APIError)
-    func searchSeason(seriesID: Int, season: Int) async throws(APIError)
-    func searchEpisodes(ids: [Int]) async throws(APIError)
+    @discardableResult func searchSeries(id: Int) async throws(APIError) -> Int?
+    @discardableResult func searchSeason(seriesID: Int, season: Int) async throws(APIError) -> Int?
+    @discardableResult func searchEpisodes(ids: [Int]) async throws(APIError) -> Int?
     func deleteSeries(id: Int, deleteFiles: Bool) async throws(APIError)
     func lookup(term: String) async throws(APIError) -> [SeriesLookup]
     func add(_ lookup: SeriesLookup, qualityProfileID: Int, rootFolderPath: String, monitor: MonitorOption, seasonFolder: Bool, searchNow: Bool) async throws(APIError) -> Series
@@ -23,6 +23,10 @@ public protocol SonarrServicing: Sendable {
     func qualityProfiles() async throws(APIError) -> [QualityProfile]
     func rootFolders() async throws(APIError) -> [RootFolder]
     func status() async throws(APIError) -> SystemStatus
+    func commandStatus(id: Int) async throws(APIError) -> CommandStatus
+    func releases(episodeID: Int) async throws(APIError) -> [Release]
+    func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release]
+    func grab(_ release: Release) async throws(APIError)
 }
 
 public struct SonarrClient: SonarrServicing {
@@ -74,20 +78,23 @@ public struct SonarrClient: SonarrServicing {
         _ = try await send(Endpoint<JSONValue>.raw(.put, "api/v3/episode/monitor", body: body))
     }
 
-    public func searchSeries(id: Int) async throws(APIError) {
-        _ = try await send(ManagerAPI.command(.object(["name": .string("SeriesSearch"), "seriesId": .number(Double(id))])))
+    @discardableResult
+    public func searchSeries(id: Int) async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("SeriesSearch"), "seriesId": .number(Double(id))]))))
     }
 
-    public func searchSeason(seriesID: Int, season: Int) async throws(APIError) {
-        _ = try await send(ManagerAPI.command(.object([
+    @discardableResult
+    public func searchSeason(seriesID: Int, season: Int) async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object([
             "name": .string("SeasonSearch"), "seriesId": .number(Double(seriesID)), "seasonNumber": .number(Double(season)),
-        ])))
+        ]))))
     }
 
-    public func searchEpisodes(ids: [Int]) async throws(APIError) {
-        _ = try await send(ManagerAPI.command(.object([
+    @discardableResult
+    public func searchEpisodes(ids: [Int]) async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object([
             "name": .string("EpisodeSearch"), "episodeIds": .array(ids.map { .number(Double($0)) }),
-        ])))
+        ]))))
     }
 
     public func deleteSeries(id: Int, deleteFiles: Bool) async throws(APIError) {
@@ -145,4 +152,18 @@ public struct SonarrClient: SonarrServicing {
     public func qualityProfiles() async throws(APIError) -> [QualityProfile] { try await send(ManagerAPI.qualityProfiles()) }
     public func rootFolders() async throws(APIError) -> [RootFolder] { try await send(ManagerAPI.rootFolders()) }
     public func status() async throws(APIError) -> SystemStatus { try await send(ManagerAPI.systemStatus()) }
+
+    public func commandStatus(id: Int) async throws(APIError) -> CommandStatus { try await send(ManagerAPI.commandStatus(id: id)) }
+
+    public func releases(episodeID: Int) async throws(APIError) -> [Release] {
+        try await send(ManagerAPI.releases([URLQueryItem(name: "episodeId", value: String(episodeID))]))
+    }
+
+    public func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release] {
+        try await send(ManagerAPI.releases([
+            URLQueryItem(name: "seriesId", value: String(seriesID)), URLQueryItem(name: "seasonNumber", value: String(season)),
+        ]))
+    }
+
+    public func grab(_ release: Release) async throws(APIError) { _ = try await send(ManagerAPI.grab(release)) }
 }

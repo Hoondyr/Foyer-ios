@@ -23,7 +23,7 @@ actor FakeRadarr: RadarrServicing {
         return match
     }
     func setMovieMonitored(id: Int, _ monitored: Bool) async throws(APIError) { try record("monitor/\(id)/\(monitored)") }
-    func searchMovie(id: Int) async throws(APIError) { try record("search/\(id)") }
+    func searchMovie(id: Int) async throws(APIError) -> Int? { try record("search/\(id)"); return nil }
     func deleteMovie(id: Int, deleteFiles: Bool) async throws(APIError) { try record("delete/\(id)/\(deleteFiles)") }
     func lookup(term: String) async throws(APIError) -> [MovieLookup] { try record("lookup"); return [] }
     func add(_ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String, monitored: Bool, minimumAvailability: MinimumAvailability, searchNow: Bool) async throws(APIError) -> Movie {
@@ -35,4 +35,7 @@ actor FakeRadarr: RadarrServicing {
     func qualityProfiles() async throws(APIError) -> [QualityProfile] { try record("profiles"); return [] }
     func rootFolders() async throws(APIError) -> [RootFolder] { try record("folders"); return [] }
     func status() async throws(APIError) -> SystemStatus { try record("status"); throw .notFound }
+    func commandStatus(id: Int) async throws(APIError) -> CommandStatus { try record("command/\(id)"); return CommandStatus(id: id, state: .completed, message: nil) }
+    func releases(movieID: Int) async throws(APIError) -> [Release] { try record("releases/\(movieID)"); return [] }
+    func grab(_ release: Release) async throws(APIError) { try record("grab/\(release.guid)") }
 }

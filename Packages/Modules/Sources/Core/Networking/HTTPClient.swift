@@ -62,7 +62,7 @@ public struct HTTPClient: Sendable {
         }
         guard let finalURL = components.url else { throw .invalidURL(url.absoluteString) }
 
-        var request = URLRequest(url: finalURL, timeoutInterval: timeout)
+        var request = URLRequest(url: finalURL, timeoutInterval: endpoint.timeout ?? timeout)
         request.httpMethod = endpoint.method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(connection.apiKey, forHTTPHeaderField: "X-Api-Key")

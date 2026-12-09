@@ -17,6 +17,28 @@ public enum ManagerAPI {
         ])
     }
 
+    /// GET api/v3/release: asks the server to search every indexer now, so it can take a while.
+    public static func releases(_ query: [URLQueryItem]) -> Endpoint<[Release]> {
+        var endpoint = Endpoint<[Release]>.json(.get, "api/v3/release", query: query)
+        endpoint.timeout = 120
+        return endpoint
+    }
+
+    /// POST api/v3/release sends a release from the server's search cache to the download client.
+    public static func grab(_ release: Release) -> Endpoint<JSONValue> {
+        .raw(.post, "api/v3/release", body: JSONValue.object([
+            "guid": .string(release.guid), "indexerId": .number(Double(release.indexerId)),
+        ]))
+    }
+
+    public static func commandStatus(id: Int) -> Endpoint<CommandStatus> { .json(.get, "api/v3/command/\(id)") }
+
+    /// The id in a command POST reply, if the server sent one.
+    public static func commandID(from reply: JSONValue) -> Int? {
+        if case let .number(value)? = reply["id"] { return Int(exactly: value) }
+        return nil
+    }
+
     public static func get(_ path: String) -> Endpoint<JSONValue> { .raw(.get, path) }
     public static func put(_ path: String, _ body: JSONValue) -> Endpoint<JSONValue> { .raw(.put, path, body: body) }
 }

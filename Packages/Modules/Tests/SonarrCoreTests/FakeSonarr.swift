@@ -59,9 +59,9 @@ actor FakeSonarr: SonarrServicing {
     func setEpisodesMonitored(ids: [Int], _ monitored: Bool) async throws(APIError) {
         try record("monitor-episodes/\(ids)/\(monitored)")
     }
-    func searchSeries(id: Int) async throws(APIError) { try record("search-series/\(id)") }
-    func searchSeason(seriesID: Int, season: Int) async throws(APIError) { try record("search-season/\(season)") }
-    func searchEpisodes(ids: [Int]) async throws(APIError) { try record("search-episodes/\(ids)") }
+    func searchSeries(id: Int) async throws(APIError) -> Int? { try record("search-series/\(id)"); return nil }
+    func searchSeason(seriesID: Int, season: Int) async throws(APIError) -> Int? { try record("search-season/\(season)"); return nil }
+    func searchEpisodes(ids: [Int]) async throws(APIError) -> Int? { try record("search-episodes/\(ids)"); return nil }
     func deleteSeries(id: Int, deleteFiles: Bool) async throws(APIError) { try record("delete/\(id)/\(deleteFiles)") }
     func lookup(term: String) async throws(APIError) -> [SeriesLookup] { try record("lookup"); return [] }
     func add(_ lookup: SeriesLookup, qualityProfileID: Int, rootFolderPath: String, monitor: MonitorOption, seasonFolder: Bool, searchNow: Bool) async throws(APIError) -> Series {
@@ -73,6 +73,10 @@ actor FakeSonarr: SonarrServicing {
     func qualityProfiles() async throws(APIError) -> [QualityProfile] { try record("profiles"); return [] }
     func rootFolders() async throws(APIError) -> [RootFolder] { try record("folders"); return [] }
     func status() async throws(APIError) -> SystemStatus { try record("status"); throw .notFound }
+    func commandStatus(id: Int) async throws(APIError) -> CommandStatus { try record("command/\(id)"); return CommandStatus(id: id, state: .completed, message: nil) }
+    func releases(episodeID: Int) async throws(APIError) -> [Release] { try record("releases-episode/\(episodeID)"); return [] }
+    func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release] { try record("releases-season/\(season)"); return [] }
+    func grab(_ release: Release) async throws(APIError) { try record("grab/\(release.guid)") }
 }
 
 func stats(files: Int, episodes: Int, size: Int64 = 0) -> SeriesStatistics {

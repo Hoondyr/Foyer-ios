@@ -6,7 +6,7 @@ public protocol RadarrServicing: Sendable {
     func movies() async throws(APIError) -> [Movie]
     func movie(id: Int) async throws(APIError) -> Movie
     func setMovieMonitored(id: Int, _ monitored: Bool) async throws(APIError)
-    func searchMovie(id: Int) async throws(APIError)
+    @discardableResult func searchMovie(id: Int) async throws(APIError) -> Int?
     func deleteMovie(id: Int, deleteFiles: Bool) async throws(APIError)
     func lookup(term: String) async throws(APIError) -> [MovieLookup]
     func add(_ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String, monitored: Bool, minimumAvailability: MinimumAvailability, searchNow: Bool) async throws(APIError) -> Movie
@@ -16,6 +16,9 @@ public protocol RadarrServicing: Sendable {
     func qualityProfiles() async throws(APIError) -> [QualityProfile]
     func rootFolders() async throws(APIError) -> [RootFolder]
     func status() async throws(APIError) -> SystemStatus
+    func commandStatus(id: Int) async throws(APIError) -> CommandStatus
+    func releases(movieID: Int) async throws(APIError) -> [Release]
+    func grab(_ release: Release) async throws(APIError)
 }
 
 public struct RadarrClient: RadarrServicing {
@@ -39,8 +42,9 @@ public struct RadarrClient: RadarrServicing {
         try await http.patch("api/v3/movie/\(id)", on: connection) { $0["monitored"] = .bool(monitored) }
     }
 
-    public func searchMovie(id: Int) async throws(APIError) {
-        _ = try await send(ManagerAPI.command(.object(["name": .string("MoviesSearch"), "movieIds": .array([.number(Double(id))])])))
+    @discardableResult
+    public func searchMovie(id: Int) async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("MoviesSearch"), "movieIds": .array([.number(Double(id))])]))))
     }
 
     public func deleteMovie(id: Int, deleteFiles: Bool) async throws(APIError) {
@@ -92,6 +96,14 @@ public struct RadarrClient: RadarrServicing {
     public func qualityProfiles() async throws(APIError) -> [QualityProfile] { try await send(ManagerAPI.qualityProfiles()) }
     public func rootFolders() async throws(APIError) -> [RootFolder] { try await send(ManagerAPI.rootFolders()) }
     public func status() async throws(APIError) -> SystemStatus { try await send(ManagerAPI.systemStatus()) }
+
+    public func commandStatus(id: Int) async throws(APIError) -> CommandStatus { try await send(ManagerAPI.commandStatus(id: id)) }
+
+    public func releases(movieID: Int) async throws(APIError) -> [Release] {
+        try await send(ManagerAPI.releases([URLQueryItem(name: "movieId", value: String(movieID))]))
+    }
+
+    public func grab(_ release: Release) async throws(APIError) { _ = try await send(ManagerAPI.grab(release)) }
 }
 
 extension RadarrServicing {

@@ -64,6 +64,8 @@ public struct Series: Decodable, Identifiable, Hashable, Sendable {
     public var tvdbId: Int?
     public var added: Date?
     public var nextAiring: Date?
+    /// Minutes per episode.
+    public var runtime: Int?
 
     public init(
         id: Int, title: String, sortTitle: String? = nil, year: Int? = nil, status: SeriesStatus = .continuing,
@@ -105,11 +107,12 @@ public struct Series: Decodable, Identifiable, Hashable, Sendable {
         tvdbId = try c.decodeIfPresent(Int.self, forKey: .tvdbId)
         added = try c.decodeIfPresent(Date.self, forKey: .added)
         nextAiring = try c.decodeIfPresent(Date.self, forKey: .nextAiring)
+        runtime = try c.decodeIfPresent(Int.self, forKey: .runtime)
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, title, sortTitle, year, status, overview, network, images, seasons, monitored
-        case qualityProfileId, statistics, tvdbId, added, nextAiring
+        case qualityProfileId, statistics, tvdbId, added, nextAiring, runtime
     }
 }
 

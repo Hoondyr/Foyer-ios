@@ -17,6 +17,8 @@ public struct Endpoint<Response: Sendable>: Sendable {
     public var query: [URLQueryItem]
     public var body: (any Encodable & Sendable)?
     public var decode: @Sendable (Data) throws -> Response
+    /// Overrides the client's timeout for slow calls such as a release search.
+    public var timeout: TimeInterval?
 
     public init(
         method: HTTPMethod,
