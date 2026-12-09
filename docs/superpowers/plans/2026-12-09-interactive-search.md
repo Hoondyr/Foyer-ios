@@ -246,13 +246,13 @@
     - `func fail(_ error: APIError)`
     - The banner auto-dismisses 3 s after it reaches success or failure.
 
-- [ ] **Step 1: Write the failing tests** for FeedbackCenter. Inject the tracker's sleep, and make the dismiss delay a parameter.
+- [x] **Step 1: Write the failing tests** for FeedbackCenter. Inject the tracker's sleep, and make the dismiss delay a parameter.
   - `runShowsWorkingThenSuccess`: the banner goes `.working("Grabbing…")` → `.success("Sent to download client")`, and the haptics are `.tap` then `.success`.
   - `runShowsFailureWithServerMessage`.
   - `trackShowsStillRunningText`: the text is "Search is still running on the server".
   - `nilCommandIDShowsStartedOnly`: an older server with no ID gives `.success("Search started")`.
-- [ ] **Step 2: Confirm CI fails.**
-- [ ] **Step 3: Implement FeedbackCenter, then the views.**
+- [x] **Step 2: Confirm CI fails.**
+- [x] **Step 3: Implement FeedbackCenter, then the views.**
   - The views are SwiftUI only. Their logic is already tested in Tasks 2–3, and CI compiles them.
   - Haptics use `.sensoryFeedback` keyed on `hapticTick`: `.impact(weight: .light)`, `.success`, `.error` and `.selection`.
   - ReleaseCard is a `Section` per release, laid out in this order:
@@ -267,8 +267,8 @@
   - The toolbar has a Sort `Menu` (fields plus an ascending/descending toggle) and a Filter button with a badge that opens ReleaseFilterSheet (multi-select lists with counts, a source picker, a hide-rejected toggle, a seeders stepper and Clear Filters).
   - The summary row reads "Showing N of M releases".
   - Grab goes through `FeedbackCenter.run`, with success text "Sent to download client".
-- [ ] **Step 4: Confirm CI is green** for the tests and the IPA build.
-- [ ] **Step 5: Commit** `feat: interactive search screen, action feedback and haptics`.
+- [x] **Step 4: Confirm CI is green** for the tests and the IPA build.
+- [x] **Step 5: Commit** `feat: interactive search screen, action feedback and haptics`.
 
 ### Task 6: Device checklist and merge
 
