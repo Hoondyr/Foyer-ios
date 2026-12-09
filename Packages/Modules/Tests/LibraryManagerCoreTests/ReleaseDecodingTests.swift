@@ -21,7 +21,7 @@ func sampleReleases() throws -> [Release] {
         #expect(r.languages == ["English"])
         #expect(r.approved && !r.rejected)
         #expect(r.infoUrl?.absoluteString == "https://indexer.example/details/1")
-        #expect(r.id == r.guid)
+        #expect(r.id == "3_PROWLARR-1")
         #expect(r.episodeCount == 1)
     }
 
