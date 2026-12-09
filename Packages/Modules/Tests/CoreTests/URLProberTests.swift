@@ -1,0 +1,35 @@
+import Foundation
+import Testing
+import TestSupport
+@testable import Core
+
+@Suite struct URLProberTests {
+    let host = uniqueHost()
+    var prober: HTTPProber { HTTPProber(session: StubURLProtocol.session()) }
+    var base: URL { URL(string: "https://\(host)/sonarr/")! }
+
+    @Test func proberAcceptsSuccess() async throws {
+        StubURLProtocol.route(host: host, ["GET /sonarr/ping": .json(Data(#"{"status":"OK"}"#.utf8))])
+        #expect(await prober.answers(base))
+        let request = try #require(StubURLProtocol.requests(for: host).last)
+        #expect(request.timeoutInterval == 2)
+        #expect(request.value(forHTTPHeaderField: "X-Api-Key") == nil)
+    }
+
+    @Test func proberRejectsErrorAndRedirectPages() async {
+        StubURLProtocol.route(host: host, ["GET /sonarr/ping": .json(Data(), status: 500)])
+        #expect(await !prober.answers(base))
+        StubURLProtocol.route(host: host, ["GET /sonarr/ping": .json(Data(), status: 302)])
+        #expect(await !prober.answers(base))
+    }
+
+    @Test func proberRejectsUnreachable() async {
+        StubURLProtocol.register(host: host) { _ in .failure(URLError(.timedOut)) }
+        #expect(await !prober.answers(base))
+    }
+
+    @Test func proberRejectsMissingRoute() async {
+        StubURLProtocol.route(host: host, [:])
+        #expect(await !prober.answers(base))
+    }
+}
