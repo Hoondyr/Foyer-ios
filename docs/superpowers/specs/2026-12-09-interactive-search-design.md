@@ -15,7 +15,7 @@ Device testing showed two gaps:
 ## Non-goals
 - Copying the reference screenshot's look. The person said to keep only the information.
 - Overriding the episode or movie mapping when grabbing an unparsed release. The web UI's "select series/episode" flow is left out; the server's error message is shown instead.
-- Release filters saved on the server. Sorting and hiding live only on the phone.
+- Release filters saved on the server. Sorting and filtering live only on the phone, for that sheet only.
 
 ## Approaches
 - **A. Native grouped list, one inset section per release (chosen by the person).** It scrolls long result lists smoothly, gets swipe and long-press for free, and matches the rest of the app.
@@ -47,10 +47,19 @@ Device testing showed two gaps:
 - Sheet title: the episode ("S02E05 · Title"), the season ("Season 2"), or the movie title.
 - While loading: a spinner with "Searching indexers…". Server-side searches can take 10–60 seconds, so the request timeout for this call is 120 s.
 - Default order: approved first, then by score, then by quality weight.
-- A toolbar menu:
-  - Sort by Default, Size, Seeders or Age.
-  - Hide Rejected toggle.
-  - A count, e.g. "42 releases, 30 rejected".
+- **Sorting** (added by the person at approval): a toolbar Sort menu.
+  - Fields: Default, Score, Quality, Size, Bitrate, Seeders, Age, Indexer, Title.
+  - An Ascending/Descending toggle. Each field starts in its natural direction: biggest score, size, bitrate and seeders first, and newest first.
+- **Filtering** (added by the person at approval): a Filter sheet. Every option is built from the values in the current results, and each one shows its count.
+  - Indexers: pick several.
+  - Qualities: pick several.
+  - Languages: pick several.
+  - Source: Torrent or Usenet.
+  - Hide Rejected.
+  - Minimum seeders, which applies to torrents only.
+  - The Filter button shows how many filters are active, and there's a Clear Filters button.
+  - A summary line at the top of the list, e.g. "Showing 12 of 42 releases".
+  - Filters and sort last only for that sheet. They reset the next time you open a search.
 - An empty result shows the system "No Results" view with a retry button.
 
 ## API (Sonarr and Radarr v3)
