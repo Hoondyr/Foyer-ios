@@ -39,10 +39,20 @@ public protocol ServiceModule {
     func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String
     /// The detail screen for a series or movie, opened from the calendar.
     func detailView(mediaID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView?
+    /// The manual import sheet for a download in Activity, or nil when the service has none.
+    func manualImportView(
+        for item: ActivityItem, instance: ServiceInstance, context: ServiceContext,
+        onImported: @escaping @MainActor () -> Void
+    ) -> AnyView?
 }
 
 extension ServiceModule {
     public func detailView(mediaID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
+
+    public func manualImportView(
+        for item: ActivityItem, instance: ServiceInstance, context: ServiceContext,
+        onImported: @escaping @MainActor () -> Void
+    ) -> AnyView? { nil }
 }
 
 /// What a library tab reloads on: the chosen instance and the store's revision, so a new

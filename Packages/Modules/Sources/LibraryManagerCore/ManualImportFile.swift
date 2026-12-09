@@ -159,7 +159,7 @@ public struct ManualImportFile: Decodable, Identifiable, Hashable, Sendable {
 
     public var languageNames: [String] {
         guard case let .array(items) = languages else { return [] }
-        return items.compactMap { if case let .string(name)? = $0["name"] { name } else { nil } }
+        return items.compactMap { (item: JSONValue) -> String? in if case let .string(name)? = item["name"] { name } else { nil } }
     }
 
     /// "Show · S1 · E5–E6" for series, "Movie (2001)" for movies.

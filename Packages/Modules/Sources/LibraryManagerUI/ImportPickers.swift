@@ -1,0 +1,167 @@
+import Core
+import LibraryManagerCore
+import SharedUI
+import SwiftUI
+
+/// The lists the manual import pickers choose from, loaded once per sheet and on first use.
+@MainActor @Observable
+final class ImportPickerData {
+    let importer: any ManualImporting
+    private(set) var qualities: [QualityOption]?
+    private(set) var languages: [LanguageOption]?
+    private(set) var media: [ImportMediaChoice]?
+    private(set) var episodes: [Int: [ImportEpisode]] = [:]
+    private(set) var error: APIError?
+
+    init(importer: any ManualImporting) {
+        self.importer = importer
+    }
+
+    func loadQualities() async {
+        guard qualities == nil else { return }
+        do throws(APIError) { qualities = try await importer.qualities() } catch { self.error = error }
+    }
+
+    func loadLanguages() async {
+        guard languages == nil else { return }
+        do throws(APIError) { languages = try await importer.languages() } catch { self.error = error }
+    }
+
+    func loadMedia() async {
+        guard media == nil else { return }
+        do throws(APIError) { media = try await importer.mediaChoices() } catch { self.error = error }
+    }
+
+    func loadEpisodes(seriesID: Int) async {
+        guard episodes[seriesID] == nil else { return }
+        do throws(APIError) { episodes[seriesID] = try await importer.episodes(seriesID: seriesID) } catch { self.error = error }
+    }
+
+    func seasons(seriesID: Int) -> [Int] {
+        Array(Set((episodes[seriesID] ?? []).map(\.seasonNumber))).sorted()
+    }
+}
+
+extension ManualImportFile {
+    var languageIDs: Set<Int> {
+        guard case let .array(items) = languages else { return [] }
+        return Set(items.compactMap { (item: JSONValue) -> Int? in if case let .number(id)? = item["id"] { Int(id) } else { nil } })
+    }
+
+    var qualityID: Int? {
+        if case let .number(id)? = quality?["quality"]?["id"] { return Int(id) }
+        return nil
+    }
+}
+
+/// A spinner, an error, or the list once it has loaded.
+struct PickerContent<Item, Content: View>: View {
+    let items: [Item]?
+    let error: APIError?
+    @ViewBuilder let content: ([Item]) -> Content
+
+    var body: some View {
+        if let items {
+            content(items)
+        } else if let error {
+            ContentUnavailableView("Couldn't Load", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
+        } else {
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// Picks a series or movie from the library.
+struct MediaPickerList: View {
+    let kind: ImportKind
+    let data: ImportPickerData
+    let selectedID: Int?
+    let onPick: (ImportMediaChoice) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        PickerContent(items: data.media, error: data.error) { choices in
+            List(filtered(choices)) { choice in
+                Button {
+                    onPick(choice)
+                    dismiss()
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(choice.title).foregroundStyle(.primary)
+                            if let year = choice.year { Text(String(year)).font(.caption).foregroundStyle(.secondary) }
+                        }
+                        Spacer()
+                        if choice.id == selectedID { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                }
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+        }
+        .navigationTitle(kind == .series ? "Series" : "Movie")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await data.loadMedia() }
+    }
+
+    private func filtered(_ choices: [ImportMediaChoice]) -> [ImportMediaChoice] {
+        let term = query.trimmingCharacters(in: .whitespaces)
+        guard !term.isEmpty else { return choices }
+        return choices.filter { $0.title.localizedStandardContains(term) }
+    }
+}
+
+/// Picks one quality.
+struct QualityPickerList: View {
+    let data: ImportPickerData
+    let selectedID: Int?
+    let onPick: (QualityOption) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        PickerContent(items: data.qualities, error: data.error) { qualities in
+            List(qualities) { quality in
+                Button {
+                    onPick(quality)
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(quality.name).foregroundStyle(.primary)
+                        Spacer()
+                        if quality.id == selectedID { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Quality")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await data.loadQualities() }
+    }
+}
+
+/// Picks any number of languages.
+struct LanguagePickerList: View {
+    let data: ImportPickerData
+    @Binding var selection: Set<Int>
+
+    var body: some View {
+        PickerContent(items: data.languages, error: data.error) { languages in
+            List(languages) { language in
+                Button {
+                    if selection.contains(language.id) { selection.remove(language.id) } else { selection.insert(language.id) }
+                } label: {
+                    HStack {
+                        Text(language.name).foregroundStyle(.primary)
+                        Spacer()
+                        if selection.contains(language.id) { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Languages")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await data.loadLanguages() }
+    }
+}

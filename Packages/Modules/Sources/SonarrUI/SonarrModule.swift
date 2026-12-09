@@ -1,6 +1,7 @@
 import Core
 import Foundation
 import LibraryManagerCore
+import LibraryManagerUI
 import SharedUI
 import SonarrCore
 import SwiftUI
@@ -28,6 +29,18 @@ public struct SonarrModule: ServiceModule {
 
     public func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String {
         try await SonarrClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey)).status().version
+    }
+
+    public func manualImportView(
+        for item: ActivityItem, instance: ServiceInstance, context: ServiceContext,
+        onImported: @escaping @MainActor () -> Void
+    ) -> AnyView? {
+        guard let downloadID = item.downloadID else { return nil }
+        return AnyView(ManualImportScreen(title: item.title, downloadID: downloadID, onImported: onImported) {
+            () async throws(APIError) -> any ManualImporting in
+            let connection = try await context.connections.connection(for: instance)
+            return SonarrClient(http: context.http, connection: connection).manualImporter()
+        })
     }
 
     public func detailView(mediaID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView? {

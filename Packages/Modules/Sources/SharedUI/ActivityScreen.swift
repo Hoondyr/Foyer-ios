@@ -17,6 +17,8 @@ public struct ActivityScreen: View {
     @State private var failures: [SourceFailure] = []
     @State private var hasLoaded = false
     @State private var pendingRemoval: PendingRemoval?
+    /// A copy of the item, so the sheet stays open while the list refreshes underneath it.
+    @State private var importing: ActivityItem?
 
     public init(downloadingCount: Binding<Int> = .constant(0)) {
         _downloadingCount = downloadingCount
@@ -29,8 +31,12 @@ public struct ActivityScreen: View {
                     .listRowInsets(EdgeInsets())
             }
             ForEach(items) { item in
-                ActivityRow(item: item)
+                let canImport = importView(for: item) != nil
+                ActivityRow(item: item, onManualImport: canImport ? { importing = item } : nil)
                     .contextMenu {
+                        if canImport {
+                            Button("Manual Import…", systemImage: "tray.and.arrow.down") { importing = item }
+                        }
                         Button("Remove", systemImage: "trash", role: .destructive) {
                             pendingRemoval = PendingRemoval(item: item, blocklist: false)
                         }
@@ -57,6 +63,9 @@ public struct ActivityScreen: View {
             }
         }
         .navigationTitle("Activity")
+        .sheet(item: $importing) { item in
+            importView(for: item)
+        }
         .confirmationDialog(
             pendingRemoval.map { $0.blocklist ? "Remove and blocklist \($0.item.title)?" : "Remove \($0.item.title)?" } ?? "",
             isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
@@ -76,6 +85,16 @@ public struct ActivityScreen: View {
     private var sources: [any ActivitySource] {
         environment.enabledInstances().compactMap { instance in
             environment.registry.module(for: instance.kindID)?.activitySource(for: instance, context: environment.context)
+        }
+    }
+
+    private func importView(for item: ActivityItem) -> AnyView? {
+        guard item.downloadID != nil,
+              let instance = environment.enabledInstances().first(where: { $0.id == item.instanceID }),
+              let module = environment.registry.module(for: item.kindID)
+        else { return nil }
+        return module.manualImportView(for: item, instance: instance, context: environment.context) {
+            Task { await load() }
         }
     }
 
@@ -102,6 +121,7 @@ public struct ActivityScreen: View {
 
 private struct ActivityRow: View {
     let item: ActivityItem
+    let onManualImport: (() -> Void)?
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -135,10 +155,16 @@ private struct ActivityRow: View {
                         .foregroundStyle(.orange)
                         .lineLimit(3)
                 }
+                if item.needsImportAction, let onManualImport {
+                    Button("Manual Import", systemImage: "tray.and.arrow.down", action: onManualImport)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .padding(.top, 4)
+                }
             }
         }
         .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     private var showsProgress: Bool {
