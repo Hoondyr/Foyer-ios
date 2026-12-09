@@ -142,10 +142,11 @@ final class RouteLog: @unchecked Sendable {
     @Test func editedURLsDoNotJoinAnOldProbe() async throws {
         let prober = FakeProber(answering: [remote], delay: .milliseconds(100))
         let provider = provider(prober)
-        var target = try instance(fallback: remote)
-        async let first = provider.connection(for: target)
+        let original = try instance(fallback: remote)
+        async let first = provider.connection(for: original)
         try await Task.sleep(for: .milliseconds(30))
         let other = URL(string: "https://other.example.com/")!
+        var target = original
         target.fallbackURL = other
         await prober.set([other])
         #expect(try await provider.connection(for: target).baseURL == other)
