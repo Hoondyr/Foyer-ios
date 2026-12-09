@@ -6,29 +6,7 @@ public enum MovieStatus: String, LenientEnum {
     case tba, announced, inCinemas, released, deleted, unknown
 }
 
-public struct MovieFile: Decodable, Identifiable, Hashable, Sendable {
-    public let id: Int
-    public let size: Int64
-    public let qualityName: String
-    public let relativePath: String?
-
-    public init(id: Int, size: Int64, qualityName: String, relativePath: String?) {
-        self.id = id
-        self.size = size
-        self.qualityName = qualityName
-        self.relativePath = relativePath
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(Int.self, forKey: .id)
-        size = try c.decodeIfPresent(Int64.self, forKey: .size) ?? 0
-        qualityName = c.decodeQualityName(forKey: .quality)
-        relativePath = try c.decodeIfPresent(String.self, forKey: .relativePath)
-    }
-
-    private enum CodingKeys: String, CodingKey { case id, size, quality, relativePath }
-}
+public typealias MovieFile = MediaFile
 
 public struct Movie: Decodable, Identifiable, Hashable, Sendable {
     public var id: Int
