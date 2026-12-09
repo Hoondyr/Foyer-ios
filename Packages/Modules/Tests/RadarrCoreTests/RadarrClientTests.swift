@@ -111,4 +111,33 @@ import Testing
         let query = try #require(StubURLProtocol.requests(for: host).last?.url?.query)
         #expect(query.contains("includeUnknownMovieItems=true"))
     }
+
+    @Test func movieFilesAndExtrasDecode() async throws {
+        StubURLProtocol.route(host: host, [
+            "GET /radarr/api/v3/moviefile": .json(try load("moviefile")),
+            "GET /radarr/api/v3/extrafile": .json(try load("extrafile")),
+        ])
+        let files = try await client.movieFiles(movieID: 7)
+        #expect(files.first?.customFormatScore == 1500)
+        #expect(files.first?.mediaInfo?.audioChannels == 7.1)
+        #expect(StubURLProtocol.requests(for: host).last?.url?.query == "movieId=7")
+        let extras = try await client.extraFiles(movieID: 7)
+        #expect(extras.map(\.relativePath) == ["Dune Part Two (2024).en.srt", "movie.nfo"])
+        #expect(extras.first?.type == "subtitle")
+        #expect(StubURLProtocol.requests(for: host).last?.url?.query == "movieId=7")
+    }
+
+    @Test func deleteOneMovieFile() async throws {
+        StubURLProtocol.route(host: host, ["DELETE /radarr/api/v3/moviefile/70": .json(Data())])
+        try await client.deleteMovieFiles(ids: [70])
+        let request = try #require(StubURLProtocol.requests(for: host).last)
+        #expect(request.httpMethod == "DELETE")
+        #expect(request.url?.path == "/radarr/api/v3/moviefile/70")
+    }
+
+    @Test func deleteSeveralMovieFiles() async throws {
+        StubURLProtocol.route(host: host, ["DELETE /radarr/api/v3/moviefile/bulk": .json(Data())])
+        try await client.deleteMovieFiles(ids: [70, 71])
+        #expect(try body("DELETE /radarr/api/v3/moviefile/bulk") == .object(["movieFileIds": .array([.number(70), .number(71)])]))
+    }
 }
