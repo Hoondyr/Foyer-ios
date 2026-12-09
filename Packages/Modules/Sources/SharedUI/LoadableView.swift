@@ -72,6 +72,7 @@ public struct ErrorBanner: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.red.gradient)
+            // A plain style background stretches into the safe area under the navigation bar.
+            .background(.red.gradient, ignoresSafeAreaEdges: [])
     }
 }
