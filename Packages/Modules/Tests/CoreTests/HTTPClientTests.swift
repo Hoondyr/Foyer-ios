@@ -146,4 +146,10 @@ private struct Item: Decodable, Sendable, Equatable { let id: Int }
     @Test func otherErrorsHaveNoExtraDetail() {
         #expect(APIError.unauthorized.detailedMessage == "API key rejected")
     }
+
+    @Test func apiRequestsAlwaysAskTheServer() async throws {
+        stub()
+        _ = try await client.send(Endpoint<[Item]>.json(.get, "api/v3/series"), on: connection)
+        #expect(try #require(StubURLProtocol.requests(for: host).last).cachePolicy == .reloadIgnoringLocalCacheData)
+    }
 }
