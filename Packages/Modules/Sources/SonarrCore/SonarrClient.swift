@@ -141,6 +141,8 @@ public struct SonarrClient: SonarrServicing {
             URLQueryItem(name: "pageSize", value: "500"),
             URLQueryItem(name: "includeSeries", value: "true"),
             URLQueryItem(name: "includeEpisode", value: "true"),
+            // Downloads the server couldn't match to a series, like the web UI shows.
+            URLQueryItem(name: "includeUnknownSeriesItems", value: "true"),
         ]))
         return page.records
     }

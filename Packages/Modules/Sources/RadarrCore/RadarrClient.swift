@@ -85,6 +85,8 @@ public struct RadarrClient: RadarrServicing {
             URLQueryItem(name: "page", value: "1"),
             URLQueryItem(name: "pageSize", value: "500"),
             URLQueryItem(name: "includeMovie", value: "true"),
+            // Downloads the server couldn't match to a movie, like the web UI shows.
+            URLQueryItem(name: "includeUnknownMovieItems", value: "true"),
         ]))
         return page.records
     }
