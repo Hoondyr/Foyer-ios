@@ -103,4 +103,12 @@ import Testing
         #expect(choices.first?.year == 2024)
         #expect(try await importer.episodes(seriesID: 7).isEmpty)
     }
+
+    /// The web UI shows downloads the server couldn't match to a movie; the API hides them unless asked.
+    @Test func queueIncludesUnmatchedDownloads() async throws {
+        StubURLProtocol.route(host: host, ["GET /radarr/api/v3/queue": .json(try load("queue"))])
+        _ = try await client.queue()
+        let query = try #require(StubURLProtocol.requests(for: host).last?.url?.query)
+        #expect(query.contains("includeUnknownMovieItems=true"))
+    }
 }

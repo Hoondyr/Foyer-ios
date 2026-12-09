@@ -185,4 +185,12 @@ import Testing
         #expect(episodes[0].title == "Dulcinea")
         #expect(episodes[0].hasFile)
     }
+
+    /// The web UI shows downloads the server couldn't match to a series; the API hides them unless asked.
+    @Test func queueIncludesUnmatchedDownloads() async throws {
+        StubURLProtocol.route(host: host, ["GET /sonarr/api/v3/queue": .json(try load("queue"))])
+        _ = try await client.queue()
+        let query = try #require(StubURLProtocol.requests(for: host).last?.url?.query)
+        #expect(query.contains("includeUnknownSeriesItems=true"))
+    }
 }
