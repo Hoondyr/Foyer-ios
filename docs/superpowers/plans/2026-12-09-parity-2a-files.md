@@ -50,15 +50,15 @@ Tests: 1 in Task 2 (`mediaLineSkipsMissingParts`, `cardLinesForBareFile`), 2 in 
   - `public enum FileReleaseType: String, LenientEnum { case singleEpisode, multiEpisode, seasonPack, unknown }`, with `title`: "Single Episode", "Multi-Episode", "Season Pack", or nil for unknown.
   - `public struct MediaInfo: Decodable, Hashable, Sendable` with `videoCodec`, `resolution`, `videoDynamicRange`, `videoDynamicRangeType`, `audioCodec`, `audioLanguages`, `subtitles`, `runTime`, `scanType` (`String?`), `audioChannels: Double?`, `audioBitrate`, `videoBitrate`, `videoBitDepth`, `audioStreamCount` (`Int?`), `videoFps: Double?`. Empty strings decode as nil.
 
-- [ ] **Step 1: Failing tests** in `MediaFileTests`:
+- [x] **Step 1: Failing tests** in `MediaFileTests`:
   - `decodesFullEpisodeFile`: the fixture (a real Sonarr v4 shape: `path`, `seasonNumber` 1, `dateAdded`, `releaseGroup` "NTb", `languages` [English, Japanese], `customFormats` [x265, NTb], `customFormatScore` 307, `releaseType` "multiEpisode", quality revision `{version: 2, real: 0, isRepack: false}`, full `mediaInfo` with `audioChannels` 5.1, `videoDynamicRangeType` "HDR10", `runTime` "23:40", `subtitles` "English/Spanish") decodes every field above.
   - `decodesFullMovieFile`: the Radarr fixture with `edition` "Director's Cut", `isRepack` true, and no `releaseType`. `releaseType` is nil.
   - `decodesBareFile`: `{"id": 9}` decodes with size 0, quality "Unknown", empty arrays, score 0, the default revision, `mediaInfo` nil.
   - `emptyMediaInfoStringsAreNil`: `"videoDynamicRangeType": ""` → nil.
   - `unknownReleaseTypeIsLenient`: `"releaseType": "somethingNew"` → `.unknown`.
-- [ ] **Step 2: Push RED.** Expected: CI fails to compile on the missing `MediaFile`.
-- [ ] **Step 3: Implement.** Reuse `decodeArray` and `decodeQualityName`. Languages and custom formats are `[{name}]` arrays, read like `Release` does. The revision is read from `quality.revision`.
-- [ ] **Step 4: Push GREEN.** Expected: every suite passes, including the existing Sonarr and Radarr file tests.
+- [x] **Step 2: Push RED.** Expected: CI fails to compile on the missing `MediaFile`.
+- [x] **Step 3: Implement.** Reuse `decodeArray` and `decodeQualityName`. Languages and custom formats are `[{name}]` arrays, read like `Release` does. The revision is read from `quality.revision`.
+- [x] **Step 4: Push GREEN.** Expected: every suite passes, including the existing Sonarr and Radarr file tests.
 
 ### Task 2: File text
 
@@ -76,13 +76,13 @@ Tests: 1 in Task 2 (`mediaLineSkipsMissingParts`, `cardLinesForBareFile`), 2 in 
   - `static func channels(_ value: Double) -> String`: 5.1 → "5.1", 2 → "2.0", 7.1 → "7.1".
   - `static func detailRows(_ file: MediaFile) -> [FileDetailRow]` (`public struct FileDetailRow: Hashable, Sendable { label: String; value: String }`). The rows, in order and skipping missing values: Path, Relative Path, Size, Added, Quality, Custom Formats, Score, Release Type, Languages, Release Group, Scene Name, Edition, Video Codec, Resolution, Dynamic Range, Bit Depth, Video Bitrate, FPS, Scan Type, Audio Codec, Channels, Audio Bitrate, Audio Streams, Audio Languages, Subtitles, Runtime. Bitrates are formatted as "4.2 Mbps" or "640 kbps".
 
-- [ ] **Step 1: Failing tests:** one per function above with the listed values, plus:
+- [x] **Step 1: Failing tests:** one per function above with the listed values, plus:
   - `mediaLineSkipsMissingParts` (Review Focus 1): a `MediaInfo` with only `videoCodec` "x265" and `runTime` "23:40" → "x265 · 23:40", and an all-nil one → nil.
   - `cardLinesForBareFile` (Review Focus 1): `quality(bare)` is "Unknown", `mediaLine(nil)` is nil, and `detailRows(bare)` has no row whose value is empty.
   - `detailRowsOrder`: for the full episode fixture, the labels start with ["Path", "Relative Path", "Size", "Added", "Quality", "Custom Formats", "Score", "Release Type"].
-- [ ] **Step 2: Push RED.** Expected: CI fails to compile on the missing `FileText`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push GREEN.**
+- [x] **Step 2: Push RED.** Expected: CI fails to compile on the missing `FileText`.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Push GREEN.**
 
 ### Task 3: Selection and the delete prompt
 
@@ -96,16 +96,16 @@ Tests: 1 in Task 2 (`mediaLineSkipsMissingParts`, `cardLinesForBareFile`), 2 in 
   - `public struct FileSelection: Hashable, Sendable` with `isSelecting: Bool`, `ids: Set<Int>`, `mutating func toggle(_ id: Int)`, `mutating func selectAll(_ ids: [Int])`, `mutating func end()` (clears and leaves Select mode), and `mutating func prune(to existing: Set<Int>)`.
   - `public struct FileDeletePrompt: Hashable, Sendable { title: String; message: String; ids: [Int] }` with `init?(files: [MediaFile])`. It returns nil for an empty list.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `toggleAddsAndRemoves`, `selectAllThenEnd` (`end()` empties `ids` and sets `isSelecting` false).
   - `pruneDropsVanishedIDs` (Review Focus 4): ids {1, 2, 3} pruned to {2, 3, 4} → {2, 3}.
   - `promptForOneFile`: title "Delete this file from disk?", and the message is the relative path.
   - `promptForSeveralFiles`: 3 files → "Delete 3 files from disk?", with the paths one per line in the given order. A file without a relative path shows its `path`, and failing that "File <id>".
   - `promptCapsPathList` (Review Focus 5): 40 files → 10 path lines, then "and 30 more".
   - `promptForNoFilesIsNil`.
-- [ ] **Step 2: Push RED.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push GREEN.**
+- [x] **Step 2: Push RED.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Push GREEN.**
 
 ### Task 4: Endpoints, clients and the series model
 
@@ -130,7 +130,7 @@ Tests: 1 in Task 2 (`mediaLineSkipsMissingParts`, `cardLinesForBareFile`), 2 in 
     - `var selection: FileSelection`. It is pruned to the loaded file ids after every successful load.
     - `func deleteFiles(ids: [Int]) async -> Bool`. On success it ends the selection, reloads, and returns true. On failure it sets `lastActionError`, keeps the files and the selection, and returns false.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - Client: `deleteOneEpisodeFile` (`DELETE /sonarr/api/v3/episodefile/5` with no body), `deleteSeveralEpisodeFiles` (`DELETE /sonarr/api/v3/episodefile/bulk` with body `{"episodeFileIds":[5,6]}`), `deleteNoEpisodeFilesSendsNothing` (no request recorded).
   - Model (FakeSonarr gains `deleteEpisodeFiles`, which records `"delete-files/[5, 6]"` and removes them from `fileList`):
     - `fileSeasonsNewestFirstSpecialsLast`: files in seasons 0, 1 and 2 → [2, 1, 0], with counts and sizes per season.
@@ -138,9 +138,9 @@ Tests: 1 in Task 2 (`mediaLineSkipsMissingParts`, `cardLinesForBareFile`), 2 in 
     - `orphanFileStillListed` (Review Focus 2): a file in season 1 that no episode points to is in season 1's files, and `episodeNumbers` gives [].
     - `deleteReloadsAndEndsSelection`: after `deleteFiles(ids: [5])`, the calls end with `"delete-files/[5]"`, then a reload (`"series/1"`), file 5 is gone and `selection.isSelecting` is false.
     - `failedDeleteKeepsFilesAndReportsError` (Review Focus 3): the fake fails → it returns false, `lastActionError` is set, the files are unchanged, and the selection still holds the ids.
-- [ ] **Step 2: Push RED.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push GREEN.**
+- [x] **Step 2: Push RED.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Push GREEN.**
 
 ### Task 5: Radarr files and extras
 
@@ -158,12 +158,12 @@ Tests: 1 in Task 2 (`mediaLineSkipsMissingParts`, `cardLinesForBareFile`), 2 in 
   - On `MovieDetailModel`: `files: [MovieFile]`, `extras: [ExtraFile]`, `selection: FileSelection`, and `deleteFiles(ids:) async -> Bool` with the same behaviour as the series model.
   - `load()` fetches the movie, the files and the extras together. The movie and the files must succeed. Failed extras just leave the list empty.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - Client: `movieFilesAndExtrasDecode` (the query is `movieId=7`), `deleteOneMovieFile` (`DELETE /radarr/api/v3/moviefile/70`), `deleteSeveralMovieFiles` (bulk body `{"movieFileIds":[70,71]}`).
   - Model: `loadFetchesFilesAndExtras`, `extrasFailureStillLoads`, `deleteReloadsMovie`, `failedMovieFileDeleteKeepsFiles`.
-- [ ] **Step 2: Push RED.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push GREEN.**
+- [x] **Step 2: Push RED.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Push GREEN.**
 
 ### Task 6: Shared file views
 
@@ -185,8 +185,8 @@ Tests: 1 in Task 2 (`mediaLineSkipsMissingParts`, `cardLinesForBareFile`), 2 in 
   - `extension View { func fileDeleteConfirmation(_ prompt: Binding<FileDeletePrompt?>, delete: @escaping ([Int]) -> Void) -> some View }`. It is a confirmation dialog with the prompt's title and message, a destructive "Delete" button and Cancel. Each screen attaches it where the action started: the card for one file, the bulk bar for a selection.
   - `public struct FileContextMenu: View` (the menu items): Delete… and Copy Path (`UIPasteboard`, using `path` and falling back to the relative path).
 
-- [ ] **Step 1: Implement.** UI only. The logic it shows is covered by Tasks 2 and 3.
-- [ ] **Step 2: Push.** Expected: CI builds the app and every suite passes.
+- [x] **Step 1: Implement.** UI only. The logic it shows is covered by Tasks 2 and 3.
+- [x] **Step 2: Push.** Expected: CI builds the app and every suite passes.
 
 ### Task 7: Series Files screen
 
@@ -197,14 +197,14 @@ Tests: 1 in Task 2 (`mediaLineSkipsMissingParts`, `cardLinesForBareFile`), 2 in 
 **Interfaces:**
 - Consumes: Tasks 4 and 6.
 
-- [ ] **Step 1: Implement:**
+- [x] **Step 1: Implement:**
   - **Series screen:** a "Files" row under the header, shown when `fileCount > 0`, reading "42 files · 63.2 GB". It pushes `SeriesFilesScreen(model:)`, sharing the same `SeriesDetailModel`, so a delete there reloads the series too.
   - **Episode rows:** "File Details…" in the long-press menu when the episode has a file. It opens `FileDetailsScreen` in a sheet, inside a `NavigationStack` with a Done button.
   - **Files screen, sections:** one per `fileSeasons` entry. The header reads "Season 2 · 12 files · 18.4 GB" ("Specials" for 0).
   - **Files screen, rows:** each is a `FileCard` with the episode label from `FileText.episodes(model.episodeNumbers(forFile:))`. Tap pushes `FileDetailsScreen`, or toggles the row in Select mode. Long-press shows `FileContextMenu`. Pull to refresh.
   - **Toolbar:** "Select" / "Done". In Select mode, "Select All" / "Deselect All". A bottom bar with "Delete…" (disabled when nothing is selected) and the selected count.
   - **Delete:** builds a `FileDeletePrompt` from the selected (or long-pressed) files, confirms with `fileDeleteConfirmation`, calls `model.deleteFiles`, and gives the success haptic. A failure shows through the screen's existing error banner path (`lastActionError` → `feedback`).
-- [ ] **Step 2: Push.** Expected: CI green.
+- [x] **Step 2: Push.** Expected: CI green.
 
 ### Task 8: Movie Files section
 
@@ -214,12 +214,12 @@ Tests: 1 in Task 2 (`mediaLineSkipsMissingParts`, `cardLinesForBareFile`), 2 in 
 **Interfaces:**
 - Consumes: Tasks 5 and 6.
 
-- [ ] **Step 1: Implement:**
+- [x] **Step 1: Implement:**
   - **The "File" section** becomes "Files", with a `FileCard` per file. When there are no files, it keeps today's "Missing" status. Tap pushes `FileDetailsScreen`. Long-press shows `FileContextMenu`.
   - **Extra files**, when the server lists any, come under it in an "Extra Files" section: the relative path and type.
   - **Select:** the section header shows "Select" only when there is more than one file. Radarr normally holds one file per movie, so the toolbar stays as it is. Bulk delete works as on the series Files screen.
-- [ ] **Step 2: Push.** Expected: CI green.
+- [x] **Step 2: Push.** Expected: CI green.
 
 ### Finish
-- [ ] Whole-branch review by a fresh opus reviewer (code-reviewer.md, review package, this Review Focus). Important findings get RED→GREEN fixes, and minors are listed as deferred.
-- [ ] Merge `feat/files` into `main`, push `main`, and confirm the main build produces the IPA.
+- [x] Whole-branch review by a fresh opus reviewer (code-reviewer.md, review package, this Review Focus). Important findings get RED→GREEN fixes, and minors are listed as deferred.
+- [x] Merge `feat/files` into `main`, push `main`, and confirm the main build produces the IPA.
