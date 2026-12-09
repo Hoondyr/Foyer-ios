@@ -5,7 +5,12 @@ import FoundationNetworking
 
 /// Checks whether a server answers at an address.
 public protocol URLProber: Sendable {
-    func answers(_ baseURL: URL) async -> Bool
+    /// True when the server answers at `baseURL` within `timeout`.
+    func answers(_ baseURL: URL, timeout: Duration) async -> Bool
+}
+
+extension URLProber {
+    public func answers(_ baseURL: URL) async -> Bool { await answers(baseURL, timeout: .seconds(2)) }
 }
 
 /// Asks `<baseURL>/ping`, which Sonarr and Radarr answer without an API key.
@@ -13,15 +18,14 @@ public protocol URLProber: Sendable {
 /// login redirect or router page that answers every path doesn't win.
 public struct HTTPProber: URLProber {
     private let session: URLSession
-    private let timeout: TimeInterval
 
-    public init(session: URLSession = .shared, timeout: TimeInterval = 2) {
+    public init(session: URLSession = .shared) {
         self.session = session
-        self.timeout = timeout
     }
 
-    public func answers(_ baseURL: URL) async -> Bool {
-        var request = URLRequest(url: baseURL.appending(path: "ping"), timeoutInterval: timeout)
+    public func answers(_ baseURL: URL, timeout: Duration) async -> Bool {
+        let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
+        var request = URLRequest(url: baseURL.appending(path: "ping"), timeoutInterval: seconds)
         request.httpMethod = "GET"
         do {
             let (data, response) = try await session.data(for: request)

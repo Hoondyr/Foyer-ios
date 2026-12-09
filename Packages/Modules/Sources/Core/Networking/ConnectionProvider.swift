@@ -47,18 +47,22 @@ public actor FailoverConnectionProvider: ConnectionProvider {
         var chosen: URL
         var checkedAt: ContinuousClock.Instant
         var stale = false
+        /// Neither URL answered: check again soon instead of trusting the main URL for the full period.
+        var unanswered = false
     }
 
     private struct Probe {
         let main: URL
         let fallback: URL
         let generation: Int
-        let task: Task<URL, Never>
+        let task: Task<URL?, Never>
     }
 
     private let secrets: any SecretStore
     private let prober: any URLProber
     private let recheckAfter: Duration
+    private let mainWindow: Duration
+    private let fallbackWindow: Duration
     private let now: @Sendable () -> ContinuousClock.Instant
     private let onRouteChange: @Sendable (UUID, URL) -> Void
     private var routes: [UUID: Route] = [:]
@@ -72,12 +76,16 @@ public actor FailoverConnectionProvider: ConnectionProvider {
         secrets: any SecretStore,
         prober: any URLProber,
         recheckAfter: Duration = .seconds(30),
+        mainWindow: Duration = .seconds(2),
+        fallbackWindow: Duration = .seconds(8),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
         onRouteChange: @escaping @Sendable (UUID, URL) -> Void = { _, _ in }
     ) {
         self.secrets = secrets
         self.prober = prober
         self.recheckAfter = recheckAfter
+        self.mainWindow = mainWindow
+        self.fallbackWindow = fallbackWindow
         self.now = now
         self.onRouteChange = onRouteChange
     }
@@ -105,34 +113,67 @@ public actor FailoverConnectionProvider: ConnectionProvider {
             routes[id] = nil
         }
         let known = routes[id]
-        if let route = known, !route.stale, now() - route.checkedAt < recheckAfter {
+        if let route = known, !route.stale, now() - route.checkedAt < (route.unanswered ? Self.unansweredRecheck : recheckAfter) {
             return route.chosen
         }
         if let running = probes[id], running.main == main, running.fallback == fallback, running.generation == generation {
-            return await running.task.value
+            return await running.task.value ?? main
         }
 
-        // Periodic rechecks try the remembered URL first (no delay away from home); after a
-        // network change, the main URL goes first.
-        let first = (known?.stale ?? true) ? main : (known?.chosen ?? main)
-        let second = first == main ? fallback : main
+        // A periodic recheck first asks only the URL in use, so there's no delay away from home.
+        // Otherwise both are asked at once: the main URL wins if it answers within its short
+        // window, and the fallback gets longer, since a VPN address can be slow the first time.
+        let remembered = (known?.stale == false && known?.unanswered == false) ? known?.chosen : nil
         let startedIn = generation
         let prober = prober
-        let task = Task<URL, Never> {
-            if await prober.answers(first) { return first }
-            if await prober.answers(second) { return second }
-            return main
+        let mainWindow = mainWindow, fallbackWindow = fallbackWindow
+        let task = Task<URL?, Never> {
+            if let remembered, await prober.answers(remembered, timeout: remembered == main ? mainWindow : fallbackWindow) {
+                return remembered
+            }
+            return await Self.race(main: main, fallback: fallback, prober: prober, mainWindow: mainWindow, fallbackWindow: fallbackWindow)
         }
         probes[id] = Probe(main: main, fallback: fallback, generation: startedIn, task: task)
-        let chosen = await task.value
+        let answer = await task.value
+        let chosen = answer ?? main
         if probes[id]?.task == task { probes[id] = nil }
 
         // The URLs may have been edited while probing: only the current pair is remembered.
         if let wanted = latest[id], wanted.main == main, wanted.fallback == fallback {
             let current = routes[id].flatMap { $0.main == main && $0.fallback == fallback ? $0 : nil }
             if let previous = current?.chosen ?? known?.chosen, previous != chosen { onRouteChange(id, chosen) }
-            routes[id] = Route(main: main, fallback: fallback, chosen: chosen, checkedAt: now(), stale: startedIn != generation)
+            routes[id] = Route(
+                main: main, fallback: fallback, chosen: chosen, checkedAt: now(),
+                stale: startedIn != generation, unanswered: answer == nil
+            )
         }
         return chosen
+    }
+
+    static let unansweredRecheck: Duration = .seconds(5)
+
+    /// Asks both URLs at once. The main URL wins if it answers in its window; the fallback wins
+    /// once it answers and the main URL has given up. Nil when neither answers.
+    static func race(main: URL, fallback: URL, prober: any URLProber, mainWindow: Duration, fallbackWindow: Duration) async -> URL? {
+        await withTaskGroup(of: (URL, Bool).self) { group in
+            group.addTask { (main, await prober.answers(main, timeout: mainWindow)) }
+            group.addTask { (fallback, await prober.answers(fallback, timeout: fallbackWindow)) }
+            var mainDone = false
+            var fallbackAnswered = false
+            for await (url, answered) in group {
+                if url == main {
+                    mainDone = true
+                    if answered {
+                        group.cancelAll()
+                        return main
+                    }
+                    if fallbackAnswered { return fallback }
+                } else if answered {
+                    if mainDone { return fallback }
+                    fallbackAnswered = true
+                }
+            }
+            return fallbackAnswered ? fallback : nil
+        }
     }
 }
