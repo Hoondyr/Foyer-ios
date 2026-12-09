@@ -125,6 +125,20 @@ public struct ManualImportScreen: View {
     }
 
     private func bottomBar(_ model: ManualImportModel) -> some View {
+        VStack(spacing: 6) {
+            if let reason = model.blockReason {
+                Text(reason)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+            bottomButtons(model)
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private func bottomButtons(_ model: ManualImportModel) -> some View {
         HStack(spacing: 12) {
             Menu {
                 Picker("Import Mode", selection: Binding(
@@ -159,9 +173,6 @@ public struct ManualImportScreen: View {
             .controlSize(.large)
             .disabled(!model.canImport || isImporting)
         }
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-        .background(.bar)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {

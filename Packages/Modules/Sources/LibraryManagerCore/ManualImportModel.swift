@@ -27,7 +27,25 @@ public struct ManualImportModel: Sendable {
 
     public var selectedFiles: [ManualImportFile] { files.filter { selection.contains($0.id) } }
     public var selectedWithProblems: [ManualImportFile] { selectedFiles.filter { !$0.rejections.isEmpty } }
-    public var canImport: Bool { !selection.isEmpty }
+    /// Selected files the server can't import yet: no series or movie, or (for series) no episodes.
+    public var blockedFiles: [ManualImportFile] {
+        selectedFiles.filter { file in
+            switch kind {
+            case .movie: file.mediaID == nil
+            case .series: file.mediaID == nil || file.seasonNumber == nil || file.episodes.isEmpty
+            }
+        }
+    }
+
+    /// Why Import is disabled, when some selected files still need a match.
+    public var blockReason: String? {
+        let count = blockedFiles.count
+        guard count > 0 else { return nil }
+        let files = count == 1 ? "1 file" : "\(count) files"
+        return kind == .series ? "Pick episodes for \(files)" : "Pick a movie for \(files)"
+    }
+
+    public var canImport: Bool { !selection.isEmpty && blockedFiles.isEmpty }
 
     public var importTitle: String {
         switch selection.count {
