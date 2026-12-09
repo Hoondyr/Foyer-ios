@@ -132,4 +132,18 @@ private struct Item: Decodable, Sendable, Equatable { let id: Int }
         #expect(try client.makeRequest(long, on: connection).timeoutInterval == 120)
         #expect(try client.makeRequest(Endpoint<JSONValue>.raw(.get, "x"), on: connection).timeoutInterval == 15)
     }
+
+    @Test func unreachableKeepsTheNetworkErrorCode() {
+        let error = HTTPClient.map(URLError(.cannotConnectToHost))
+        #expect(error.detailedMessage.hasPrefix("Can't reach server: "))
+        #expect(error.detailedMessage.hasSuffix("(URL error -1004)"))
+    }
+
+    @Test func timeoutDetailNamesTheCode() {
+        #expect(APIError.timedOut.detailedMessage == "The server took too long to respond (URL error -1001)")
+    }
+
+    @Test func otherErrorsHaveNoExtraDetail() {
+        #expect(APIError.unauthorized.detailedMessage == "API key rejected")
+    }
 }
