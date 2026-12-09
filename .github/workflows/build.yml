@@ -4,7 +4,10 @@ on:
   push:
     branches: ["**"]
     tags: ["v*"]
+    # Docs-only commits skip the (costly) macOS run. Tag pushes ignore path filters.
+    paths-ignore: ["docs/**", "**/*.md", ".superpowers/**"]
   pull_request:
+    paths-ignore: ["docs/**", "**/*.md", ".superpowers/**"]
   workflow_dispatch:
 
 concurrency:
