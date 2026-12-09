@@ -31,19 +31,24 @@ import Testing
 
     @Test func grabTrackerBlocksRepeatsWhileInFlightAndAfterSuccess() {
         var tracker = GrabTracker()
-        #expect(tracker.begin("a"))
-        #expect(!tracker.begin("a"))
+        let began1 = tracker.begin("a")
+        #expect(began1)
+        let began2 = tracker.begin("a")
+        #expect(!began2)
         #expect(tracker.state("a") == .inFlight)
         tracker.finish("a", succeeded: true)
         #expect(tracker.state("a") == .sent)
-        #expect(!tracker.begin("a"))
+        let began3 = tracker.begin("a")
+        #expect(!began3)
     }
 
     @Test func grabTrackerAllowsRetryAfterFailure() {
         var tracker = GrabTracker()
-        #expect(tracker.begin("a"))
+        let began4 = tracker.begin("a")
+        #expect(began4)
         tracker.finish("a", succeeded: false)
         #expect(tracker.state("a") == .idle)
-        #expect(tracker.begin("a"))
+        let began5 = tracker.begin("a")
+        #expect(began5)
     }
 }
