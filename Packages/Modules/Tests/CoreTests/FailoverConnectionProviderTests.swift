@@ -5,16 +5,26 @@ import Testing
 actor FakeProber: URLProber {
     var answering: Set<URL>
     private(set) var calls: [URL] = []
+    private(set) var timeouts: [URL: Duration] = [:]
     let delay: Duration?
+    let delays: [URL: Duration]
 
-    init(answering: Set<URL>, delay: Duration? = nil) {
+    init(answering: Set<URL>, delay: Duration? = nil, delays: [URL: Duration] = [:]) {
         self.answering = answering
         self.delay = delay
+        self.delays = delays
     }
 
-    func answers(_ baseURL: URL) async -> Bool {
+    /// Answers after the URL's delay, like a server that slow; gives up at the timeout like a request would.
+    func answers(_ baseURL: URL, timeout: Duration) async -> Bool {
         calls.append(baseURL)
-        if let delay { try? await Task.sleep(for: delay) }
+        timeouts[baseURL] = timeout
+        let wait = delays[baseURL] ?? delay ?? .zero
+        if wait > timeout {
+            try? await Task.sleep(for: timeout)
+            return false
+        }
+        if wait > .zero { try? await Task.sleep(for: wait) }
         return answering.contains(baseURL)
     }
 
@@ -54,6 +64,7 @@ final class RouteLog: @unchecked Sendable {
         let routes = routes
         return FailoverConnectionProvider(
             secrets: secrets, prober: prober, recheckAfter: .seconds(30),
+            mainWindow: .milliseconds(100), fallbackWindow: .milliseconds(800),
             now: { clock.now }, onRouteChange: { routes.add($0, $1) }
         )
     }
@@ -71,14 +82,14 @@ final class RouteLog: @unchecked Sendable {
         let provider = provider(prober)
         let target = try instance(fallback: remote)
         #expect(try await provider.connection(for: target).baseURL == main)
-        #expect(await prober.calls == [main])
+        #expect(await prober.calls.contains(main))
         #expect(await provider.activeURL(for: target.id) == main)
     }
 
     @Test func mainSilentUsesFallback() async throws {
         let prober = FakeProber(answering: [remote])
         #expect(try await provider(prober).connection(for: try instance(fallback: remote)).baseURL == remote)
-        #expect(await prober.calls == [main, remote])
+        #expect(Set(await prober.calls) == [main, remote])
     }
 
     @Test func neitherAnswersUsesMain() async throws {
@@ -123,7 +134,7 @@ final class RouteLog: @unchecked Sendable {
         await prober.set([main, remote])
         await provider.markStale()
         #expect(try await provider.connection(for: target).baseURL == main)
-        #expect(await prober.calls == [main])
+        #expect(await prober.calls.contains(main))
     }
 
     @Test func staleDuringProbeIsCheckedAgain() async throws {
@@ -136,7 +147,7 @@ final class RouteLog: @unchecked Sendable {
         _ = try await first
         await prober.resetCalls()
         _ = try await provider.connection(for: target)
-        #expect(await prober.calls == [main])
+        #expect(await prober.calls.contains(main))
     }
 
     @Test func editedURLsDoNotJoinAnOldProbe() async throws {
@@ -163,7 +174,8 @@ final class RouteLog: @unchecked Sendable {
         target.fallbackURL = other
         await prober.set([main, other])
         #expect(try await provider.connection(for: target).baseURL == main)
-        #expect(await prober.calls == [main])
+        #expect(await prober.calls.contains(main))
+        #expect(!(await prober.calls.contains(remote)))
     }
 
     @Test func concurrentCallsShareOneProbe() async throws {
@@ -193,5 +205,37 @@ final class RouteLog: @unchecked Sendable {
         #expect(routes.all.count == 1)
         #expect(routes.all.first?.0 == target.id)
         #expect(routes.all.first?.1 == remote)
+    }
+
+    @Test func slowFallbackStillWins() async throws {
+        // A VPN address can take seconds to answer the first time (DNS plus the tunnel handshake).
+        let prober = FakeProber(answering: [remote], delays: [main: .seconds(5), remote: .milliseconds(300)])
+        let provider = provider(prober)
+        #expect(try await provider.connection(for: try instance(fallback: remote)).baseURL == remote)
+        #expect(await prober.timeouts[main] == .milliseconds(100))
+        #expect(await prober.timeouts[remote] == .milliseconds(800))
+    }
+
+    @Test func mainWinsWhenItAnswersInItsWindow() async throws {
+        let prober = FakeProber(answering: [main, remote], delays: [main: .milliseconds(60), remote: .zero])
+        #expect(try await provider(prober).connection(for: try instance(fallback: remote)).baseURL == main)
+    }
+
+    @Test func bothAreAskedAtOnce() async throws {
+        let prober = FakeProber(answering: [remote], delays: [main: .seconds(5), remote: .milliseconds(50)])
+        let started = ContinuousClock.now
+        #expect(try await provider(prober).connection(for: try instance(fallback: remote)).baseURL == remote)
+        // One after the other would take at least 100 ms (main's window) plus 50 ms.
+        #expect(ContinuousClock.now - started < .milliseconds(140))
+    }
+
+    @Test func roundWithNoAnswerIsRetriedSoon() async throws {
+        let prober = FakeProber(answering: [])
+        let provider = provider(prober)
+        let target = try instance(fallback: remote)
+        #expect(try await provider.connection(for: target).baseURL == main)
+        await prober.set([remote])
+        clock.advance(.seconds(6))
+        #expect(try await provider.connection(for: target).baseURL == remote)
     }
 }

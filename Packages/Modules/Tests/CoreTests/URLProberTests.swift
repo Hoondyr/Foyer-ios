@@ -38,4 +38,10 @@ import TestSupport
         StubURLProtocol.route(host: host, [:])
         #expect(await !prober.answers(base))
     }
+
+    @Test func proberUsesTheGivenTimeout() async throws {
+        StubURLProtocol.route(host: host, ["GET /sonarr/ping": .json(Data(#"{"status":"OK"}"#.utf8))])
+        #expect(await prober.answers(base, timeout: .seconds(8)))
+        #expect(try #require(StubURLProtocol.requests(for: host).last).timeoutInterval == 8)
+    }
 }
