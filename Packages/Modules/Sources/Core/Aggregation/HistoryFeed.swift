@@ -13,6 +13,8 @@ public final class HistoryFeed {
     public private(set) var hasLoaded = false
     public private(set) var hasMore = false
     public private(set) var isLoadingMore = false
+    /// Counts finished load-more calls, so a list can ask again when a page added no rows.
+    public private(set) var pageLoads = 0
 
     @ObservationIgnored private let sources: [any HistorySource]
     @ObservationIgnored private var merge = HistoryMerge()
