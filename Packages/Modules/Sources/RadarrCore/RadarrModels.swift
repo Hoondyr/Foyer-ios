@@ -42,13 +42,19 @@ public struct Movie: Decodable, Identifiable, Hashable, Sendable {
     public var physicalRelease: Date?
     public var digitalRelease: Date?
     public var movieFile: MovieFile?
+    public var path: String?
+    /// `nil` when the server sends a value the app doesn't offer, such as "tba".
+    public var minimumAvailability: MinimumAvailability?
+    public var tags: [Int]
+    public var titleSlug: String?
 
     public init(
         id: Int, title: String, sortTitle: String? = nil, year: Int? = nil, status: MovieStatus = .released,
         overview: String? = nil, studio: String? = nil, runtime: Int? = nil, images: [MediaImage] = [],
         monitored: Bool = true, hasFile: Bool = false, isAvailable: Bool? = nil, sizeOnDisk: Int64? = nil,
         qualityProfileId: Int = 1, tmdbId: Int = 0, added: Date? = nil, inCinemas: Date? = nil,
-        physicalRelease: Date? = nil, digitalRelease: Date? = nil, movieFile: MovieFile? = nil
+        physicalRelease: Date? = nil, digitalRelease: Date? = nil, movieFile: MovieFile? = nil, path: String? = nil,
+        minimumAvailability: MinimumAvailability? = .released, tags: [Int] = [], titleSlug: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -70,6 +76,10 @@ public struct Movie: Decodable, Identifiable, Hashable, Sendable {
         self.physicalRelease = physicalRelease
         self.digitalRelease = digitalRelease
         self.movieFile = movieFile
+        self.path = path
+        self.minimumAvailability = minimumAvailability
+        self.tags = tags
+        self.titleSlug = titleSlug
     }
 
     public init(from decoder: any Decoder) throws {
@@ -94,11 +104,16 @@ public struct Movie: Decodable, Identifiable, Hashable, Sendable {
         physicalRelease = try c.decodeIfPresent(Date.self, forKey: .physicalRelease)
         digitalRelease = try c.decodeIfPresent(Date.self, forKey: .digitalRelease)
         movieFile = try c.decodeIfPresent(MovieFile.self, forKey: .movieFile)
+        path = try? c.decodeIfPresent(String.self, forKey: .path)
+        minimumAvailability = (try? c.decodeIfPresent(String.self, forKey: .minimumAvailability)).flatMap(MinimumAvailability.init(rawValue:))
+        tags = (try? c.decodeIfPresent([Int].self, forKey: .tags)) ?? []
+        titleSlug = try? c.decodeIfPresent(String.self, forKey: .titleSlug)
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, title, sortTitle, year, status, overview, studio, runtime, images, monitored, hasFile
         case isAvailable, sizeOnDisk, qualityProfileId, tmdbId, added, inCinemas, physicalRelease, digitalRelease, movieFile
+        case path, minimumAvailability, tags, titleSlug
     }
 }
 

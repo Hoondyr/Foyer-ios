@@ -2,7 +2,7 @@ import Core
 import Foundation
 import LibraryManagerCore
 
-public protocol RadarrServicing: QualityLanguageSource {
+public protocol RadarrServicing: QualityLanguageSource, TagSource {
     func movies() async throws(APIError) -> [Movie]
     func movie(id: Int) async throws(APIError) -> Movie
     func setMovieMonitored(id: Int, _ monitored: Bool) async throws(APIError)
@@ -22,6 +22,8 @@ public protocol RadarrServicing: QualityLanguageSource {
     func movieFiles(movieID: Int) async throws(APIError) -> [MovieFile]
     func extraFiles(movieID: Int) async throws(APIError) -> [ExtraFile]
     func deleteMovieFiles(ids: [Int]) async throws(APIError)
+    /// PUT movie/{id}?moveFiles= with only the draft's changed fields replaced.
+    func updateMovie(id: Int, _ draft: MovieEditDraft, moveFiles: Bool) async throws(APIError)
     func renamePreview(movieID: Int) async throws(APIError) -> [RenamePreview]
     /// Starts the RenameFiles command and returns its id. Sends nothing for no files.
     func renameFiles(movieID: Int, fileIDs: [Int]) async throws(APIError) -> Int?
@@ -76,6 +78,15 @@ public struct RadarrClient: RadarrServicing {
     public func refreshMovie(id: Int) async throws(APIError) -> Int? {
         try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("RefreshMovie"), "movieIds": .array([.number(Double(id))])]))))
     }
+
+    public func updateMovie(id: Int, _ draft: MovieEditDraft, moveFiles: Bool) async throws(APIError) {
+        try await http.patch("api/v3/movie/\(id)", query: [URLQueryItem(name: "moveFiles", value: moveFiles ? "true" : "false")], on: connection) {
+            $0 = draft.apply(to: $0)
+        }
+    }
+
+    public func tags() async throws(APIError) -> [MediaTag] { try await send(ManagerAPI.tags()) }
+    public func createTag(label: String) async throws(APIError) -> MediaTag { try await send(ManagerAPI.createTag(label: label)) }
 
     public func deleteMovieFiles(ids: [Int]) async throws(APIError) {
         try await http.deleteFiles(.movieFile, ids: ids, on: connection)

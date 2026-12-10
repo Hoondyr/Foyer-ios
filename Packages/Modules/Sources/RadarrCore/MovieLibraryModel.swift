@@ -137,6 +137,19 @@ public final class MovieDetailModel {
     }
 
     /// Deletes files from disk. On success the selection ends and the movie reloads.
+    /// Saves the Edit Movie form. An unchanged draft sends nothing.
+    public func save(_ draft: MovieEditDraft, moveFiles: Bool) async -> Bool {
+        guard !draft.isEmpty else { return true }
+        do {
+            try await client.updateMovie(id: movieID, draft, moveFiles: moveFiles)
+        } catch {
+            lastActionError = error
+            return false
+        }
+        await load()
+        return true
+    }
+
     /// Saves an edit to files. Like a delete: on success the selection ends; either way the screen reloads.
     public func updateFiles(ids: [Int], with edit: FileEdit) async -> Bool {
         do {
