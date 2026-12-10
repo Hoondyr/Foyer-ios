@@ -91,6 +91,9 @@ actor FakeSonarr: SonarrServicing {
     func renamePreview(seriesID: Int) async throws(APIError) -> [RenamePreview] { try record("rename-preview/\(seriesID)"); return [] }
     func renameFiles(seriesID: Int, fileIDs: [Int]) async throws(APIError) -> Int? { try record("rename/\(fileIDs)"); return nil }
     func refreshSeries(id: Int) async throws(APIError) -> Int? { try record("refresh/\(id)"); return nil }
+    func updateSeries(id: Int, _ draft: SeriesEditDraft, moveFiles: Bool) async throws(APIError) { try record("update-series/\(id)/\(moveFiles)") }
+    func tags() async throws(APIError) -> [MediaTag] { try record("tags"); return [] }
+    func createTag(label: String) async throws(APIError) -> MediaTag { try record("create-tag/\(label)"); return MediaTag(id: 99, label: label) }
     func qualities() async throws(APIError) -> [QualityOption] { try record("qualities"); return [] }
     func languages() async throws(APIError) -> [LanguageOption] { try record("languages"); return [] }
 }

@@ -6,5 +6,8 @@
     {"seasonNumber": 1, "monitored": true},
     {"seasonNumber": 2, "monitored": true}
   ],
-  "tags": [2], "languageProfileId": 1, "seasonFolder": true, "path": "/tv/The Expanse", "rootFolderPath": "/tv/"
+  "tags": [2], "languageProfileId": 1, "seasonFolder": true,
+  "seriesType": "anime",
+  "titleSlug": "the-expanse",
+  "monitorNewItems": "none", "path": "/tv/The Expanse", "rootFolderPath": "/tv/"
 }
