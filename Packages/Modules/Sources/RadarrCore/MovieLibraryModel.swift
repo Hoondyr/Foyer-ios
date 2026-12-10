@@ -11,6 +11,8 @@ public final class MovieLibraryModel {
     public var filter: MovieFilterOption = .all
     public var sort: MovieSortOption = .title
     public var lastActionError: APIError?
+    /// Select mode for the mass editor.
+    public var selection = FileSelection()
 
     @ObservationIgnored public let client: any RadarrServicing
     @ObservationIgnored private let writes = SerialQueue()
@@ -27,10 +29,52 @@ public final class MovieLibraryModel {
         let previous = state.value
         state = .loading(previous: previous)
         do {
-            state = .loaded(try await client.movies())
+            let loaded = try await client.movies()
+            state = .loaded(loaded)
+            selection.prune(to: Set(loaded.map(\.id)))
         } catch {
             state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }
+    }
+
+    /// Selects every movie the search and filter show; earlier picks that are hidden stay selected.
+    public func selectAllVisible() {
+        selection.ids.formUnion(visible.map(\.id))
+    }
+
+    /// The selected movies: the shown ones in list order, then any hidden by search or filter.
+    public var selectedMovies: [Movie] {
+        let shown = visible.filter { selection.ids.contains($0.id) }
+        let shownIDs = Set(shown.map(\.id))
+        let hidden = (state.value ?? []).filter { selection.ids.contains($0.id) && !shownIDs.contains($0.id) }
+        return shown + hidden
+    }
+
+    /// Applies one change to every selected movie. Success ends Select mode; either way the list reloads.
+    public func bulkEdit(_ edit: MovieBulkEdit) async -> Bool {
+        await bulk { (ids: [Int]) async throws(APIError) in try await self.client.editMovies(ids: ids, edit) }
+    }
+
+    /// Removes every selected movie from the library.
+    public func bulkDelete(deleteFiles: Bool, addImportExclusion: Bool) async -> Bool {
+        await bulk { (ids: [Int]) async throws(APIError) in
+            try await self.client.deleteMovies(ids: ids, deleteFiles: deleteFiles, addImportExclusion: addImportExclusion)
+        }
+    }
+
+    private func bulk(_ call: (_ ids: [Int]) async throws(APIError) -> Void) async -> Bool {
+        let ids = selection.ids.sorted()
+        guard !ids.isEmpty else { return true }
+        do throws(APIError) {
+            try await call(ids)
+        } catch {
+            lastActionError = error
+            await load()
+            return false
+        }
+        selection.end()
+        await load()
+        return true
     }
 
     public func toggleMonitored(_ id: Int) async {

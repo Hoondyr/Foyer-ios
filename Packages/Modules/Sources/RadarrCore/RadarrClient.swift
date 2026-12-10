@@ -22,6 +22,10 @@ public protocol RadarrServicing: QualityLanguageSource, TagSource {
     func movieFiles(movieID: Int) async throws(APIError) -> [MovieFile]
     func extraFiles(movieID: Int) async throws(APIError) -> [ExtraFile]
     func deleteMovieFiles(ids: [Int]) async throws(APIError)
+    /// PUT movie/editor: one change for many movies.
+    func editMovies(ids: [Int], _ edit: MovieBulkEdit) async throws(APIError)
+    /// DELETE movie/editor: removes many movies from the library.
+    func deleteMovies(ids: [Int], deleteFiles: Bool, addImportExclusion: Bool) async throws(APIError)
     /// PUT movie/{id}?moveFiles= with only the draft's changed fields replaced.
     func updateMovie(id: Int, _ draft: MovieEditDraft, moveFiles: Bool) async throws(APIError)
     func renamePreview(movieID: Int) async throws(APIError) -> [RenamePreview]
@@ -87,6 +91,19 @@ public struct RadarrClient: RadarrServicing {
 
     public func tags() async throws(APIError) -> [MediaTag] { try await send(ManagerAPI.tags()) }
     public func createTag(label: String) async throws(APIError) -> MediaTag { try await send(ManagerAPI.createTag(label: label)) }
+
+    public func editMovies(ids: [Int], _ edit: MovieBulkEdit) async throws(APIError) {
+        _ = try await send(ManagerAPI.editor("movie", edit.body(ids: ids)))
+    }
+
+    /// Radarr names the exclusion flag `addImportExclusion` (Sonarr: `addImportListExclusion`).
+    public func deleteMovies(ids: [Int], deleteFiles: Bool, addImportExclusion: Bool) async throws(APIError) {
+        _ = try await send(ManagerAPI.deleteEditor("movie", .object([
+            "movieIds": .array(ids.map { .number(Double($0)) }),
+            "deleteFiles": .bool(deleteFiles),
+            "addImportExclusion": .bool(addImportExclusion),
+        ])))
+    }
 
     public func deleteMovieFiles(ids: [Int]) async throws(APIError) {
         try await http.deleteFiles(.movieFile, ids: ids, on: connection)
