@@ -1,6 +1,6 @@
 # Parity Phase 2c: Edit Series and Movies, Tags, Open Web UI Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Edit a series (monitoring, new seasons, quality profile, series type, season folders, path with move, tags) or a movie (monitoring, minimum availability, quality profile, path with move, tags). Open the web UI from each series, each movie, and each server in Settings, with quick links to the sections the app doesn't cover.
 
@@ -67,14 +67,14 @@ UI changes, in `InstanceEditor`, edit mode only:
 - A "More in the Web UI" section listing `kind.webLinks`.
 - Both open in Safari through `openURL`, at `environment.activeRoutes[instance.id] ?? instance.baseURL`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `linksKeepBasePath`: the base `https://h/sonarr/` gives the expected URL, both with and without the trailing slash.
   - `rootBaseURL`: `http://10.0.0.2:8989` plus `system/status` gives `http://10.0.0.2:8989/system/status`.
   - `mediaLinkUsesSlug`: `WebLink.media("series", slug: "the-expanse").path == "series/the-expanse"`.
   - `kindDefaultsToNoLinks`.
-- [ ] **Step 2:** Push the tests on their own. Expect CI to fail because `WebLink` doesn't exist yet.
-- [ ] **Step 3:** Implement the code, fill in each module's table, and add the InstanceEditor section. Push, and expect CI to pass.
-- [ ] **Step 4: Commit:** `feat: web UI links in Settings, as data on each service kind`
+- [x] **Step 2:** Push the tests on their own. Expect CI to fail because `WebLink` doesn't exist yet.
+- [x] **Step 3:** Implement the code, fill in each module's table, and add the InstanceEditor section. Push, and expect CI to pass.
+- [x] **Step 4: Commit:** `feat: web UI links in Settings, as data on each service kind`
 
 ### Task 2: Tags, folder paths, and patch with a query
 
@@ -100,7 +100,7 @@ UI changes, in `InstanceEditor`, edit mode only:
     - The existing `patch(_:on:_:)` calls this with `[]`.
   - `ManagerAPI.put(_ path:, query:, _ body:)`. The existing `put(_:_:)` stays.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `normalizesLabel`: `"  Kids TV "` gives `"kids-tv"`.
   - `existingTagIsReusedNotCreated`: `match("Kids TV", in: [MediaTag(id: 3, label: "kids-tv")])?.id == 3`.
   - `splitsUnderLongestRoot`: `/tv/anime/Show` with roots `["/tv", "/tv/anime"]` gives root `/tv/anime`, folder `Show`.
@@ -111,9 +111,9 @@ UI changes, in `InstanceEditor`, edit mode only:
   - `listsTags`: GET path and decode.
   - `createsTag`: POST body `{"label":"kids-tv"}`, returns the new id.
   - `patchSendsQueryOnPutOnly`: the GET has no query, and the PUT query is `moveFiles=true`.
-- [ ] **Step 2:** Push the tests on their own (RED).
-- [ ] **Step 3:** Implement the code. Push, and expect CI to pass.
-- [ ] **Step 4: Commit:** `feat: tags, folder path split and join, patch with a query`
+- [x] **Step 2:** Push the tests on their own (RED).
+- [x] **Step 3:** Implement the code. Push, and expect CI to pass.
+- [x] **Step 4: Commit:** `feat: tags, folder path split and join, patch with a query`
 
 ### Task 3: Sonarr series edit
 
@@ -142,7 +142,7 @@ UI changes, in `InstanceEditor`, edit mode only:
   - `SonarrServicing: TagSource`, plus `updateSeries(id: Int, _ draft: SeriesEditDraft, moveFiles: Bool)`. This calls `patch("api/v3/series/\(id)", query: [moveFiles=true|false])` and applies the draft.
   - `SeriesDetailModel.save(_ draft: SeriesEditDraft, moveFiles: Bool) async -> Bool`. On failure it sets `lastActionError` and returns false. On success it reloads and returns true. An empty draft returns true without sending anything.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `decodesEditFields`: from the `series-1` fixture, after adding the fields to the fixture if they're missing.
   - `missingEditFieldsUseDefaults`.
   - `untouchedDraftIsEmpty`.
@@ -152,9 +152,9 @@ UI changes, in `InstanceEditor`, edit mode only:
   - `updateSendsMoveFilesQuery`: the stub PUT URL query is `moveFiles=true`, and the body path is the new one.
   - `saveReloadsSeries`: the fake records `"update-series/1/true"`, followed by `"series/1"`.
   - `saveFailureReported`.
-- [ ] **Step 2:** Push the tests on their own (RED).
-- [ ] **Step 3:** Implement the code. Push, and expect CI to pass.
-- [ ] **Step 4: Commit:** `feat: series edit draft saved with the server's own JSON and moveFiles`
+- [x] **Step 2:** Push the tests on their own (RED).
+- [x] **Step 3:** Implement the code. Push, and expect CI to pass.
+- [x] **Step 4: Commit:** `feat: series edit draft saved with the server's own JSON and moveFiles`
 
 ### Task 4: Radarr movie edit
 
@@ -170,10 +170,10 @@ UI changes, in `InstanceEditor`, edit mode only:
   - `RadarrServicing: TagSource` plus `updateMovie(id:_:moveFiles:)`, which uses `PUT api/v3/movie/{id}?moveFiles=`.
   - `MovieDetailModel.save(_:moveFiles:) -> Bool`.
 
-- [ ] **Step 1: Write the failing tests.** These mirror Task 3: `decodesEditFields`, `untouchedDraftIsEmpty`, `applyWritesOnlyChangedKeys` (minimumAvailability), `untouchedPathSendsNoMove`, `updateSendsMoveFilesQuery`, `saveReloadsMovie`.
-- [ ] **Step 2:** Push the tests on their own (RED).
-- [ ] **Step 3:** Implement the code. Push, and expect CI to pass.
-- [ ] **Step 4: Commit:** `feat: movie edit draft saved with moveFiles`
+- [x] **Step 1: Write the failing tests.** These mirror Task 3: `decodesEditFields`, `untouchedDraftIsEmpty`, `applyWritesOnlyChangedKeys` (minimumAvailability), `untouchedPathSendsNoMove`, `updateSendsMoveFilesQuery`, `saveReloadsMovie`.
+- [x] **Step 2:** Push the tests on their own (RED).
+- [x] **Step 3:** Implement the code. Push, and expect CI to pass.
+- [x] **Step 4: Commit:** `feat: movie edit draft saved with moveFiles`
 
 ### Task 5: Edit forms, tag picker, Open Web UI on detail screens
 
@@ -204,9 +204,9 @@ UI changes, in `InstanceEditor`, edit mode only:
   - "Edit" (pencil) at the top.
   - "Open Web UI" (safari). It opens `WebLink.media("series"|"movie", slug:)` at `session.connection.baseURL`, and only shows when `titleSlug` is present.
 
-- [ ] **Step 1:** Build the forms and the menu items. Push, and expect CI to pass (build plus the full suite).
-- [ ] **Step 2: Commit:** `feat: Edit Series and Edit Movie forms with tags and move, Open Web UI from details`
+- [x] **Step 1:** Build the forms and the menu items. Push, and expect CI to pass (build plus the full suite).
+- [x] **Step 2: Commit:** `feat: Edit Series and Edit Movie forms with tags and move, Open Web UI from details`
 
 ### Finish
-- [ ] Final whole-branch review: an opus reviewer using code-reviewer.md, the review package, and this plan's Review Focus. Re-grade the findings. Fix Critical and Important ones with a failing test first. Defer minors.
-- [ ] Tick this plan, fast-forward `main`, dispatch a build, and copy the plan to `/mnt/project-files/foyer/`.
+- [x] Final whole-branch review: an opus reviewer using code-reviewer.md, the review package, and this plan's Review Focus. Re-grade the findings. Fix Critical and Important ones with a failing test first. Defer minors.
+- [x] Tick this plan, fast-forward `main`, dispatch a build, and copy the plan to `/mnt/project-files/foyer/`.
