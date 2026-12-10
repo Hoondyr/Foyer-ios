@@ -1,6 +1,6 @@
 # Management parity: design
 
-**Status:** full design. Scope and approaches agreed in the thread on 2026-12-09.
+**Status:** full design. Scope and approaches agreed in the thread on 2026-12-09. Updated 2026-12-10 with every decision made while building phases 1 to 2d. Where a section below and "Decisions made while building" differ, the decisions section wins.
 
 ## Why
 The person wants Foyer to replace the Sonarr and Radarr web UIs for everyday management, not just browsing. Today they still open the web UI for:
@@ -28,7 +28,7 @@ They also want the app to work at home and away without editing URLs. Anything b
 4. *(Dropped by the person: media management settings are reached through the web UI link.)*
 5. **Open Web UI.**
    - One tap from each instance in Settings, with quick links to the web UI sections the app doesn't cover.
-   - From each series or movie screen.
+   - *(Changed by the person in 2c: no longer on the series and movie screens, see section 5.)*
 
 ## Non-goals
 These are left to the web UI, reached through the "Open Web UI" links:
@@ -55,7 +55,7 @@ These are left to the web UI, reached through the "Open Web UI" links:
   - Series screen: a Files row that opens a Files screen grouped by season.
   - Cards with long-press actions.
   - B, a separate dense table like the web UI's Manage Episodes, was rejected because it doesn't fit a phone.
-  - *(Builder's refinement)* A season can hold dozens of files, so the series screen links to a Files screen instead of listing every file inline. Episode rows also get "File Details…" in their long-press menu.
+  - *(Builder's refinement)* A season can hold dozens of files, so the series screen links to a Files screen instead of listing every file inline. Episode rows also get "File Details" in their long-press menu.
 - **History, Blocklist, Missing: A (chosen).**
   - Activity gets a segmented switch: Queue, History, Blocklist. Each covers every enabled instance.
   - Missing opens from a toolbar button on the Series and Movies tabs.
@@ -83,7 +83,7 @@ These are left to the web UI, reached through the "Open Web UI" links:
 - Within that time, a choice older than 30 seconds is re-probed once (2-second limit) before it is used. A dead URL then costs at most one short probe.
 - Probes for the same instance are shared, so screens loading together probe once.
 
-**Settings list:** an instance with a fallback shows which URL is in use ("Home" or "Remote" under its name). The labels are the builder's call.
+**Settings list:** a server row shows the address in use. When the fallback is in use, it also shows an orange "Using fallback" under the name.
 
 ## 2. Files and details
 
@@ -99,17 +99,18 @@ One card per file.
   - a media info line: video codec, resolution, dynamic range (HDR10, DV…), audio codec and channels, audio languages, subtitle languages, runtime
   - (Sonarr) the episodes the file covers, such as "E5–E6"
 - **Tap** opens File Details: every field above, plus full media info (bitrates, bit depth, fps, scan type, stream count) and the full path.
-- **Long-press:** Edit…, Delete…, Copy Path.
+- **Long-press:** Edit, Copy Path, Delete.
 
 ### Where files appear
 - **Movie screen:** a "Files" section with the card(s), plus extra files if the server lists any.
-- **Series screen:** a "Files" row ("42 files · 63.2 GB") that opens the Files screen.
-  - Sections per season, newest first. Each section header has a file count and size.
-- **Episode rows:** "File Details…" in the long-press menu when the episode has a file.
+- **Series screen:** no Files row. The ••• menu has "Files", which opens the Files screen with every season. Each season's long-press menu has "Season Files", which opens it for that season only.
+  - Sections per season, newest season first, specials last. Each section header has a file count and size.
+- **Episode rows:** "File Details" in the long-press menu when the episode has a file. It opens as a sheet.
 
 ### Selecting and bulk actions
 - Files screen and movie Files section have a "Select" toolbar mode with checkboxes.
-- Bulk actions: Delete…, Set Quality…, Set Languages…, Set Release Group… and (Sonarr) Set Release Type….
+- Bulk actions: "Edit N Files" and "Delete N Files", as floating buttons at the bottom with no bar or blur behind them.
+- One edit form covers all four bulk "Set" actions: a field the files don't share starts as "Unchanged", and only changed fields are sent.
 
 ### Edit file
 A form with quality, languages, release group and (Sonarr) release type.
@@ -117,39 +118,37 @@ A form with quality, languages, release group and (Sonarr) release type.
 - Save sends `PUT api/v3/episodefile/bulk` (or `moviefile/bulk`) with the server's file JSON and only the changed fields replaced.
 
 ### Delete
-- Confirmation: "Delete 3 files from disk?", listing the paths.
+- Confirmation: "Delete 3 files from disk?". The message gives the count and total size, then up to 3 file names and "and N more".
 - One file: `DELETE episodefile/{id}`. Several: `DELETE episodefile/bulk` with `{"episodeFileIds": […]}`. Radarr uses `moviefile/{id}` and `moviefile/bulk` with `movieFileIds`.
 - Episodes whose file is deleted then show as missing. The detail screen reloads.
 
 ### Rename
-- The series or movie toolbar menu gets "Rename Files…".
+- The series or movie ••• menu gets "Rename Files".
 - **Preview:** `GET api/v3/rename?seriesId=` (Radarr: `?movieId=`). It shows each existing path → new path with checkboxes, all checked.
-- If nothing needs renaming, it says so.
+- If nothing needs renaming, it says so ("Nothing to Rename"). When only the folder changes, the rows show whole paths instead of file names.
 - "Rename N Files" sends the command `{"name":"RenameFiles","seriesId":…,"files":[ids]}` (Radarr: `movieId`). It is followed in the banner like searches.
 
 ### Refresh & scan
-- In the toolbar menu.
+- In the ••• menu, replacing the plain Refresh. Pull to refresh stays a quick reload.
 - Sends the command `RefreshSeries {seriesId}` (Radarr: `RefreshMovie {movieIds:[id]}`), tracked in the banner. The screen reloads when it ends.
 
 ### Edit series or movie
-A form sheet from the toolbar menu ("Edit…").
+A form sheet from the ••• menu ("Edit"). Save is disabled until something changes, and also while the folder name is empty.
 - **Sonarr:** monitored, monitor new seasons (all or none), quality profile, series type (standard, daily, anime), season folders, path (root folder picker plus folder name), tags.
 - **Radarr:** monitored, minimum availability, quality profile, path, tags.
-- **Tags:** pick from `GET api/v3/tag`. Type a new name to create it with `POST api/v3/tag`.
+- **Tags:** pick from `GET api/v3/tag`. Type a new name to create it with `POST api/v3/tag`. Typed names are lowercased with spaces turned into dashes ("Kids TV" becomes "kids-tv"), and a name that matches an existing tag reuses it.
+- **Path:** a root folder picker plus a folder name. Paths keep the server's own separator, so Windows servers get backslashes, drive roots such as `D:\` included.
 - **Changing the path:** asks "Move files to the new folder?" with Move, Don't Move and Cancel. Save sends `PUT api/v3/series/{id}?moveFiles=true|false`, using the raw-JSON patch the app already uses (Radarr: `movie/{id}`).
 
 ### Mass editor
-Series and Movies tabs get a "Select" mode with checkboxes on the posters or rows. A bottom bar offers:
-- Monitor, Unmonitor
-- Quality Profile…, Root Folder… (asks Move files?), Tags… (add, remove or replace)
-- (Sonarr) Series Type… and Season Folders…
-- (Radarr) Minimum Availability…
-- Delete…, with "Delete files" and "Add import list exclusion" toggles
+Series and Movies tabs get a "Select" button next to Sort and Filter, with checkboxes on the rows. Select All picks the rows shown; earlier picks hidden by search stay selected. Two floating buttons sit at the bottom, with no bar behind them:
+- "Edit N", a menu with: Monitor, Unmonitor, Quality Profile, Root Folder (asks Move files?), Tags (add, remove or replace), (Sonarr) Series Type and Season Folders, (Radarr) Minimum Availability
+- "Delete N" (red), which opens a sheet that lists every selected title, with "Delete Files" and "Add Import List Exclusion" toggles (both off to start). Its wording says whether files are deleted or stay on disk.
 
-The calls are `PUT api/v3/series/editor` and `DELETE api/v3/series/editor` (Radarr: `movie/editor`), with `applyTags: add|remove|replace`.
+The calls are `PUT api/v3/series/editor` and `DELETE api/v3/series/editor` (Radarr: `movie/editor`), with `applyTags: add|remove|replace`. Only the field being changed is sent. Radarr's delete flag is `addImportExclusion`; Sonarr's is `addImportListExclusion`.
 
 ### Open in Web UI
-The series or movie toolbar menu opens `<active URL>/series/<titleSlug>` (Radarr: `/movie/<titleSlug>`) in Safari.
+*(Changed by the person on 2026-12-10.)* Not on the series or movie screens: it cluttered the ••• menu. The web UI opens from Settings instead (section 5).
 
 ## 3. History, Blocklist, Missing
 
@@ -171,20 +170,20 @@ A segmented control under the title: **Queue | History | Blocklist**. It remembe
 ### Per-item history
 - Series and movie screens get a "History" section with the latest 5 events and "Show All".
 - Endpoints: `history/series?seriesId=&includeEpisode=true` and `history/movie?movieId=`.
-- Episode rows get "History…" in their long-press menu (`history?episodeId=`).
+- Episode rows get "History" in their long-press menu (`history?episodeId=`).
 
 ### Blocklist
 - Covers every instance and is paged.
 - Rows show the release title, series or movie, quality, date, indexer and message.
 - Long-press: Remove (`DELETE blocklist/{id}`).
-- Toolbar "Clear All…" confirms first ("Clear 23 blocked releases from Sonarr and Radarr?"), then sends `DELETE blocklist/bulk` per instance with every id.
+- Toolbar "Clear All" confirms first ("Clear 23 blocked releases from Sonarr and Radarr?"), then sends `DELETE blocklist/bulk` per instance with every id.
 
 ### Missing
 - A toolbar button ("Missing") on the Series and Movies tabs opens the Missing screen for the instance selected there.
 - **Sonarr:** `wanted/missing?includeSeries=true&monitored=true`, sorted by air date, newest first, paged. Rows show the series, episode code and title, and air date.
 - **Radarr:** `wanted/missing?monitored=true`. Rows show the movie, year and release dates.
 - Each row has a search button, and its long-press menu has: Search, Interactive Search, Unmonitor, Open Series or Movie.
-- Toolbar "Search All…" confirms first, then sends `MissingEpisodeSearch` (Radarr: `MissingMoviesSearch`), tracked in the banner.
+- Toolbar "Search All" confirms first, then sends `MissingEpisodeSearch` (Radarr: `MissingMoviesSearch`), tracked in the banner.
 
 ### Structure
 - History and blocklist items are cross-service, like the queue. Their models and aggregation live in Core next to `ActivityItem`.
@@ -194,9 +193,8 @@ A segmented control under the title: **Queue | History | Blocklist**. It remembe
 The person dropped this on 2026-12-09. Naming, media management and root folders are reached through the web UI links in section 5.
 
 ## 5. Open Web UI
-Settings → instance shows:
-- An "Open Web UI" button.
-- A "More in the Web UI" section linking to the main sections, opened in Safari at the active URL:
+- Each server row in Settings has a Safari button on its right that opens the web UI at the active URL (main or fallback).
+- Tapping the server opens its editor, which has a "More in the Web UI" section linking to the main sections, opened in Safari at the active URL:
   - Media Management, Profiles, Custom Formats, Indexers, Download Clients, Import Lists, Connect, Tags and System
   - (Radarr) Collections and Discover
   - Library Import
@@ -206,28 +204,42 @@ Settings → instance shows:
 - Fields that differ by version are read leniently, and absent ones are hidden.
 
 ## Delivery
-Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way:
-1. Phase 1: fallback URLs.
-2. Phase 2a: file cards, Files screen and section, file details, delete.
-3. Phase 2b: edit file, rename, refresh & scan.
-4. Phase 2c: edit series or movie, tags, Open in Web UI.
-5. Phase 2d: mass editor.
-6. Phase 3a: Activity switch and History, global and per item, plus mark as failed.
-7. Phase 3b: Blocklist.
-8. Phase 3c: Missing.
-9. The Settings web UI links (section 5), shipped with Phase 2c.
+Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-10:
+1. Phase 1: fallback URLs. **Done.**
+2. Phase 2a: file cards, Files screen and section, file details, delete. **Done.**
+3. Phase 2b: edit file, rename, refresh & scan. **Done.**
+4. Phase 2c: edit series or movie, tags, web UI links on Settings. **Done.**
+5. Phase 2d: mass editor. **In progress** (plan `docs/superpowers/plans/2026-12-10-parity-2d-mass-editor.md`).
+6. **Polish pass 1**, right after 2d: fix every item marked "Fix" in the deferred-issues list that exists at that point. It gets its own short plan.
+7. Phase 3a: Activity switch and History, global and per item, plus mark as failed.
+8. Phase 3b: Blocklist.
+9. Phase 3c: Missing.
+10. **Final polish pass**: fix the "Fix" items added since polish pass 1.
+11. **Module framework docs** (asked for by the person, written once Sonarr and Radarr are fully featured). No code, two documents that use Sonarr and Radarr as the worked example:
+    - A general module framework: how a new service module is laid out (Core / UI targets, `ServiceKind`, instances and Keychain, the provider and fallback URLs, `HTTPClient` and typed errors, raw-JSON writes, `FeedbackCenter`, list/detail/edit patterns, web UI links, test fixtures and the RED-on-CI loop). General rules to follow, not an arr template, because many future services (qBittorrent, Overseerr, Autobrr…) don't work the arr way.
+    - A separate, more detailed arr-adjacent doc for services that share the *arr API shape (for example Prowlarr): what can be reused directly from LibraryManagerCore and what differs.
+
+Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issues.md`, each labelled "Fix" or "Not worth fixing". New minors from each phase's final review are added there.
 
 ## Constraints
 - Swift 6, iOS 27, typed throws, no third-party dependencies. CI on GitHub Actions is the authority.
 - TDD with a failing test on CI first.
 - No swipe actions.
-- Haptics and banners go through `FeedbackCenter`.
+- Haptics and banners go through `FeedbackCenter`. A sheet needs its own `.feedbackBanner()`, because the root banner sits under sheets.
 - Writes use the raw-JSON round trip.
 - Core and SharedUI stay independent of LibraryManagerCore, using hooks as with manual import.
 
+### Standing rules from the person
+- Plain names. No trailing "…" on buttons or menu items.
+- Bottom action buttons float. No blur bar behind them.
+- Status colours follow Sonarr and Radarr wherever that makes sense (see "Decisions made while building").
+- Posters and backdrops come only from the server. No TMDB or other fallback.
+- Each phase gets a plan before code. Replies name the skills used.
+- The person merges to main by fast-forward push after testing.
+- Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links.
+
 ## Left to the builder
 - Exact layouts of cards, forms and sheets, following the existing card and form styles.
-- The names of the "Home" and "Remote" labels.
 - How the tokens help sheet is laid out.
 - The page sizes for history, blocklist and missing (around 50).
 
@@ -237,3 +249,48 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 - **Screens already open:** today a screen resolves its connection once and keeps it. Screens and sources will instead ask the provider each time they load, so an open screen picks up a switch on its next refresh.
 - **Testing the URLs:** the instance editor reports each URL's test result. It still saves when only one of them works.
 - **Importing an existing library:** handled through the web UI link (see Non-goals). This needs the person's OK.
+
+## Decisions made while building
+These record what was actually built or agreed after the design above. Where they differ from a section above, they win.
+
+**Fallback URLs (phase 1)**
+- The probe asks main and fallback at once: main wins if it answers within 2 s, otherwise the fallback wins once it answers (it gets 8 s, since a VPN can be slow at first). A chosen URL is rechecked every 30 s by asking only that URL; when neither answered, the next recheck comes after 5 s.
+- Probe `/ping` requests bypass the URL cache so a stale answer can't win.
+- Settings shows "Using fallback" under an instance when the fallback is active. There are no "Home" and "Remote" labels.
+
+**Posters and backdrops**
+- Loaded through the server's `api/v3/mediacover` with the API key, at the active URL. Server only, never TMDB.
+- The detail backdrop is darkened with a top-to-bottom gradient (black at 0.2, 0.35, 0.85) and the title has a shadow, so the title stays readable on bright art.
+
+**Detail screens (2a to 2c)**
+- The ••• menu order is: Refresh & Scan, Edit, Files (series only), Rename Files, Delete.
+- Open Web UI is not on the detail screens.
+- Series: "Files" in the ••• menu opens the Files screen grouped by season. Each season has "Season Files". Episode rows have "File Details" in their long-press menu.
+- Movies: a Files section on the detail screen.
+- File cards have long-press "Edit, Copy Path, Delete". Bulk file actions use one edit form and floating buttons.
+
+**Web UI (2c, changed by the person)**
+- Each server row in Settings has a borderless Safari button on its right that opens the web UI at the active URL.
+- The instance editor keeps a "More in the Web UI" section with section links.
+
+**Edit series or movie (2c)**
+- Save is disabled until something changes and the folder name is not empty.
+- Changing the root folder or folder asks "Move files to the new folder?".
+- Tags: typing a new name creates the tag. Names are saved the way the servers accept them: trimmed, lowercase, spaces turned into dashes. A typed name that matches an existing tag after that uses the existing tag.
+- Paths keep the server's separator. A Windows path (backslash or a drive like `D:`) is joined with a backslash.
+
+**Status colours**
+- Series progress bar: green when ended and complete, blue when continuing and complete, red when episodes are missing, orange when unmonitored.
+- Activity: downloading is purple.
+- Any new status colour copies Sonarr or Radarr where they have one.
+
+**Mass editor (2d)**
+- Library tabs get Select in the toolbar, then Select All / Deselect All and Done. Select All adds every visible item to the selection.
+- Floating "Edit N" (a menu: Monitor, Unmonitor, Quality Profile, Root Folder, Tags, then Series Type and Season Folders On/Off for Sonarr or Minimum Availability for Radarr) and a red "Delete N", both disabled at 0.
+- Each edit opens a small sheet. A root folder change then asks "Move files to the new folder?".
+- Tags sheet has an Add / Remove / Replace switch.
+- Delete opens a sheet listing every title, with "Delete Files" and "Add Import List Exclusion" toggles and a red Delete button.
+- On success the selection ends and the list reloads with a banner ("Updated N series", "Deleted N movies"). On failure the selection is kept and the error shows.
+
+**Process**
+- Deferred review findings live in `/mnt/project-files/foyer/deferred-issues.md`, labelled "Fix" or "Not worth fixing". A polish pass after 2d and a final polish pass at the end fix the "Fix" items.

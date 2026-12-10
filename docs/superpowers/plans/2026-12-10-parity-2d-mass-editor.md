@@ -128,7 +128,7 @@
 ### Task 4: Select mode UI on both tabs
 
 **Files:**
-- Create: `Sources/LibraryManagerUI/BulkEditViews.swift`, `Sources/SonarrUI/SeriesBulkBar.swift`, `Sources/RadarrUI/MovieBulkBar.swift`
+- Create: `Sources/LibraryManagerUI/BulkEditViews.swift` (`SelectableRow`, `BulkActionButtons`, `BulkChoiceSheet`, `BulkTagsSheet`, `BulkDeleteSheet`)
 - Modify: `Sources/SonarrUI/SeriesListScreen.swift`, `Sources/RadarrUI/MovieListScreen.swift`
 
 **Interfaces:**
@@ -167,6 +167,18 @@
 - [ ] **Step 1:** Build the UI and wire both tabs. Push, and expect CI to be green (build plus full suite).
 - [ ] **Step 2: Commit:** `feat: Select mode with mass edit and delete on the Series and Movies tabs`
 
+### Decisions made while building
+- No separate `SeriesBulkBar` / `MovieBulkBar` files. The floating buttons are one shared `BulkActionButtons` view in LibraryManagerUI, placed with `safeAreaInset(edge: .bottom)`; each tab passes its own menu items.
+- Each screen keeps one `.sheet(item:)` driven by a small enum (`SeriesBulkSheet`: profile, rootFolder, seriesType, tags, delete; `MovieBulkSheet`: profile, rootFolder, availability, tags, delete).
+- Root Folder: the folder is picked in the sheet, and the "Move files to the new folder?" dialog shows after the sheet closes (a dialog can't sit on a closing sheet).
+- Delete uses a sheet, not a confirmationDialog, so the two toggles and the full title list fit. The sheet has its own banner for errors.
+- Select All adds every visible item to the selection (a union), so items picked earlier and now hidden by search stay picked.
+- Monitor, Unmonitor and Season Folders On/Off apply straight from the menu with no sheet.
+
 ### Finish
 - [ ] Final whole-branch review: an opus reviewer with code-reviewer.md and this Review Focus. Re-grade the findings, fix Important ones RED→GREEN, and defer the minors.
 - [ ] Tick this plan, fast-forward main, dispatch a build, and copy the plan to `/mnt/project-files/foyer/`.
+- [ ] Add any new deferred minors to `/mnt/project-files/foyer/deferred-issues.md`, labelled "Fix" or "Not worth fixing".
+
+### Next
+Polish pass 1 (its own short plan) fixes every "Fix" item in the deferred-issues list. Then Phase 3a. See the spec's Delivery section for the full order, ending with the module framework docs.
