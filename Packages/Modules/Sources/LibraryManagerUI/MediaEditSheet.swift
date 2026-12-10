@@ -36,15 +36,21 @@ public struct MediaEditSheet<Content: View>: View {
                             ProgressView()
                         } else {
                             Button("Save") {
-                                if pathChanged { askMove = true } else { Task { await submit(moveFiles: false) } }
+                                if pathChanged {
+                                    askMove = true
+                                } else {
+                                    // Set before the task starts, so a second tap finds Save gone.
+                                    isSaving = true
+                                    Task { await submit(moveFiles: false) }
+                                }
                             }
-                            .disabled(!hasChanges)
+                            .disabled(!hasChanges || askMove)
                         }
                     }
                 }
                 .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-                    Button("Move") { Task { await submit(moveFiles: true) } }
-                    Button("Don't Move") { Task { await submit(moveFiles: false) } }
+                    Button("Move") { isSaving = true; Task { await submit(moveFiles: true) } }
+                    Button("Don't Move") { isSaving = true; Task { await submit(moveFiles: false) } }
                     Button("Cancel", role: .cancel) {}
                 }
                 .feedbackBanner()
@@ -157,7 +163,8 @@ public struct TagPicker: View {
         defer { isAdding = false }
         do throws(APIError) {
             let tag = try await source.createTag(label: label)
-            tags.append(tag)
+            // The list may have reloaded with it already.
+            if !tags.contains(where: { $0.id == tag.id }) { tags.append(tag) }
             selection.insert(tag.id)
             newLabel = ""
         } catch {

@@ -12,9 +12,7 @@ struct MovieEditForm: View {
     let save: (MovieEditDraft, Bool) async -> Bool
 
     @State private var draft: MovieEditDraft
-    @State private var profiles: [QualityProfile] = []
-    @State private var roots: [RootFolder] = []
-    @State private var tags: [MediaTag] = []
+    @State private var lists: MediaEditLists
     @Environment(FeedbackCenter.self) private var feedback
 
     init(movie: Movie, client: any RadarrServicing, save: @escaping (MovieEditDraft, Bool) async -> Bool) {
@@ -22,6 +20,12 @@ struct MovieEditForm: View {
         self.client = client
         self.save = save
         _draft = State(initialValue: MovieEditDraft(movie: movie))
+        let client = client
+        _lists = State(initialValue: MediaEditLists(
+            profiles: { () async throws(APIError) in try await client.qualityProfiles() },
+            roots: { () async throws(APIError) in try await client.rootFolders() },
+            tags: { () async throws(APIError) in try await client.tags() }
+        ))
     }
 
     var body: some View {
@@ -37,13 +41,13 @@ struct MovieEditForm: View {
                 }
             }
             Section("Path") {
-                MediaPathRows(path: $draft.path, roots: roots)
+                MediaPathRows(path: $draft.path, roots: lists.roots)
             }
             Section {
                 NavigationLink {
-                    TagPicker(source: client, selection: $draft.tagIDs, tags: $tags)
+                    TagPicker(source: client, selection: $draft.tagIDs, tags: $lists.tags)
                 } label: {
-                    LabeledContent("Tags", value: tagSummary(draft.tagIDs, in: tags))
+                    LabeledContent("Tags", value: tagSummary(draft.tagIDs, in: lists.tags))
                 }
             }
         }
@@ -51,19 +55,15 @@ struct MovieEditForm: View {
     }
 
     /// A cleared folder name would point the path at its root folder, so Save waits for one.
-    private var hasFolder: Bool { FolderPath.split(draft.path, roots: roots.map(\.path)).isComplete }
+    private var hasFolder: Bool { FolderPath.split(draft.path, roots: lists.roots.map(\.path)).isComplete }
 
+    /// The loaded profiles, or the current one until they arrive, so the picker always has its value.
     private var profileOptions: [QualityProfile] {
-        profiles.isEmpty ? [QualityProfile(id: draft.qualityProfileID, name: "Current")] : profiles
+        lists.profiles.isEmpty ? [QualityProfile(id: draft.qualityProfileID, name: "Current")] : lists.profiles
     }
 
     private func loadLists() async {
-        do throws(APIError) {
-            profiles = try await client.qualityProfiles()
-            roots = try await client.rootFolders()
-            tags = try await client.tags()
-        } catch {
-            feedback.fail(error)
-        }
+        await lists.load()
+        if let error = lists.error { feedback.fail(error) }
     }
 }
