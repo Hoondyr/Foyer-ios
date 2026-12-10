@@ -14,16 +14,20 @@ public struct ImportMediaChoice: Identifiable, Hashable, Sendable {
     }
 }
 
+/// Where the quality and language pickers get their lists.
+public protocol QualityLanguageSource: Sendable {
+    func qualities() async throws(APIError) -> [QualityOption]
+    func languages() async throws(APIError) -> [LanguageOption]
+}
+
 /// What the manual import screens need from a server.
-public protocol ManualImporting: Sendable {
+public protocol ManualImporting: QualityLanguageSource {
     var kind: ImportKind { get }
     func files(downloadID: String) async throws(APIError) -> [ManualImportFile]
     func reprocess(_ files: [ManualImportFile]) async throws(APIError) -> [ManualImportFile]
     /// Starts the ManualImport command and returns its id, if the server sent one.
     func startImport(_ files: [ManualImportFile], mode: ImportMode) async throws(APIError) -> Int?
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus
-    func qualities() async throws(APIError) -> [QualityOption]
-    func languages() async throws(APIError) -> [LanguageOption]
     func mediaChoices() async throws(APIError) -> [ImportMediaChoice]
     /// The series' episodes. Always empty for movies.
     func episodes(seriesID: Int) async throws(APIError) -> [ImportEpisode]

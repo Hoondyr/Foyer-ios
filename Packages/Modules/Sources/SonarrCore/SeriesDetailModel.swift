@@ -182,6 +182,20 @@ public final class SeriesDetailModel {
     }
 
     /// Deletes files from disk. On success the selection ends and the series reloads.
+    /// Saves an edit to files. Like a delete: on success the selection ends; either way the screen reloads.
+    public func updateFiles(ids: [Int], with edit: FileEdit) async -> Bool {
+        do {
+            try await client.updateEpisodeFiles(ids: ids, with: edit)
+        } catch {
+            lastActionError = error
+            await load()
+            return false
+        }
+        selection.end()
+        await load()
+        return true
+    }
+
     public func deleteFiles(ids: [Int]) async -> Bool {
         do {
             try await client.deleteEpisodeFiles(ids: ids)

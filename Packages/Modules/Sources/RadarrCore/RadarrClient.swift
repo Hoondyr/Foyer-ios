@@ -2,7 +2,7 @@ import Core
 import Foundation
 import LibraryManagerCore
 
-public protocol RadarrServicing: Sendable {
+public protocol RadarrServicing: QualityLanguageSource {
     func movies() async throws(APIError) -> [Movie]
     func movie(id: Int) async throws(APIError) -> Movie
     func setMovieMonitored(id: Int, _ monitored: Bool) async throws(APIError)
@@ -22,6 +22,7 @@ public protocol RadarrServicing: Sendable {
     func movieFiles(movieID: Int) async throws(APIError) -> [MovieFile]
     func extraFiles(movieID: Int) async throws(APIError) -> [ExtraFile]
     func deleteMovieFiles(ids: [Int]) async throws(APIError)
+    func updateMovieFiles(ids: [Int], with edit: FileEdit) async throws(APIError)
 }
 
 public struct RadarrClient: RadarrServicing {
@@ -48,6 +49,13 @@ public struct RadarrClient: RadarrServicing {
     public func extraFiles(movieID: Int) async throws(APIError) -> [ExtraFile] {
         try await send(.json(.get, "api/v3/extrafile", query: [URLQueryItem(name: "movieId", value: "\(movieID)")]))
     }
+
+    public func updateMovieFiles(ids: [Int], with edit: FileEdit) async throws(APIError) {
+        try await http.updateFiles(.movieFile, ids: ids, with: edit, on: connection)
+    }
+
+    public func qualities() async throws(APIError) -> [QualityOption] { try await send(ManagerAPI.qualityDefinitions()) }
+    public func languages() async throws(APIError) -> [LanguageOption] { try await send(ManagerAPI.languages()) }
 
     public func deleteMovieFiles(ids: [Int]) async throws(APIError) {
         try await http.deleteFiles(.movieFile, ids: ids, on: connection)

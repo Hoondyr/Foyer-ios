@@ -3,7 +3,7 @@ import Foundation
 import LibraryManagerCore
 
 /// Everything the Sonarr screens need. Views and models depend on this protocol so tests can fake it.
-public protocol SonarrServicing: Sendable {
+public protocol SonarrServicing: QualityLanguageSource {
     func series() async throws(APIError) -> [Series]
     func series(id: Int) async throws(APIError) -> Series
     func episodes(seriesID: Int) async throws(APIError) -> [Episode]
@@ -28,6 +28,7 @@ public protocol SonarrServicing: Sendable {
     func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
     func deleteEpisodeFiles(ids: [Int]) async throws(APIError)
+    func updateEpisodeFiles(ids: [Int], with edit: FileEdit) async throws(APIError)
 }
 
 public struct SonarrClient: SonarrServicing {
@@ -58,6 +59,13 @@ public struct SonarrClient: SonarrServicing {
     public func episodeFiles(seriesID: Int) async throws(APIError) -> [EpisodeFile] {
         try await send(.json(.get, "api/v3/episodefile", query: [URLQueryItem(name: "seriesId", value: "\(seriesID)")]))
     }
+
+    public func updateEpisodeFiles(ids: [Int], with edit: FileEdit) async throws(APIError) {
+        try await http.updateFiles(.episodeFile, ids: ids, with: edit, on: connection)
+    }
+
+    public func qualities() async throws(APIError) -> [QualityOption] { try await send(ManagerAPI.qualityDefinitions()) }
+    public func languages() async throws(APIError) -> [LanguageOption] { try await send(ManagerAPI.languages()) }
 
     public func deleteEpisodeFiles(ids: [Int]) async throws(APIError) {
         try await http.deleteFiles(.episodeFile, ids: ids, on: connection)

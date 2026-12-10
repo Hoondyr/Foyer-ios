@@ -87,6 +87,16 @@ public enum ManagerAPI {
         .empty(.delete, "\(resource.path)/bulk", body: JSONValue.object([resource.bulkKey: .array(ids.map { .number(Double($0)) })]))
     }
 
+    /// GET the server's JSON for these files, e.g. `episodefile?episodeFileIds=4&episodeFileIds=5`.
+    public static func files(_ resource: FileResource, ids: [Int]) -> Endpoint<JSONValue> {
+        .raw(.get, resource.path, query: ids.map { URLQueryItem(name: resource.bulkKey, value: String($0)) })
+    }
+
+    /// PUT edited files back in one request.
+    public static func updateFiles(_ resource: FileResource, _ files: [JSONValue]) -> Endpoint<JSONValue> {
+        .raw(.put, "\(resource.path)/bulk", body: JSONValue.array(files))
+    }
+
     public static func get(_ path: String) -> Endpoint<JSONValue> { .raw(.get, path) }
     public static func put(_ path: String, _ body: JSONValue) -> Endpoint<JSONValue> { .raw(.put, path, body: body) }
 }
@@ -98,6 +108,15 @@ extension HTTPClient {
         var resource = try await send(ManagerAPI.get(path), on: connection)
         change(&resource)
         _ = try await send(ManagerAPI.put(path, resource), on: connection)
+    }
+
+    /// Applies an edit to files: fetches the server's JSON for them, replaces only the edited
+    /// fields, and sends back the files the server returned. Sends nothing for no ids or no change.
+    public func updateFiles(_ resource: FileResource, ids: [Int], with edit: FileEdit, on connection: Connection) async throws(APIError) {
+        guard !ids.isEmpty, !edit.isEmpty else { return }
+        let current = try await send(ManagerAPI.files(resource, ids: ids), on: connection)
+        guard case let .array(files) = current, !files.isEmpty else { return }
+        _ = try await send(ManagerAPI.updateFiles(resource, files.map(edit.apply)), on: connection)
     }
 
     /// Deletes files from disk: nothing for no ids, the single endpoint for one, the bulk endpoint for more.

@@ -137,6 +137,20 @@ public final class MovieDetailModel {
     }
 
     /// Deletes files from disk. On success the selection ends and the movie reloads.
+    /// Saves an edit to files. Like a delete: on success the selection ends; either way the screen reloads.
+    public func updateFiles(ids: [Int], with edit: FileEdit) async -> Bool {
+        do {
+            try await client.updateMovieFiles(ids: ids, with: edit)
+        } catch {
+            lastActionError = error
+            await load()
+            return false
+        }
+        selection.end()
+        await load()
+        return true
+    }
+
     public func deleteFiles(ids: [Int]) async -> Bool {
         do {
             try await client.deleteMovieFiles(ids: ids)
