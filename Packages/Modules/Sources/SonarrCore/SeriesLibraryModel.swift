@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import LibraryManagerCore
 import Observation
 
 @MainActor
@@ -10,6 +11,8 @@ public final class SeriesLibraryModel {
     public var filter: SeriesFilterOption = .all
     public var sort: SeriesSortOption = .title
     public var lastActionError: APIError?
+    /// Select mode for the mass editor.
+    public var selection = FileSelection()
 
     @ObservationIgnored public let client: any SonarrServicing
     @ObservationIgnored private let writes = SerialQueue()
@@ -26,7 +29,9 @@ public final class SeriesLibraryModel {
         let previous = state.value
         state = .loading(previous: previous)
         do {
-            state = .loaded(try await client.series())
+            let loaded = try await client.series()
+            state = .loaded(loaded)
+            selection.prune(to: Set(loaded.map(\.id)))
         } catch {
             state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }
@@ -63,6 +68,46 @@ public final class SeriesLibraryModel {
         } catch {
             lastActionError = error
         }
+    }
+
+    /// Selects every series the search and filter show; earlier picks that are hidden stay selected.
+    public func selectAllVisible() {
+        selection.ids.formUnion(visible.map(\.id))
+    }
+
+    /// The selected series: the shown ones in list order, then any hidden by search or filter.
+    public var selectedSeries: [Series] {
+        let shown = visible.filter { selection.ids.contains($0.id) }
+        let shownIDs = Set(shown.map(\.id))
+        let hidden = (state.value ?? []).filter { selection.ids.contains($0.id) && !shownIDs.contains($0.id) }
+        return shown + hidden
+    }
+
+    /// Applies one change to every selected series. Success ends Select mode; either way the list reloads.
+    public func bulkEdit(_ edit: SeriesBulkEdit) async -> Bool {
+        await bulk { (ids: [Int]) async throws(APIError) in try await self.client.editSeries(ids: ids, edit) }
+    }
+
+    /// Removes every selected series from the library.
+    public func bulkDelete(deleteFiles: Bool, addImportListExclusion: Bool) async -> Bool {
+        await bulk { (ids: [Int]) async throws(APIError) in
+            try await self.client.deleteSeries(ids: ids, deleteFiles: deleteFiles, addImportListExclusion: addImportListExclusion)
+        }
+    }
+
+    private func bulk(_ call: (_ ids: [Int]) async throws(APIError) -> Void) async -> Bool {
+        let ids = selection.ids.sorted()
+        guard !ids.isEmpty else { return true }
+        do throws(APIError) {
+            try await call(ids)
+        } catch {
+            lastActionError = error
+            await load()
+            return false
+        }
+        selection.end()
+        await load()
+        return true
     }
 
     /// Replaces one series after an edit elsewhere (for example the detail screen).

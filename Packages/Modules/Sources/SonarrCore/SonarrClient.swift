@@ -28,6 +28,10 @@ public protocol SonarrServicing: QualityLanguageSource, TagSource {
     func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
     func deleteEpisodeFiles(ids: [Int]) async throws(APIError)
+    /// PUT series/editor: one change for many series.
+    func editSeries(ids: [Int], _ edit: SeriesBulkEdit) async throws(APIError)
+    /// DELETE series/editor: removes many series from the library.
+    func deleteSeries(ids: [Int], deleteFiles: Bool, addImportListExclusion: Bool) async throws(APIError)
     /// PUT series/{id}?moveFiles= with only the draft's changed fields replaced.
     func updateSeries(id: Int, _ draft: SeriesEditDraft, moveFiles: Bool) async throws(APIError)
     func renamePreview(seriesID: Int) async throws(APIError) -> [RenamePreview]
@@ -97,6 +101,18 @@ public struct SonarrClient: SonarrServicing {
 
     public func tags() async throws(APIError) -> [MediaTag] { try await send(ManagerAPI.tags()) }
     public func createTag(label: String) async throws(APIError) -> MediaTag { try await send(ManagerAPI.createTag(label: label)) }
+
+    public func editSeries(ids: [Int], _ edit: SeriesBulkEdit) async throws(APIError) {
+        _ = try await send(ManagerAPI.editor("series", edit.body(ids: ids)))
+    }
+
+    public func deleteSeries(ids: [Int], deleteFiles: Bool, addImportListExclusion: Bool) async throws(APIError) {
+        _ = try await send(ManagerAPI.deleteEditor("series", .object([
+            "seriesIds": .array(ids.map { .number(Double($0)) }),
+            "deleteFiles": .bool(deleteFiles),
+            "addImportListExclusion": .bool(addImportListExclusion),
+        ])))
+    }
 
     public func deleteEpisodeFiles(ids: [Int]) async throws(APIError) {
         try await http.deleteFiles(.episodeFile, ids: ids, on: connection)
