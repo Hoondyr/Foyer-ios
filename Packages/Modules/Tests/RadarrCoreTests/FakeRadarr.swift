@@ -10,6 +10,12 @@ actor FakeRadarr: RadarrServicing {
     var extraList: [ExtraFile] = []
     var extrasFailure: APIError?
     private(set) var calls: [String] = []
+    var holdBulk = false
+    private var heldBulk: CheckedContinuation<Void, Never>?
+
+    func set(holdBulk: Bool) { self.holdBulk = holdBulk }
+    var hasHeldBulk: Bool { heldBulk != nil }
+    func releaseBulk() { holdBulk = false; heldBulk?.resume(); heldBulk = nil }
 
     func set(movies: [Movie]) { movieList = movies }
     func set(failure: APIError?) { self.failure = failure }
@@ -66,7 +72,10 @@ actor FakeRadarr: RadarrServicing {
     func updateMovie(id: Int, _ draft: MovieEditDraft, moveFiles: Bool) async throws(APIError) { try record("update-movie/\(id)/\(moveFiles)") }
     func tags() async throws(APIError) -> [MediaTag] { try record("tags"); return [] }
     func createTag(label: String) async throws(APIError) -> MediaTag { try record("create-tag/\(label)"); return MediaTag(id: 99, label: label) }
-    func editMovies(ids: [Int], _ edit: MovieBulkEdit) async throws(APIError) { try record("edit-movies/\(ids)") }
+    func editMovies(ids: [Int], _ edit: MovieBulkEdit) async throws(APIError) {
+        if holdBulk { await withCheckedContinuation { heldBulk = $0 } }
+        try record("edit-movies/\(ids)")
+    }
     func deleteMovies(ids: [Int], deleteFiles: Bool, addImportExclusion: Bool) async throws(APIError) {
         try record("delete-movies/\(ids)/\(deleteFiles)/\(addImportExclusion)")
     }

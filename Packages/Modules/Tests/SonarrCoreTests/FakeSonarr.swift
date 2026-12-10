@@ -14,6 +14,8 @@ actor FakeSonarr: SonarrServicing {
     var holdWrites = false
     private var heldWrites: [CheckedContinuation<Void, Never>] = []
     private(set) var calls: [String] = []
+    var holdBulk = false
+    private var heldBulk: CheckedContinuation<Void, Never>?
 
     func set(series: [Series]) { seriesList = series }
     func set(episodes: [Episode]) { episodeList = episodes }
@@ -23,6 +25,10 @@ actor FakeSonarr: SonarrServicing {
 
     var hasHeldMonitorCall: Bool { heldMonitor != nil }
     func releaseMonitorCall() { heldMonitor?.resume(); heldMonitor = nil }
+
+    func set(holdBulk: Bool) { self.holdBulk = holdBulk }
+    var hasHeldBulk: Bool { heldBulk != nil }
+    func releaseBulk() { holdBulk = false; heldBulk?.resume(); heldBulk = nil }
 
     func set(holdWrites: Bool) { self.holdWrites = holdWrites }
     var heldWriteCount: Int { heldWrites.count }
@@ -94,7 +100,10 @@ actor FakeSonarr: SonarrServicing {
     func updateSeries(id: Int, _ draft: SeriesEditDraft, moveFiles: Bool) async throws(APIError) { try record("update-series/\(id)/\(moveFiles)") }
     func tags() async throws(APIError) -> [MediaTag] { try record("tags"); return [] }
     func createTag(label: String) async throws(APIError) -> MediaTag { try record("create-tag/\(label)"); return MediaTag(id: 99, label: label) }
-    func editSeries(ids: [Int], _ edit: SeriesBulkEdit) async throws(APIError) { try record("edit-series/\(ids)") }
+    func editSeries(ids: [Int], _ edit: SeriesBulkEdit) async throws(APIError) {
+        if holdBulk { await withCheckedContinuation { heldBulk = $0 } }
+        try record("edit-series/\(ids)")
+    }
     func deleteSeries(ids: [Int], deleteFiles: Bool, addImportListExclusion: Bool) async throws(APIError) {
         try record("delete-series/\(ids)/\(deleteFiles)/\(addImportListExclusion)")
     }

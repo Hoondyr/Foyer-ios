@@ -85,4 +85,37 @@ import Testing
         await model.load()
         #expect(model.selection.ids.isEmpty)
     }
+
+    @Test func secondBulkWhileRunningSendsNothing() async {
+        let model = await loaded()
+        model.selection = FileSelection(isSelecting: true, ids: [7])
+        await fake.set(holdBulk: true)
+        let first = Task { await model.bulkEdit(MovieBulkEdit(monitored: true)) }
+        while !(await fake.hasHeldBulk) { await Task.yield() }
+        #expect(model.isBulkRunning)
+        #expect(!(await model.bulkEdit(MovieBulkEdit(monitored: false))))
+        await fake.releaseBulk()
+        #expect(await first.value)
+        #expect(!model.isBulkRunning)
+        #expect((await fake.calls).filter { $0.hasPrefix("edit-movies") }.count == 1)
+    }
+
+    @Test func editFailureReloads() async throws {
+        let model = await loaded()
+        model.selection = FileSelection(isSelecting: true, ids: [7])
+        await fake.set(failure: .notFound)
+        _ = await model.bulkEdit(MovieBulkEdit(monitored: true))
+        let calls = await fake.calls
+        let index = try #require(calls.firstIndex(of: "edit-movies/[7]"))
+        #expect(calls[index...].contains("movies"))
+        #expect(model.selection.isSelecting)
+    }
+
+    @Test func selectAllKeepsHiddenPick() async {
+        let model = await loaded()
+        model.selection = FileSelection(isSelecting: true, ids: [8])
+        model.query = "dun"
+        model.selectAllVisible()
+        #expect(model.selection.ids == [7, 8])
+    }
 }
