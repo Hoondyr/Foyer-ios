@@ -1,0 +1,101 @@
+import Foundation
+import Observation
+
+/// Every server's history in one list, paged as the person scrolls.
+@MainActor
+@Observable
+public final class HistoryFeed {
+    public nonisolated static let pageSize = 50
+
+    public var filter: HistoryFilter = .all
+    public private(set) var items: [HistoryItem] = []
+    public private(set) var failures: [SourceFailure] = []
+    public private(set) var hasLoaded = false
+    public private(set) var hasMore = false
+    public private(set) var isLoadingMore = false
+
+    @ObservationIgnored private let sources: [any HistorySource]
+    @ObservationIgnored private var merge = HistoryMerge()
+    /// Bumped by every reload, so a page from before it is dropped.
+    @ObservationIgnored private var generation = 0
+
+    public init(sources: [any HistorySource]) {
+        self.sources = sources
+    }
+
+    public func reload() async {
+        generation += 1
+        let current = generation
+        isLoadingMore = false
+        let results = await fetch(sources.map { ($0, 1) })
+        guard current == generation else { return }
+        var fresh = HistoryMerge()
+        var newFailures: [SourceFailure] = []
+        apply(results, to: &fresh, failures: &newFailures)
+        merge = fresh
+        failures = newFailures
+        publish()
+        hasLoaded = true
+    }
+
+    public func loadMore() async {
+        guard !isLoadingMore, merge.hasMore else { return }
+        let current = generation
+        isLoadingMore = true
+        let lanes = merge.lanesToLoad
+        let requests = sources.compactMap { source in
+            lanes.contains(source.instance.id) ? (source, merge.lanes[source.instance.id]?.nextPage ?? 1) : nil
+        }
+        let results = await fetch(requests)
+        guard current == generation else { return }
+        isLoadingMore = false
+        var newFailures = failures
+        apply(results, to: &merge, failures: &newFailures)
+        failures = newFailures
+        publish()
+    }
+
+    public func markFailed(_ item: HistoryItem) async throws(APIError) {
+        guard let source = sources.first(where: { $0.instance.id == item.instanceID }) else { throw .notFound }
+        try await source.markFailed(item)
+        await reload()
+    }
+
+    private func publish() {
+        items = merge.visible
+        hasMore = merge.hasMore
+    }
+
+    private func apply(_ results: [(any HistorySource, Result<HistoryPage, APIError>)], to merge: inout HistoryMerge, failures: inout [SourceFailure]) {
+        for (source, result) in results {
+            switch result {
+            case let .success(page):
+                merge.append(page, to: source.instance.id, pageSize: Self.pageSize)
+            case let .failure(error):
+                merge.stopPaging(source.instance.id)
+                failures.removeAll { $0.instance.id == source.instance.id }
+                failures.append(SourceFailure(instance: source.instance, error: error))
+            }
+        }
+        failures.sort { $0.instance.name < $1.instance.name }
+    }
+
+    private func fetch(_ requests: [(any HistorySource, Int)]) async -> [(any HistorySource, Result<HistoryPage, APIError>)] {
+        let filter = filter
+        let size = Self.pageSize
+        return await withTaskGroup(of: (Int, Result<HistoryPage, APIError>).self) { group in
+            for (index, (source, page)) in requests.enumerated() {
+                group.addTask {
+                    do throws(APIError) {
+                        return (index, .success(try await source.history(page: page, pageSize: size, filter: filter)))
+                    } catch {
+                        return (index, .failure(error))
+                    }
+                }
+            }
+            var results: [(Int, Result<HistoryPage, APIError>)] = []
+            for await result in group { results.append(result) }
+            return results.sorted { $0.0 < $1.0 }.map { (requests[$0.0].0, $0.1) }
+        }
+    }
+}

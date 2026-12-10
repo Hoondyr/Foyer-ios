@@ -34,6 +34,11 @@ public protocol RadarrServicing: QualityLanguageSource, TagSource {
     /// Starts RefreshMovie (refresh and rescan) and returns its id.
     func refreshMovie(id: Int) async throws(APIError) -> Int?
     func updateMovieFiles(ids: [Int], with edit: FileEdit) async throws(APIError)
+    /// One page of every movie's history, newest first.
+    func history(page: Int, pageSize: Int, eventTypes: [Int]) async throws(APIError) -> PagedRecords<RadarrHistoryRecord>
+    func history(movieID: Int) async throws(APIError) -> [RadarrHistoryRecord]
+    /// POST history/failed/{id}.
+    func markHistoryFailed(id: Int) async throws(APIError)
 }
 
 public struct RadarrClient: RadarrServicing {

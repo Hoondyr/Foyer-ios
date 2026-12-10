@@ -40,6 +40,12 @@ public protocol SonarrServicing: QualityLanguageSource, TagSource {
     /// Starts RefreshSeries (refresh and rescan) and returns its id.
     func refreshSeries(id: Int) async throws(APIError) -> Int?
     func updateEpisodeFiles(ids: [Int], with edit: FileEdit) async throws(APIError)
+    /// One page of every series's history, newest first.
+    func history(page: Int, pageSize: Int, eventTypes: [Int]) async throws(APIError) -> PagedRecords<SonarrHistoryRecord>
+    func history(seriesID: Int) async throws(APIError) -> [SonarrHistoryRecord]
+    func history(episodeID: Int) async throws(APIError) -> [SonarrHistoryRecord]
+    /// POST history/failed/{id}.
+    func markHistoryFailed(id: Int) async throws(APIError)
 }
 
 public struct SonarrClient: SonarrServicing {

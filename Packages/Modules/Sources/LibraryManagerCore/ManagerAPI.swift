@@ -100,6 +100,9 @@ public enum ManagerAPI {
     public static func tags() -> Endpoint<[MediaTag]> { .json(.get, "api/v3/tag") }
     public static func createTag(label: String) -> Endpoint<MediaTag> { .json(.post, "api/v3/tag", body: JSONValue.object(["label": .string(label)])) }
 
+    /// POST history/failed/{id}: marks a grab as failed, so the server blocklists the release.
+    public static func markHistoryFailed(id: Int) -> Endpoint<EmptyResponse> { .empty(.post, "api/v3/history/failed/\(id)") }
+
     public static func get(_ path: String) -> Endpoint<JSONValue> { .raw(.get, path) }
     public static func put(_ path: String, _ body: JSONValue) -> Endpoint<JSONValue> { .raw(.put, path, body: body) }
     public static func put(_ path: String, query: [URLQueryItem], _ body: JSONValue) -> Endpoint<JSONValue> { .raw(.put, path, query: query, body: body) }
