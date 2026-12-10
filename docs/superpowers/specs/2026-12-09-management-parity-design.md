@@ -219,6 +219,10 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
     - A general module framework: how a new service module is laid out (Core / UI targets, `ServiceKind`, instances and Keychain, the provider and fallback URLs, `HTTPClient` and typed errors, raw-JSON writes, `FeedbackCenter`, list/detail/edit patterns, web UI links, test fixtures and the RED-on-CI loop). General rules to follow, not an arr template, because many future services (qBittorrent, Overseerr, Autobrr…) don't work the arr way.
     - A separate, more detailed arr-adjacent doc for services that share the *arr API shape (for example Prowlarr): what can be reused directly from LibraryManagerCore and what differs.
 
+12. **Navigation for more services** (asked for by the person, planned with the framework docs, no work yet). Needs its own brainstorm and design before any code:
+    - A unified Library screen that shows Sonarr and Radarr (and later Lidarr and others) together, with a service toggle like the Calendar's filter, so the tab bar doesn't fill up with one tab per service.
+    - How the app shows services that aren't libraries at all, such as qBittorrent, and maybe SSH later: where they live in the navigation and how they're reached.
+
 Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issues.md`, each labelled "Fix" or "Not worth fixing". New minors from each phase's final review are added there.
 
 ## Constraints
