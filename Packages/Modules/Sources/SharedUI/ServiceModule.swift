@@ -35,6 +35,8 @@ public protocol ServiceModule {
     func libraryTab(for instances: [ServiceInstance], context: ServiceContext) -> LibraryTab?
     func calendarSource(for instance: ServiceInstance, context: ServiceContext) -> (any CalendarSource)?
     func activitySource(for instance: ServiceInstance, context: ServiceContext) -> (any ActivitySource)?
+    /// The server's history for Activity, or nil when the service has none.
+    func historySource(for instance: ServiceInstance, context: ServiceContext) -> (any HistorySource)?
     /// Returns the server's version string when the URL and key work.
     func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String
     /// The detail screen for a series or movie, opened from the calendar.
@@ -47,6 +49,8 @@ public protocol ServiceModule {
 }
 
 extension ServiceModule {
+    public func historySource(for instance: ServiceInstance, context: ServiceContext) -> (any HistorySource)? { nil }
+
     public func detailView(mediaID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
 
     public func manualImportView(

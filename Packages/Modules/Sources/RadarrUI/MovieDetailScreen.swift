@@ -19,6 +19,9 @@ struct MovieDetailScreen: View {
     @State private var editRequest: FileEditRequest?
     @State private var renaming: RenameRequest?
     @State private var editing = false
+    @State private var history: ItemHistoryModel
+    @State private var selectedEvent: HistoryItem?
+    @State private var pendingFailure: HistoryItem?
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -27,6 +30,12 @@ struct MovieDetailScreen: View {
         self.onChange = onChange
         self.onDelete = onDelete
         _model = State(initialValue: MovieDetailModel(movieID: movieID, client: session.client))
+        let client = session.client
+        let instance = session.instance
+        _history = State(initialValue: ItemHistoryModel(
+            load: { () async throws(APIError) -> [HistoryItem] in RadarrHistory.items(try await client.history(movieID: movieID), instance: instance) },
+            markFailed: { (item: HistoryItem) async throws(APIError) -> Void in try await client.markHistoryFailed(id: item.serverID) }
+        ))
     }
 
     var body: some View {
@@ -98,10 +107,18 @@ struct MovieDetailScreen: View {
                     releaseRow("Digital", movie.digitalRelease)
                     releaseRow("Physical", movie.physicalRelease)
                 }
+
+                HistorySection(model: history, scope: .movie, allTitle: "History", selected: $selectedEvent, pendingFailure: $pendingFailure)
             }
             .listStyle(.insetGrouped)
         }
-        .refreshable { await model.load() }
+        .refreshable {
+            await model.load()
+            await history.load()
+        }
+        .historyInteractions(selected: $selectedEvent, pendingFailure: $pendingFailure) { (item: HistoryItem) async throws(APIError) -> Void in
+            try await history.markFailed(item)
+        }
         .navigationTitle(model.movie.value?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -159,6 +176,7 @@ struct MovieDetailScreen: View {
         .task {
             guard case .idle = model.movie else { return }
             await model.load()
+            await history.load()
         }
     }
 

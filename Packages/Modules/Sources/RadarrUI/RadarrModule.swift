@@ -42,6 +42,10 @@ public struct RadarrModule: ServiceModule {
         RadarrActivitySource(instance: instance, http: context.http, connections: context.connections)
     }
 
+    public func historySource(for instance: ServiceInstance, context: ServiceContext) -> (any HistorySource)? {
+        RadarrHistorySource(instance: instance, http: context.http, connections: context.connections)
+    }
+
     public func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String {
         try await RadarrClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey)).status().version
     }
@@ -85,7 +89,7 @@ struct RadarrDetailLoader: View {
         .task(id: instance) {
             do throws(APIError) {
                 let connection = try await context.connections.connection(for: instance)
-                session = RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection)
+                session = RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection, instance: instance)
             } catch {
                 self.error = error
             }
@@ -96,6 +100,8 @@ struct RadarrDetailLoader: View {
 struct RadarrSession {
     let client: RadarrClient
     let connection: Connection
+    /// The server this session talks to, for history items.
+    let instance: ServiceInstance
 }
 
 struct MovieRoute: Hashable {
@@ -148,7 +154,7 @@ struct RadarrLibraryRoot: View {
             error = nil
             do throws(APIError) {
                 let connection = try await context.connections.connection(for: instance)
-                session = RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection)
+                session = RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection, instance: instance)
             } catch {
                 self.error = error
             }

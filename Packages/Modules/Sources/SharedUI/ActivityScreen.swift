@@ -1,9 +1,101 @@
 import Core
 import SwiftUI
 
+/// Activity: the download queue or the history, chosen with a switch under the title.
+public struct ActivityScreen: View {
+    enum Segment: String, CaseIterable {
+        case queue, history
+
+        var title: String {
+            switch self {
+            case .queue: "Queue"
+            case .history: "History"
+            }
+        }
+    }
+
+    /// What the history reloads on: the servers (as on the Calendar) and the filter.
+    private struct HistoryKey: Equatable {
+        let instances: [InstanceLoadKey]
+        let filter: HistoryFilter
+    }
+
+    @Environment(AppEnvironment.self) private var environment
+    @Binding private var downloadingCount: Int
+    @AppStorage("activity.segment") private var segment = Segment.queue
+    @AppStorage("history.filter") private var filter = HistoryFilter.all
+    @State private var feed: HistoryFeed?
+    @State private var feedInstances: [InstanceLoadKey] = []
+
+    public init(downloadingCount: Binding<Int> = .constant(0)) {
+        _downloadingCount = downloadingCount
+    }
+
+    public var body: some View {
+        Group {
+            switch segment {
+            case .queue:
+                QueueList(downloadingCount: $downloadingCount)
+            case .history:
+                if let feed {
+                    HistoryList(feed: feed)
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        }
+        .safeAreaBar(edge: .top) {
+            Picker("View", selection: $segment) {
+                ForEach(Segment.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+        }
+        .navigationTitle("Activity")
+        .toolbar {
+            if segment == .history {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Picker("Filter", selection: $filter) {
+                            ForEach(HistoryFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                    } label: {
+                        Label("Filter", systemImage: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    }
+                }
+            }
+        }
+        .task(id: segment == .history ? HistoryKey(instances: reloadKey, filter: filter) : nil) {
+            guard segment == .history else { return }
+            if feed == nil || feedInstances != reloadKey {
+                feed = HistoryFeed(sources: historySources)
+                feedInstances = reloadKey
+            }
+            guard let feed else { return }
+            feed.filter = filter
+            await feed.reload()
+        }
+    }
+
+    private var historySources: [any HistorySource] {
+        environment.enabledInstances().compactMap { instance in
+            environment.registry.module(for: instance.kindID)?.historySource(for: instance, context: environment.context)
+        }
+    }
+
+    /// Reload when servers are added, removed, toggled, given a new key or switch URL.
+    private var reloadKey: [InstanceLoadKey] {
+        environment.enabledInstances().map {
+            InstanceLoadKey(instance: $0, revision: environment.instances.revision, route: environment.routeRevision(for: $0.id))
+        }
+    }
+}
+
 /// Every service's download queue, refreshed every 5 seconds while on screen.
 /// Actions live in each row's long-press menu.
-public struct ActivityScreen: View {
+struct QueueList: View {
     private struct PendingRemoval: Identifiable {
         let item: ActivityItem
         let blocklist: Bool
@@ -20,11 +112,11 @@ public struct ActivityScreen: View {
     /// A copy of the item, so the sheet stays open while the list refreshes underneath it.
     @State private var importing: ActivityItem?
 
-    public init(downloadingCount: Binding<Int> = .constant(0)) {
+    init(downloadingCount: Binding<Int>) {
         _downloadingCount = downloadingCount
     }
 
-    public var body: some View {
+    var body: some View {
         List {
             if !failures.isEmpty {
                 FailureBanner(failures: failures)
@@ -35,7 +127,7 @@ public struct ActivityScreen: View {
                 ActivityRow(item: item, onManualImport: canImport ? { importing = item } : nil)
                     .contextMenu {
                         if canImport {
-                            Button("Manual Import…", systemImage: "tray.and.arrow.down") { importing = item }
+                            Button("Manual Import", systemImage: "tray.and.arrow.down") { importing = item }
                         }
                         Button("Remove", systemImage: "trash", role: .destructive) {
                             pendingRemoval = PendingRemoval(item: item, blocklist: false)
@@ -80,7 +172,6 @@ public struct ActivityScreen: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-        .navigationTitle("Activity")
         .sheet(item: $importing) { item in
             importView(for: item)
         }

@@ -40,6 +40,10 @@ public struct SonarrModule: ServiceModule {
         SonarrActivitySource(instance: instance, http: context.http, connections: context.connections)
     }
 
+    public func historySource(for instance: ServiceInstance, context: ServiceContext) -> (any HistorySource)? {
+        SonarrHistorySource(instance: instance, http: context.http, connections: context.connections)
+    }
+
     public func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String {
         try await SonarrClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey)).status().version
     }
@@ -83,7 +87,7 @@ struct SonarrDetailLoader: View {
         .task(id: instance) {
             do throws(APIError) {
                 let connection = try await context.connections.connection(for: instance)
-                session = SonarrSession(client: SonarrClient(http: context.http, connection: connection), connection: connection)
+                session = SonarrSession(client: SonarrClient(http: context.http, connection: connection), connection: connection, instance: instance)
             } catch {
                 self.error = error
             }
@@ -95,6 +99,8 @@ struct SonarrDetailLoader: View {
 struct SonarrSession {
     let client: SonarrClient
     let connection: Connection
+    /// The server this session talks to, for history items.
+    let instance: ServiceInstance
 }
 
 struct SeriesRoute: Hashable {
@@ -148,7 +154,7 @@ struct SonarrLibraryRoot: View {
             error = nil
             do throws(APIError) {
                 let connection = try await context.connections.connection(for: instance)
-                session = SonarrSession(client: SonarrClient(http: context.http, connection: connection), connection: connection)
+                session = SonarrSession(client: SonarrClient(http: context.http, connection: connection), connection: connection, instance: instance)
             } catch {
                 self.error = error
             }

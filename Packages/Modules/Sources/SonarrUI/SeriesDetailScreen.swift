@@ -20,6 +20,10 @@ struct SeriesDetailScreen: View {
     @State private var filesScope: FilesScope?
     @State private var renaming: RenameRequest?
     @State private var editing = false
+    @State private var history: ItemHistoryModel
+    @State private var selectedEvent: HistoryItem?
+    @State private var pendingFailure: HistoryItem?
+    @State private var episodeHistory: EpisodeHistoryRequest?
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -28,6 +32,7 @@ struct SeriesDetailScreen: View {
         self.onChange = onChange
         self.onDelete = onDelete
         _model = State(initialValue: SeriesDetailModel(seriesID: seriesID, client: session.client))
+        _history = State(initialValue: Self.historyModel(session: session) { (client: SonarrClient) async throws(APIError) -> [SonarrHistoryRecord] in try await client.history(seriesID: seriesID) })
     }
 
     var body: some View {
@@ -89,8 +94,16 @@ struct SeriesDetailScreen: View {
                                     Button("Interactive Search", systemImage: "list.bullet.rectangle") {
                                         releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: session.client, series: series, episode: episode))
                                     }
+                                    Button("History", systemImage: "clock.arrow.circlepath") {
+                                        let episodeID = episode.id
+                                        episodeHistory = EpisodeHistoryRequest(
+                                            id: episodeID,
+                                            title: episodeCode(episode),
+                                            model: Self.historyModel(session: session) { (client: SonarrClient) async throws(APIError) -> [SonarrHistoryRecord] in try await client.history(episodeID: episodeID) }
+                                        )
+                                    }
                                     if let fileID = episode.episodeFileId, let file = model.files[fileID] {
-                                        Button("File Details…", systemImage: "doc.text.magnifyingglass") {
+                                        Button("File Details", systemImage: "doc.text.magnifyingglass") {
                                             fileDetails = FileDetailsRequest(file: file, episodes: FileText.episodes(model.episodeNumbers(forFile: fileID)))
                                         }
                                     }
@@ -99,10 +112,27 @@ struct SeriesDetailScreen: View {
                         }
                     }
                 }
+
+                HistorySection(model: history, scope: .series, allTitle: "History", selected: $selectedEvent, pendingFailure: $pendingFailure)
             }
             .listStyle(.insetGrouped)
         }
-        .refreshable { await model.load() }
+        .refreshable {
+            await model.load()
+            await history.load()
+        }
+        .historyInteractions(selected: $selectedEvent, pendingFailure: $pendingFailure) { (item: HistoryItem) async throws(APIError) -> Void in
+            try await history.markFailed(item)
+        }
+        .sheet(item: $episodeHistory) { request in
+            NavigationStack {
+                ItemHistoryScreen(title: request.title, scope: .series, model: request.model)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { episodeHistory = nil } }
+                    }
+            }
+            .feedbackBanner()
+        }
         .navigationTitle(model.series.value?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -165,7 +195,21 @@ struct SeriesDetailScreen: View {
             guard case .idle = model.series else { return }
             await model.load()
             if let newest = model.seasonOrder.first { expanded = [newest] }
+            await history.load()
         }
+    }
+
+    /// A history model for this series or one of its episodes, from `fetch`.
+    private static func historyModel(
+        session: SonarrSession,
+        _ fetch: @escaping @Sendable (SonarrClient) async throws(APIError) -> [SonarrHistoryRecord]
+    ) -> ItemHistoryModel {
+        let client = session.client
+        let instance = session.instance
+        return ItemHistoryModel(
+            load: { () async throws(APIError) -> [HistoryItem] in SonarrHistory.items(try await fetch(client), instance: instance) },
+            markFailed: { (item: HistoryItem) async throws(APIError) -> Void in try await client.markHistoryFailed(id: item.serverID) }
+        )
     }
 
     private func header(_ series: Series) -> some View {
@@ -292,6 +336,12 @@ struct SeriesDetailScreen: View {
             if error != .cancelled { feedback.fail(error) }
         }
     }
+}
+
+private struct EpisodeHistoryRequest: Identifiable {
+    let id: Int
+    let title: String
+    let model: ItemHistoryModel
 }
 
 private struct FilesScope: Identifiable, Hashable {
