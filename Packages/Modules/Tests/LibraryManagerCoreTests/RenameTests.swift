@@ -14,6 +14,18 @@ import Testing
         #expect(radarr == [RenamePreview(id: 9, existingPath: "c.mkv", newPath: "d.mkv")])
     }
 
+    @Test func showsFileNamesWhenTheyChange() {
+        let names = RenamePreview(id: 1, existingPath: "Season 1/Old.mkv", newPath: "Season 1/New.mkv").displayNames
+        #expect(names.existing == "Old.mkv")
+        #expect(names.new == "New.mkv")
+    }
+
+    @Test func showsWholePathsWhenOnlyTheFolderChanges() {
+        let names = RenamePreview(id: 1, existingPath: "Season 1/Show.mkv", newPath: "Season 01/Show.mkv").displayNames
+        #expect(names.existing == "Season 1/Show.mkv")
+        #expect(names.new == "Season 01/Show.mkv")
+    }
+
     @Test func loadSelectsEveryPreview() async {
         let items = [preview(5), preview(4)]
         let model = RenameModel { () async throws(APIError) -> [RenamePreview] in items }
