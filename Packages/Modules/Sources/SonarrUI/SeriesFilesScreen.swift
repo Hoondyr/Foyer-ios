@@ -42,17 +42,25 @@ struct SeriesFilesScreen: View {
                     Button(model.selection.ids.count == all.count ? "Deselect All" : "Select All") {
                         if model.selection.ids.count == all.count { model.selection.ids = [] } else { model.selection.selectAll(all) }
                     }
-                    Button(model.selection.ids.isEmpty ? "Delete" : "Delete (\(model.selection.ids.count))", systemImage: "trash", role: .destructive) {
-                        bulkPrompt = FileDeletePrompt(files: selectedFiles)
-                    }
-                    .labelStyle(.titleOnly)
-                    .tint(.red)
-                    .disabled(model.selection.ids.isEmpty)
-                    .fileDeleteConfirmation($bulkPrompt) { ids in Task { await delete(ids) } }
                     Button("Done") { withAnimation { model.selection.end() } }
                 } else if !seasons.isEmpty {
                     Button("Select") { withAnimation { model.selection.isSelecting = true } }
                 }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            // A plain floating button: no bar behind it, so nothing blurs the tab bar.
+            if model.selection.isSelecting {
+                let count = model.selection.ids.count
+                Button(count == 0 ? "Select Files to Delete" : count == 1 ? "Delete 1 File" : "Delete \(count) Files", systemImage: "trash", role: .destructive) {
+                    bulkPrompt = FileDeletePrompt(files: selectedFiles)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.red)
+                .controlSize(.large)
+                .disabled(count == 0)
+                .fileDeleteConfirmation($bulkPrompt) { ids in Task { await delete(ids) } }
+                .padding(.bottom, 8)
             }
         }
         .sensoryFeedback(.success, trigger: successTick)
