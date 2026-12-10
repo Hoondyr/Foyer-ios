@@ -156,7 +156,7 @@ struct SeriesRow: View {
                 if let progress {
                     HStack(spacing: 8) {
                         ProgressView(value: Double(progress.files), total: Double(progress.total))
-                            .tint(progress.files >= progress.total ? .green : (series.monitored ? .blue : .gray))
+                            .tint(SeriesProgressKind(files: progress.files, total: progress.total, status: series.status, monitored: series.monitored).color)
                             .frame(maxWidth: 120)
                         Text("\(progress.files)/\(progress.total)")
                             .font(.caption)
@@ -171,5 +171,17 @@ struct SeriesRow: View {
                 .accessibilityLabel(series.monitored ? "Monitored" : "Not monitored")
         }
         .padding(.vertical, 2)
+    }
+}
+
+extension SeriesProgressKind {
+    /// The same colours as Sonarr's progress bars.
+    var color: Color {
+        switch self {
+        case .completeEnded: .green
+        case .completeContinuing: .blue
+        case .missing: .red
+        case .unmonitored: .orange
+        }
     }
 }

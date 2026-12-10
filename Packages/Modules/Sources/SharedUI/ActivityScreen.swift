@@ -224,7 +224,8 @@ extension ActivityStatus {
 
     var color: Color {
         switch self {
-        case .downloading: .blue
+        // Sonarr and Radarr show downloads in purple.
+        case .downloading: .purple
         case .queued, .paused, .unknown: .secondary
         case .importing, .completed: .green
         case .warning: .orange
