@@ -84,6 +84,12 @@ actor FakeSonarr: SonarrServicing {
         if let deleteFailure { throw deleteFailure }
         fileList.removeAll { ids.contains($0.id) }
     }
+    func updateEpisodeFiles(ids: [Int], with edit: FileEdit) async throws(APIError) {
+        try record("update-files/\(ids)")
+        if let deleteFailure { throw deleteFailure }
+    }
+    func qualities() async throws(APIError) -> [QualityOption] { try record("qualities"); return [] }
+    func languages() async throws(APIError) -> [LanguageOption] { try record("languages"); return [] }
 }
 
 func stats(files: Int, episodes: Int, size: Int64 = 0) -> SeriesStatistics {

@@ -83,6 +83,31 @@ import Testing
         #expect(model.selection.isSelecting)
     }
 
+    @Test func updateFilesReloadsAndEndsSelection() async {
+        let model = await loadedModel(files: [file(1, season: 1), file(2, season: 1)], episodes: [])
+        model.selection = FileSelection(isSelecting: true, ids: [1, 2])
+        let saved = await model.updateFiles(ids: [1, 2], with: FileEdit(releaseGroup: "NEW"))
+        #expect(saved)
+        let calls = await fake.calls
+        let index = calls.firstIndex(of: "update-files/[1, 2]")
+        #expect(index != nil)
+        #expect(calls[(index ?? 0)...].contains("files"))
+        #expect(!model.selection.isSelecting)
+    }
+
+    @Test func updateFailureKeepsSelectionAndReloads() async {
+        let model = await loadedModel(files: [file(1, season: 1)], episodes: [])
+        model.selection = FileSelection(isSelecting: true, ids: [1])
+        await fake.set(deleteFailure: .notFound)
+        let saved = await model.updateFiles(ids: [1], with: FileEdit(releaseGroup: "NEW"))
+        #expect(!saved)
+        #expect(model.lastActionError == .notFound)
+        #expect(model.selection.isSelecting)
+        let calls = await fake.calls
+        let index = calls.firstIndex(of: "update-files/[1]")
+        #expect(calls[(index ?? 0)...].contains("files"))
+    }
+
     @Test func reloadPrunesSelection() async {
         let model = await loadedModel(files: [file(5, season: 1), file(6, season: 1)], episodes: [])
         model.selection = FileSelection(isSelecting: true, ids: [5, 6])

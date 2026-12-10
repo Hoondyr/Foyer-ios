@@ -54,4 +54,12 @@ actor FakeRadarr: RadarrServicing {
         try record("delete-files/\(ids)")
         fileList.removeAll { ids.contains($0.id) }
     }
+    var updateFailure: APIError?
+    func set(updateFailure: APIError?) { self.updateFailure = updateFailure }
+    func updateMovieFiles(ids: [Int], with edit: FileEdit) async throws(APIError) {
+        try record("update-files/\(ids)")
+        if let updateFailure { throw updateFailure }
+    }
+    func qualities() async throws(APIError) -> [QualityOption] { try record("qualities"); return [] }
+    func languages() async throws(APIError) -> [LanguageOption] { try record("languages"); return [] }
 }

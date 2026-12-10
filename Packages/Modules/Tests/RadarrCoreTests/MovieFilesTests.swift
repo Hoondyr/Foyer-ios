@@ -57,4 +57,29 @@ import Testing
         #expect(model.files.count == 2)
         #expect(model.selection.ids == [70])
     }
+
+    @Test func updateFilesReloadsAndEndsSelection() async {
+        let model = await loadedModel()
+        model.selection = FileSelection(isSelecting: true, ids: [70, 71])
+        let saved = await model.updateFiles(ids: [70, 71], with: FileEdit(releaseGroup: "NEW"))
+        #expect(saved)
+        let calls = await fake.calls
+        let index = calls.firstIndex(of: "update-files/[70, 71]")
+        #expect(index != nil)
+        #expect(calls[(index ?? 0)...].contains("files/7"))
+        #expect(!model.selection.isSelecting)
+    }
+
+    @Test func updateFailureKeepsSelectionAndReloads() async {
+        let model = await loadedModel()
+        model.selection = FileSelection(isSelecting: true, ids: [70])
+        await fake.set(updateFailure: .notFound)
+        let saved = await model.updateFiles(ids: [70], with: FileEdit(releaseGroup: "NEW"))
+        #expect(!saved)
+        #expect(model.lastActionError == .notFound)
+        #expect(model.selection.isSelecting)
+        let calls = await fake.calls
+        let index = calls.firstIndex(of: "update-files/[70]")
+        #expect(calls[(index ?? 0)...].contains("files/7"))
+    }
 }
