@@ -71,4 +71,12 @@ func makeHistoryItem(_ instance: ServiceInstance, _ id: Int, daysAgo: Double, ev
         merge.append(HistoryPage(items: [first, second], totalRecords: 2), to: a.id, pageSize: 50)
         #expect(merge.visible.map(\.serverID) == [1, 2])
     }
+
+    @Test func overlappingPagesAreNotDuplicated() {
+        var merge = HistoryMerge()
+        merge.append(HistoryPage(items: [makeHistoryItem(a, 1, daysAgo: 1), makeHistoryItem(a, 2, daysAgo: 2)], totalRecords: 10), to: a.id, pageSize: 2)
+        // A new event pushed record 2 onto page 2.
+        merge.append(HistoryPage(items: [makeHistoryItem(a, 2, daysAgo: 2), makeHistoryItem(a, 3, daysAgo: 3)], totalRecords: 11), to: a.id, pageSize: 2)
+        #expect(merge.visible.map(\.serverID) == [1, 2, 3])
+    }
 }

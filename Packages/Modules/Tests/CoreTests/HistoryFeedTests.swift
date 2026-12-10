@@ -124,4 +124,49 @@ import Testing
         let stranger = makeHistoryItem(b, 9, daysAgo: 1)
         await #expect(throws: APIError.notFound) { try await feed.markFailed(stranger) }
     }
+
+    @Test func cancelledPageIsNotAFailure() async {
+        let (sourceA, sourceB) = sources()
+        let feed = HistoryFeed(sources: [sourceA, sourceB])
+        await feed.reload()
+        await sourceA.set(failure: .cancelled)
+        await feed.loadMore()
+        #expect(feed.failures.isEmpty)
+        #expect(feed.hasMore)
+        #expect(!feed.isLoadingMore)
+        await sourceA.set(failure: nil)
+        await feed.loadMore()
+        #expect(await sourceA.calls == ["page 1 all", "page 2 all", "page 2 all"])
+        #expect(feed.items.count == 6)
+    }
+
+    @Test func cancelledReloadIsNotAFailure() async {
+        let (sourceA, sourceB) = sources()
+        await sourceB.set(failure: .cancelled)
+        let feed = HistoryFeed(sources: [sourceA, sourceB])
+        await feed.reload()
+        #expect(feed.failures.isEmpty)
+    }
+
+    @Test func loadMoreDuringReloadSendsNothing() async {
+        let (sourceA, sourceB) = sources()
+        let feed = HistoryFeed(sources: [sourceA, sourceB])
+        await feed.reload()
+        await sourceA.set(holdPage: 1)
+        let reloading = Task { await feed.reload() }
+        await eventually { await sourceA.isHolding }
+        await feed.loadMore()
+        await sourceA.release()
+        await reloading.value
+        #expect(await sourceA.calls == ["page 1 all", "page 1 all"])
+    }
+
+    @Test func pageLoadsCountsEveryLoadMore() async {
+        let (sourceA, sourceB) = sources()
+        let feed = HistoryFeed(sources: [sourceA, sourceB])
+        await feed.reload()
+        #expect(feed.pageLoads == 0)
+        await feed.loadMore()
+        #expect(feed.pageLoads == 1)
+    }
 }
