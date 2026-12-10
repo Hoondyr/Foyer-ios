@@ -211,7 +211,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 4. Phase 2c: edit series or movie, tags, web UI links on Settings. **Done.**
 5. Phase 2d: mass editor. **Done** (plan `docs/superpowers/plans/2026-12-10-parity-2d-mass-editor.md`).
 6. **Polish pass 1**, right after 2d: fix every item marked "Fix" in the deferred-issues list that exists at that point. **Done** (plan `docs/superpowers/plans/2026-12-10-polish-pass-1.md`).
-7. Phase 3a: Activity switch and History, global and per item, plus mark as failed.
+7. Phase 3a: Activity switch and History, global and per item, plus mark as failed. **Planned, waiting for approval** (plan `docs/superpowers/plans/2026-12-10-parity-3a-history.md`).
 8. Phase 3b: Blocklist.
 9. Phase 3c: Missing.
 10. **Final polish pass**: fix the "Fix" items added since polish pass 1.
