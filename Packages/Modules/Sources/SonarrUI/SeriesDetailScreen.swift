@@ -165,7 +165,7 @@ struct SeriesDetailScreen: View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack(alignment: .bottomLeading) {
                 BackdropView(source: CoverImages.source(series.images, type: .fanart, connection: session.connection), height: 220)
-                    .overlay(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
+                    .overlay(LinearGradient(colors: [.black.opacity(0.2), .black.opacity(0.35), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
                 HStack(alignment: .bottom, spacing: 14) {
                     PosterView(source: CoverImages.source(series.images, type: .poster, connection: session.connection), width: 96)
                         .shadow(radius: 6)
@@ -174,6 +174,7 @@ struct SeriesDetailScreen: View {
                         Text(facts(series)).font(.subheadline).lineLimit(2)
                     }
                     .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
                 }
                 .padding(16)
             }
