@@ -32,11 +32,14 @@ public struct SelectableRow<Content: View>: View {
 /// The floating Edit and Delete buttons under a library in Select mode. No bar behind them.
 public struct BulkActionButtons<EditMenu: View>: View {
     let count: Int
+    let isRunning: Bool
     let delete: () -> Void
     let editMenu: EditMenu
 
-    public init(count: Int, delete: @escaping () -> Void, @ViewBuilder editMenu: () -> EditMenu) {
+    /// `isRunning` disables both buttons while a mass change is being sent.
+    public init(count: Int, isRunning: Bool = false, delete: @escaping () -> Void, @ViewBuilder editMenu: () -> EditMenu) {
         self.count = count
+        self.isRunning = isRunning
         self.delete = delete
         self.editMenu = editMenu()
     }
@@ -55,7 +58,7 @@ public struct BulkActionButtons<EditMenu: View>: View {
                 .tint(.red)
         }
         .controlSize(.large)
-        .disabled(count == 0)
+        .disabled(count == 0 || isRunning)
         .padding(.bottom, 8)
     }
 }
@@ -179,7 +182,7 @@ public struct BulkDeleteSheet: View {
     }
 
     private var prompt: MediaDeletePrompt? {
-        MediaDeletePrompt(titles: titles, noun: noun, nounPlural: nounPlural, deleteFiles: deleteFiles)
+        MediaDeletePrompt(titles: titles, nounPlural: nounPlural, deleteFiles: deleteFiles)
     }
 
     public var body: some View {
@@ -189,7 +192,7 @@ public struct BulkDeleteSheet: View {
                     Toggle("Delete Files", isOn: $deleteFiles)
                     Toggle("Add Import List Exclusion", isOn: $addExclusion)
                 } footer: {
-                    Text(deleteFiles ? "Files will be deleted from disk." : "Files stay on disk.")
+                    Text(prompt?.filesNote ?? "")
                 }
                 Section(titles.count == 1 ? noun.capitalized : "\(titles.count) \(nounPlural.capitalized)") {
                     ForEach(Array(titles.enumerated()), id: \.offset) { Text($0.element) }

@@ -110,7 +110,7 @@ struct MovieListScreen: View {
         }
         .safeAreaInset(edge: .bottom) {
             if model.selection.isSelecting {
-                BulkActionButtons(count: model.selection.ids.count, delete: { bulkSheet = .delete }) {
+                BulkActionButtons(count: model.selection.ids.count, isRunning: model.isBulkRunning, delete: { bulkSheet = .delete }) {
                     Button("Monitor", systemImage: "bookmark") { applyEdit(MovieBulkEdit(monitored: true)) }
                     Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(MovieBulkEdit(monitored: false)) }
                     Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
@@ -177,7 +177,10 @@ struct MovieListScreen: View {
                     feedback.succeed(count == 1 ? "Deleted 1 movie" : "Deleted \(count) movies")
                     return true
                 }
-                if let error = model.lastActionError { model.lastActionError = nil; feedback.fail(error) }
+                if let error = model.lastActionError {
+                    model.lastActionError = nil
+                    if error != .cancelled { feedback.fail(error) }
+                }
                 return false
             }
         }

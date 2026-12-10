@@ -8,24 +8,17 @@ public enum TagMode: String, CaseIterable, Sendable {
     public var title: String { rawValue.capitalized }
 }
 
-/// The confirmation before series or movies are deleted from the library. It names up to three
-/// and says whether their files go too.
+/// The wording of the delete sheet for series or movies: its title, and whether their files go too.
 public struct MediaDeletePrompt: Hashable, Sendable {
     public let title: String
-    public let message: String
+    public let filesNote: String
 
-    static let listedLimit = 3
-
-    public init?(titles: [String], noun: String, nounPlural: String, deleteFiles: Bool) {
+    public init?(titles: [String], nounPlural: String, deleteFiles: Bool) {
         guard let first = titles.first else { return nil }
         title = titles.count == 1 ? "Delete \(first)?" : "Delete \(titles.count) \(nounPlural)?"
-        var names = titles.prefix(Self.listedLimit).joined(separator: ", ")
-        if titles.count > Self.listedLimit { names += " and \(titles.count - Self.listedLimit) more" }
-        let files = deleteFiles
+        filesNote = deleteFiles
             ? (titles.count == 1 ? "Its files will be deleted from disk." : "Their files will be deleted from disk.")
             : "Files stay on disk."
-        message = names + "\n\n" + files
-        _ = noun
     }
 }
 

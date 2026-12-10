@@ -13,6 +13,8 @@ public final class MovieLibraryModel {
     public var lastActionError: APIError?
     /// Select mode for the mass editor.
     public var selection = FileSelection()
+    /// True while a mass edit or delete is being sent and the list reloads.
+    public private(set) var isBulkRunning = false
 
     @ObservationIgnored public let client: any RadarrServicing
     @ObservationIgnored private let writes = SerialQueue()
@@ -63,8 +65,12 @@ public final class MovieLibraryModel {
     }
 
     private func bulk(_ call: (_ ids: [Int]) async throws(APIError) -> Void) async -> Bool {
+        // One mass change at a time: a second one could land first and undo the first.
+        guard !isBulkRunning else { return false }
         let ids = selection.ids.sorted()
         guard !ids.isEmpty else { return true }
+        isBulkRunning = true
+        defer { isBulkRunning = false }
         do throws(APIError) {
             try await call(ids)
         } catch {

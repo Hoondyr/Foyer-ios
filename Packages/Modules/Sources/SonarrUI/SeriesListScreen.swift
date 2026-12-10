@@ -115,7 +115,7 @@ struct SeriesListScreen: View {
         }
         .safeAreaInset(edge: .bottom) {
             if model.selection.isSelecting {
-                BulkActionButtons(count: model.selection.ids.count, delete: { bulkSheet = .delete }) {
+                BulkActionButtons(count: model.selection.ids.count, isRunning: model.isBulkRunning, delete: { bulkSheet = .delete }) {
                     Button("Monitor", systemImage: "bookmark") { applyEdit(SeriesBulkEdit(monitored: true)) }
                     Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(SeriesBulkEdit(monitored: false)) }
                     Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
@@ -184,7 +184,10 @@ struct SeriesListScreen: View {
                     feedback.succeed("Deleted \(count) series")
                     return true
                 }
-                if let error = model.lastActionError { model.lastActionError = nil; feedback.fail(error) }
+                if let error = model.lastActionError {
+                    model.lastActionError = nil
+                    if error != .cancelled { feedback.fail(error) }
+                }
                 return false
             }
         }
