@@ -86,6 +86,8 @@ public struct FileEditForm: View {
                     }
                 }
             }
+            // The app's banner sits under this sheet, so the form shows its own for save errors.
+            .feedbackBanner()
             .task {
                 async let qualities: Void = lists.loadQualities()
                 async let languages: Void = lists.loadLanguages()

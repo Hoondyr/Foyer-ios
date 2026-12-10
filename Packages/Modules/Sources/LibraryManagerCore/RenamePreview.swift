@@ -14,6 +14,13 @@ public struct RenamePreview: Decodable, Identifiable, Hashable, Sendable {
         self.newPath = newPath
     }
 
+    /// What the sheet shows: the file names, or the whole paths when only the folder changes.
+    public var displayNames: (existing: String, new: String) {
+        let existingName = existingPath.split(separator: "/").last.map(String.init) ?? existingPath
+        let newName = newPath.split(separator: "/").last.map(String.init) ?? newPath
+        return existingName == newName ? (existingPath, newPath) : (existingName, newName)
+    }
+
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = try c.decodeIfPresent(Int.self, forKey: .episodeFileId) ?? c.decodeIfPresent(Int.self, forKey: .movieFileId) else {

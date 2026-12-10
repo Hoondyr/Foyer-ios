@@ -37,11 +37,11 @@ public struct RenameFilesSheet: View {
                                 .font(.title3)
                                 .foregroundStyle(model.selected.contains(preview.id) ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(name(preview.existingPath))
+                                Text(preview.displayNames.existing)
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                                     .strikethrough()
-                                Text(name(preview.newPath))
+                                Text(preview.displayNames.new)
                                     .font(.callout)
                                     .foregroundStyle(.primary)
                             }
@@ -73,9 +73,5 @@ public struct RenameFilesSheet: View {
                 await model.load()
             }
         }
-    }
-
-    private func name(_ path: String) -> String {
-        path.split(separator: "/").last.map(String.init) ?? path
     }
 }
