@@ -1,6 +1,6 @@
 # Parity Phase 2b: Edit Files, Rename, Refresh & Scan Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Edit a file's quality, languages, release group and (Sonarr) release type, one file or many at once; preview and rename files; and run Refresh & Scan from the series and movie screens.
 
@@ -46,7 +46,7 @@
 
 Rules: a draft field starts at the value every file shares, else `nil` (shown as "Unchanged"). `edit(...)` includes a field only when it differs from its starting value and is non-nil. `releaseGroup` is trimmed; an empty string is a real change (clears the group). `apply` sets `file["quality"]["quality"] = option.raw` (revision untouched), `file["languages"] = [{id,name}]`, `file["releaseGroup"]`, `file["releaseType"] = rawValue`, and nothing else.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```swift
 // MediaFileTests
@@ -68,10 +68,10 @@ Rules: a draft field starts at the value every file shares, else `nil` (shown as
 @Test func languagesWrittenAsIdAndName()               // apply languages [LanguageOption(1,"English")] → [{"id":1,"name":"English"}]
 ```
 
-- [ ] **Step 2: Push the tests-only commit; CI fails on missing `qualityID`, `FileEdit`, `FileEditDraft`.**
-- [ ] **Step 3: Implement `MediaFile.qualityID`/`languageIDs`, `FileEdit`, `FileEditDraft` in the files above.**
-- [ ] **Step 4: Push; CI green.**
-- [ ] **Step 5: Commit** — `feat: file edit model (draft, changed fields only, applied to the server's JSON)`
+- [x] **Step 2: Push the tests-only commit; CI fails on missing `qualityID`, `FileEdit`, `FileEditDraft`.**
+- [x] **Step 3: Implement `MediaFile.qualityID`/`languageIDs`, `FileEdit`, `FileEditDraft` in the files above.**
+- [x] **Step 4: Push; CI green.**
+- [x] **Step 5: Commit** — `feat: file edit model (draft, changed fields only, applied to the server's JSON)`
 
 ### Task 2: Saving edits through the clients, and the shared picker source
 
@@ -91,7 +91,7 @@ Rules: a draft field starts at the value every file shares, else `nil` (shown as
   - `SonarrServicing` and `RadarrServicing` refine `QualityLanguageSource`; add `updateEpisodeFiles(ids: [Int], with: FileEdit)` / `updateMovieFiles(ids: [Int], with: FileEdit)`.
   - `SeriesDetailModel.updateFiles(ids: [Int], with: FileEdit) async -> Bool` and `MovieDetailModel.updateFiles(ids:with:) async -> Bool`: same shape as `deleteFiles` — on failure set `lastActionError`, reload, return false; on success end selection, reload, return true.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```swift
 // FileUpdateTests (StubURLProtocol)
@@ -106,10 +106,10 @@ Rules: a draft field starts at the value every file shares, else `nil` (shown as
 @Test func updateFailureKeepsSelectionAndReloads()   // returns false, lastActionError set, files reloaded
 ```
 
-- [ ] **Step 2: Push the tests-only commit; CI fails on the missing API.**
-- [ ] **Step 3: Implement as in Interfaces.** Fakes record `"update-files/\(ids)"`, return `[]` for `qualities()`/`languages()`.
-- [ ] **Step 4: Push; CI green.**
-- [ ] **Step 5: Commit** — `feat: save file edits with the server's own JSON (GET by ids, PUT bulk)`
+- [x] **Step 2: Push the tests-only commit; CI fails on the missing API.**
+- [x] **Step 3: Implement as in Interfaces.** Fakes record `"update-files/\(ids)"`, return `[]` for `qualities()`/`languages()`.
+- [x] **Step 4: Push; CI green.**
+- [x] **Step 5: Commit** — `feat: save file edits with the server's own JSON (GET by ids, PUT bulk)`
 
 ### Task 3: Rename and refresh in the clients, models and banner words
 
@@ -137,7 +137,7 @@ Exact words (label = series or movie title):
 | failed(m) | `Rename failed: m` (failure) | `Refresh failed: m` (failure) |
 | stillRunning | `Still renaming files for X on the server` | `Still refreshing X on the server` |
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```swift
 @Test func decodesSonarrAndRadarrPreviews()          // {"episodeFileId":4,...} and {"movieFileId":9,...} → ids 4 and 9
@@ -153,10 +153,10 @@ Exact words (label = series or movie title):
 @Test func refreshSendsCommand()                      // RefreshSeries seriesId 1 / RefreshMovie movieIds [7]
 ```
 
-- [ ] **Step 2: Push the tests-only commit; CI fails on missing types.**
-- [ ] **Step 3: Implement.** Make `search` call `command` with words built from `SearchFeedback` so there is one runner (search behaviour and texts unchanged; its existing tests must stay green).
-- [ ] **Step 4: Push; CI green.**
-- [ ] **Step 5: Commit** — `feat: rename preview and rename/refresh commands with banner words`
+- [x] **Step 2: Push the tests-only commit; CI fails on missing types.**
+- [x] **Step 3: Implement.** Make `search` call `command` with words built from `SearchFeedback` so there is one runner (search behaviour and texts unchanged; its existing tests must stay green).
+- [x] **Step 4: Push; CI green.**
+- [x] **Step 5: Commit** — `feat: rename preview and rename/refresh commands with banner words`
 
 ### Task 4: Edit File form
 
@@ -177,9 +177,9 @@ Wiring (no new tests; the behaviour under it is tested in Tasks 1–2, and CI mu
 - Movie Files section: the same "Edit" in each file's context menu; in Select mode an "Edit N Files" button next to the existing delete action.
 - Success haptic and banner: `feedback.succeed("Saved N files")` / `"Saved file"`; failure: `feedback.fail(error)` from the model's `lastActionError`.
 
-- [ ] **Step 1: Move the pickers onto `QualityLanguageData`; manual import still builds and its tests pass.**
-- [ ] **Step 2: Build `FileEditForm` and wire it; push; CI green (build + full suite).**
-- [ ] **Step 3: Commit** — `feat: Edit File form for one or many files, reusing the import pickers`
+- [x] **Step 1: Move the pickers onto `QualityLanguageData`; manual import still builds and its tests pass.**
+- [x] **Step 2: Build `FileEditForm` and wire it; push; CI green (build + full suite).**
+- [x] **Step 3: Commit** — `feat: Edit File form for one or many files, reusing the import pickers`
 
 ### Task 5: Rename and Refresh & Scan screens
 
@@ -196,10 +196,10 @@ Wiring:
 - Refresh & Scan: `feedback.command(.refresh(title), start: refreshSeries/refreshMovie, status: commandStatus)`, then `await model.load()` whatever the outcome. Pull-to-refresh stays a plain reload.
 - Rename: the sheet's button dismisses the sheet, runs `feedback.command(.rename(title), start: renameFiles(...fileIDs:), status:)`, then reloads the screen.
 
-- [ ] **Step 1: Build the sheet and the menu items; push; CI green.**
-- [ ] **Step 2: Commit** — `feat: Rename Files preview and Refresh & Scan on series and movies`
+- [x] **Step 1: Build the sheet and the menu items; push; CI green.**
+- [x] **Step 2: Commit** — `feat: Rename Files preview and Refresh & Scan on series and movies`
 
 ### Finish
 
-- [ ] Final whole-branch review (opus, code-reviewer.md, review package, this Review Focus). Re-grade; Critical/Important fixed RED→GREEN; minors deferred.
-- [ ] Tick this plan, fast-forward `main`, dispatch a build, copy the plan to `/mnt/project-files/foyer/`.
+- [x] Final whole-branch review (opus, code-reviewer.md, review package, this Review Focus). Re-grade; Critical/Important fixed RED→GREEN; minors deferred.
+- [x] Tick this plan, fast-forward `main`, dispatch a build, copy the plan to `/mnt/project-files/foyer/`.
