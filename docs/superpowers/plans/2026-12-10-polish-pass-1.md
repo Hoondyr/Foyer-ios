@@ -1,6 +1,6 @@
 # Polish Pass 1 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Fix every item marked "Fix" in `/mnt/project-files/foyer/deferred-issues.md` (phases 2a to 2d) before History, Blocklist and Missing start.
 
@@ -49,13 +49,13 @@ Purely visual fixes are SwiftUI changes, checked by the CI build.
 **Interfaces:**
 - Produces: `FileText.quality(_:)` returns `qualityName` alone when it is "Unknown". `FileText.detailRows(_:)` no longer has "Custom Formats" or "Score" rows; the details screen's chips section already shows both.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `unknownQualityHasNoRevision`: a file with `qualityName: "Unknown"` and `FileRevision(version: 2)` → `FileText.quality(file) == "Unknown"`. Same for `isRepack: true`.
   - Change the existing row-order test (line 74): with formats `["x265", "NTb"]` and score 307, the first rows are `["Path", "Relative Path", "Size", "Added", "Quality", "Release Type"]`, and no label is "Custom Formats" or "Score". Delete the two `rows.first { … }` value checks for those labels.
-- [ ] **Step 2:** Push. Expect CI to fail on these tests only.
-- [ ] **Step 3: Implement.** In `quality`, return `file.qualityName` early when it equals "Unknown". Remove the two rows from `detailRows`.
-- [ ] **Step 4: #3, visual.** In `FileFormatChips`, give each chip `Text` `.lineLimit(1)` and `.truncationMode(.tail)`. In `ChipFlow`, measure each subview with `sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))` and place it at that width, so a chip never passes the card edge. Ledger a `Ruling:` that #3 is checked by the build only.
-- [ ] **Step 5:** Push. Expect CI to be green. Commit: `fix: unknown quality without revision, no duplicate custom formats, chips stay inside the card`.
+- [x] **Step 2:** Push. Expect CI to fail on these tests only.
+- [x] **Step 3: Implement.** In `quality`, return `file.qualityName` early when it equals "Unknown". Remove the two rows from `detailRows`.
+- [x] **Step 4: #3, visual.** In `FileFormatChips`, give each chip `Text` `.lineLimit(1)` and `.truncationMode(.tail)`. In `ChipFlow`, measure each subview with `sizeThatFits(ProposedViewSize(width: maxWidth, height: nil))` and place it at that width, so a chip never passes the card edge. Ledger a `Ruling:` that #3 is checked by the build only.
+- [x] **Step 5:** Push. Expect CI to be green. Commit: `fix: unknown quality without revision, no duplicate custom formats, chips stay inside the card`.
 
 ### Task 2: Select mode and errors on the file screens (#1, #2)
 
@@ -66,13 +66,13 @@ Purely visual fixes are SwiftUI changes, checked by the CI build.
 **Interfaces:**
 - Produces: after `load()`, `MovieDetailModel` ends Select mode when fewer than 2 files remain (the screen only offers Select for 2 or more). `SeriesDetailModel` ends it when no files remain.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `selectModeEndsWhenOneFileLeft` (Radarr): start Select mode with 2 files and select one. Reload with the fake returning 1 file. Expect `selection.isSelecting == false` and `selection.ids.isEmpty`.
   - `selectModeEndsWhenNoFilesLeft` (Sonarr): same, with 0 files after the reload.
-- [ ] **Step 2:** Push. Expect CI to fail on these tests only.
-- [ ] **Step 3: Implement.** After `selection.prune(…)` in each `load()`, call `selection.end()` under the condition above.
-- [ ] **Step 4: #2, visual.** In `SeriesFilesScreen`, `.refreshable` shows a failed load: after `await model.load()`, if `model.series` is `.failed(error, _)` and the error isn't `.cancelled`, call `feedback.fail(error)`. Ledger a `Ruling:` that #2 is checked by the build only.
-- [ ] **Step 5:** Push. Expect CI to be green. Commit: `fix: file Select mode ends when too few files remain; Files screen shows refresh errors`.
+- [x] **Step 2:** Push. Expect CI to fail on these tests only.
+- [x] **Step 3: Implement.** After `selection.prune(…)` in each `load()`, call `selection.end()` under the condition above.
+- [x] **Step 4: #2, visual.** In `SeriesFilesScreen`, `.refreshable` shows a failed load: after `await model.load()`, if `model.series` is `.failed(error, _)` and the error isn't `.cancelled`, call `feedback.fail(error)`. Ledger a `Ruling:` that #2 is checked by the build only.
+- [x] **Step 5:** Push. Expect CI to be green. Commit: `fix: file Select mode ends when too few files remain; Files screen shows refresh errors`.
 
 ### Task 3: File edit form (#8, #9, #14, #18 for this form)
 
@@ -87,19 +87,19 @@ Purely visual fixes are SwiftUI changes, checked by the CI build.
   - `FileEditDraft.reset(_ field: Field)`: puts the field back where it started, which is `nil` ("Unchanged") when the files differ.
   - `LanguageOption.forFiles(_ all: [LanguageOption]) -> [LanguageOption]`: drops Radarr's special ids `-1` (Any) and `-2` (Original).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `resetReturnsFieldToUnchanged`: two files with different release groups. Set `releaseGroup = ""`, so `isChanged(.releaseGroup)` is true and `edit(…).releaseGroup == ""`. Call `reset(.releaseGroup)`. Expect `releaseGroup == nil`, `isChanged(.releaseGroup) == false`, and `edit(…).isEmpty`.
   - `resetQualityRestoresSharedValue`: two files that share quality 7. Set it to 9, reset it, and expect `qualityID == 7` and an empty edit.
   - `fileLanguagesDropAnyAndOriginal`: given ids `[-2, -1, 1, 2]`, `forFiles` returns ids `[1, 2]`.
-- [ ] **Step 2:** Push. Expect CI to fail on these tests only.
-- [ ] **Step 3: Implement** the three members above.
-- [ ] **Step 4: Wire the form (visual).**
+- [x] **Step 2:** Push. Expect CI to fail on these tests only.
+- [x] **Step 3: Implement** the three members above.
+- [x] **Step 4: Wire the form (visual).**
   - Each section whose field `isChanged` shows a plain "Reset" button that calls `reset`. This applies whether one file or many are open.
   - The language picker in this form lists `LanguageOption.forFiles(...)`. Manual import keeps the full list.
   - `.interactiveDismissDisabled(!edit.isEmpty || isSaving)` (#9), as Edit Series already does.
   - The Save button sets `isSaving = true` in its action, before starting the `Task` (#18), so a second tap finds it disabled.
   - Ledger a `Ruling:` that the wiring is checked by the build only.
-- [ ] **Step 5:** Push. Expect CI to be green. Commit: `fix: file edit fields can reset to Unchanged, no Any/Original languages, no lost edits on swipe, no double save`.
+- [x] **Step 5:** Push. Expect CI to be green. Commit: `fix: file edit fields can reset to Unchanged, no Any/Original languages, no lost edits on swipe, no double save`.
 
 ### Task 4: Edit Series and Edit Movie lists (#16, #17, #18, #19)
 
@@ -125,19 +125,19 @@ Purely visual fixes are SwiftUI changes, checked by the CI build.
   ```
   When `load()` gets the tag list, it keeps any tag already in `tags` that the list lacks. Each tag id appears once.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `oneFailingListKeepsTheOthers`: the tags loader throws `.server(status: 500, message: nil)`. After `load()`, `profiles` and `roots` are filled, `tags` is empty, and `error == .server(status: 500, message: nil)`.
   - `createdTagIsNotListedTwice`: call `added(MediaTag(id: 9, label: "new"))`, then `load()` with a tags loader that returns ids `[1, 9]`. Expect `tags.map(\.id).sorted() == [1, 9]`. Calling `added` again for id 9 leaves the count at 2.
   - `cancelledLoadIsNotAnError`: one loader throws `.cancelled`, and `error` stays nil.
-- [ ] **Step 2:** Push. Expect CI to fail on these tests only.
-- [ ] **Step 3: Implement** `MediaEditLists`.
-- [ ] **Step 4: Wire the forms (visual).**
+- [x] **Step 2:** Push. Expect CI to fail on these tests only.
+- [x] **Step 3: Implement** `MediaEditLists`.
+- [x] **Step 4: Wire the forms (visual).**
   - Both forms hold `@State var lists: MediaEditLists` in place of their three arrays and `loadLists()`. They load in `.task`, and if `lists.error` is set they call `feedback.fail` once.
   - `TagPicker` keeps its `Binding<[MediaTag]>` and appends only an id that isn't listed yet.
   - Save in `MediaEditSheet` sets `isSaving = true` in the button action before the `Task`, and before showing the move dialog (#18).
   - Move the stray comment "The loaded profiles, or the series' own until they arrive…" in `SeriesEditForm.swift` down onto `profileOptions` (#19).
   - Ledger a `Ruling:` for the visual parts.
-- [ ] **Step 5:** Push. Expect CI to be green. Commit: `fix: edit forms load each list on its own, list a new tag once, and save once`.
+- [x] **Step 5:** Push. Expect CI to be green. Commit: `fix: edit forms load each list on its own, list a new tag once, and save once`.
 
 ### Task 5: Mass editor follow-ups (#22, #23, #24, #25)
 
@@ -151,27 +151,33 @@ Purely visual fixes are SwiftUI changes, checked by the CI build.
   - `MediaDeletePrompt(titles:nounPlural:deleteFiles:)` keeps only `title`, which is what `BulkDeleteSheet` uses. Drop `noun` and `message`.
   - The fakes gain an optional `editGate` hook (an async closure awaited inside `editSeries` / `editMovies`), so a test can hold a call open.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `secondBulkWhileRunningSendsNothing` (both apps): hold the first `bulkEdit(monitored: true)` open with the gate. While it is held, expect `isBulkRunning == true`. A second `bulkEdit(monitored: false)` returns false, and the fake records only one edit. Release the gate, and expect `isBulkRunning == false`.
   - `editFailureReloads` (both apps), for #25: the edit throws. Expect the fake to record a reload (a second library fetch in `calls`) and the selection to stay.
   - `selectAllKeepsHiddenPick` (both apps), for #25: pick an item, then search so it is hidden, then `selectAllVisible()`. Expect the hidden id to still be in `selection.ids`, along with every visible id.
   - Update the `MediaDeletePrompt` tests to the new initializer. Keep the existing title assertions.
-- [ ] **Step 2:** Push. Expect CI to fail on the new tests (and to fail compiling on the prompt change).
-- [ ] **Step 3: Implement** `isBulkRunning`, the gate hook and the prompt change.
-- [ ] **Step 4: Wire (visual).**
+- [x] **Step 2:** Push. Expect CI to fail on the new tests (and to fail compiling on the prompt change).
+- [x] **Step 3: Implement** `isBulkRunning`, the gate hook and the prompt change.
+- [x] **Step 4: Wire (visual).**
   - `BulkActionButtons` takes `isRunning` and disables both buttons while it is true.
   - The delete paths in both list screens skip `.cancelled` before calling `feedback.fail`, as `applyEdit` already does (#23).
   - Ledger a `Ruling:` for the visual parts.
-- [ ] **Step 5:** Push. Expect CI to be green. Commit: `fix: one mass edit at a time, no failure banner for a cancelled delete, tidy delete prompt, more mass editor tests`.
+- [x] **Step 5:** Push. Expect CI to be green. Commit: `fix: one mass edit at a time, no failure banner for a cancelled delete, tidy delete prompt, more mass editor tests`.
 
 ### Task 6: Records and finish
-- [ ] In `deferred-issues.md`:
+- [x] In `deferred-issues.md`:
   - Mark every fixed item "Fixed in polish pass 1".
   - Re-label #10 and #11 as in Scope.
   - Update the totals.
-- [ ] In the spec, mark Delivery step 6 done and add any new decision to "Decisions made while building".
-- [ ] Final whole-branch review: an opus reviewer with code-reviewer.md and this Review Focus. Re-grade the findings, fix Important ones RED→GREEN, and add the minors to `deferred-issues.md`.
-- [ ] Tick this plan, fast-forward main, dispatch a build, and copy the plan to `/mnt/project-files/foyer/`.
+- [x] In the spec, mark Delivery step 6 done and add any new decision to "Decisions made while building".
+- [x] Final whole-branch review: an opus reviewer with code-reviewer.md and this Review Focus. Re-grade the findings, fix Important ones RED→GREEN, and add the minors to `deferred-issues.md`.
+- [x] Tick this plan, fast-forward main, dispatch a build, and copy the plan to `/mnt/project-files/foyer/`.
+
+### Decisions made while building
+- GREEN and the next task's RED were first pushed together to save CI time. That stopped after RED tests for new types failed at compile and hid the GREEN result.
+- `MediaDeletePrompt` keeps a tested `filesNote`, which the delete sheet's footer uses, instead of losing its file wording.
+- The Edit File form's first section holds two fields, so its buttons read "Reset Quality" and "Reset Languages".
+- Five review minors went to deferred-issues.md (#26 to #30) for the final polish pass.
 
 ### Next
 Phase 3a (Activity switch and History) in a fresh thread, working from the spec's Delivery section and this repo's CLAUDE.md.
