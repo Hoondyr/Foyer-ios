@@ -25,7 +25,7 @@ struct MovieEditForm: View {
     }
 
     var body: some View {
-        MediaEditSheet(title: "Edit Movie", hasChanges: !draft.isEmpty, pathChanged: draft.pathChanged, save: { await save(draft, $0) }) {
+        MediaEditSheet(title: "Edit Movie", hasChanges: !draft.isEmpty && hasFolder, pathChanged: draft.pathChanged, save: { await save(draft, $0) }) {
             Section {
                 Toggle("Monitored", isOn: $draft.monitored)
                 Picker("Minimum Availability", selection: $draft.minimumAvailability) {
@@ -49,6 +49,9 @@ struct MovieEditForm: View {
         }
         .task { await loadLists() }
     }
+
+    /// A cleared folder name would point the path at its root folder, so Save waits for one.
+    private var hasFolder: Bool { FolderPath.split(draft.path, roots: roots.map(\.path)).isComplete }
 
     private var profileOptions: [QualityProfile] {
         profiles.isEmpty ? [QualityProfile(id: draft.qualityProfileID, name: "Current")] : profiles

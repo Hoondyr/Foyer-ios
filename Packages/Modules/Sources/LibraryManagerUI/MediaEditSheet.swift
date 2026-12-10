@@ -141,6 +141,8 @@ public struct TagPicker: View {
         }
         .navigationTitle("Tags")
         .navigationBarTitleDisplayMode(.inline)
+        // The form's banner is off screen while this page is pushed.
+        .feedbackBanner()
     }
 
     private func add() async {

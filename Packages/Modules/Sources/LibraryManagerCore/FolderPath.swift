@@ -27,9 +27,18 @@ public struct FolderPath: Equatable, Sendable {
     /// Root and folder joined once with the root's separator: `\` for a Windows root, `/` otherwise.
     public var joined: String {
         let base = Self.trimmed(root)
-        let separator = base.contains("\\") && !base.contains("/") ? "\\" : "/"
+        let separator = Self.isWindows(base) ? "\\" : "/"
         let name = folder.trimmingCharacters(in: CharacterSet(charactersIn: "/\\"))
         return base + separator + name
+    }
+
+    /// Whether the folder name is filled in, so the path names a folder of its own.
+    public var isComplete: Bool { !folder.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// A Windows root: it uses backslashes, or it's a bare drive such as `D:`.
+    private static func isWindows(_ root: String) -> Bool {
+        if root.contains("\\") && !root.contains("/") { return true }
+        return root.wholeMatch(of: /[A-Za-z]:/) != nil
     }
 
     private static func isSeparator(_ character: Character) -> Bool { character == "/" || character == "\\" }
