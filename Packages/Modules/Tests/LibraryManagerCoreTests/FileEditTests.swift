@@ -101,4 +101,42 @@ import Testing
         let result = FileEdit(releaseType: .seasonPack).apply(to: try json(#"{"id":4}"#))
         #expect(result["releaseType"] == .string("seasonPack"))
     }
+
+    @Test func resetReturnsFieldToUnchanged() {
+        var draft = FileEditDraft(files: [file(1, group: "A"), file(2, group: "B")])
+        draft.releaseGroup = ""
+        #expect(draft.isChanged(.releaseGroup))
+        #expect(draft.edit(qualities: qualities, languages: languages).releaseGroup == "")
+        draft.reset(.releaseGroup)
+        #expect(draft.releaseGroup == nil)
+        #expect(!draft.isChanged(.releaseGroup))
+        #expect(draft.edit(qualities: qualities, languages: languages).isEmpty)
+    }
+
+    @Test func resetQualityRestoresSharedValue() {
+        var draft = FileEditDraft(files: [file(1, quality: 7), file(2, quality: 7)])
+        draft.qualityID = 3
+        #expect(draft.isChanged(.quality))
+        draft.reset(.quality)
+        #expect(draft.qualityID == 7)
+        #expect(!draft.isChanged(.quality))
+        #expect(draft.edit(qualities: qualities, languages: languages).isEmpty)
+    }
+
+    @Test func resetLanguagesAndReleaseType() {
+        var draft = FileEditDraft(files: [file(1, languages: [1]), file(2, languages: [8], type: .seasonPack)])
+        draft.languageIDs = [1]
+        draft.releaseType = .multiEpisode
+        #expect(draft.isChanged(.languages) && draft.isChanged(.releaseType))
+        draft.reset(.languages)
+        draft.reset(.releaseType)
+        #expect(draft.languageIDs == nil && draft.releaseType == nil)
+        #expect(draft.edit(qualities: qualities, languages: languages).isEmpty)
+    }
+
+    @Test func fileLanguagesDropAnyAndOriginal() {
+        let all = [LanguageOption(id: -2, name: "Original"), LanguageOption(id: -1, name: "Any"),
+                   LanguageOption(id: 1, name: "English"), LanguageOption(id: 2, name: "French")]
+        #expect(LanguageOption.forFiles(all).map(\.id) == [1, 2])
+    }
 }
