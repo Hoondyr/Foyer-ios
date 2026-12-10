@@ -94,6 +94,10 @@ actor FakeSonarr: SonarrServicing {
     func updateSeries(id: Int, _ draft: SeriesEditDraft, moveFiles: Bool) async throws(APIError) { try record("update-series/\(id)/\(moveFiles)") }
     func tags() async throws(APIError) -> [MediaTag] { try record("tags"); return [] }
     func createTag(label: String) async throws(APIError) -> MediaTag { try record("create-tag/\(label)"); return MediaTag(id: 99, label: label) }
+    func editSeries(ids: [Int], _ edit: SeriesBulkEdit) async throws(APIError) { try record("edit-series/\(ids)") }
+    func deleteSeries(ids: [Int], deleteFiles: Bool, addImportListExclusion: Bool) async throws(APIError) {
+        try record("delete-series/\(ids)/\(deleteFiles)/\(addImportListExclusion)")
+    }
     func qualities() async throws(APIError) -> [QualityOption] { try record("qualities"); return [] }
     func languages() async throws(APIError) -> [LanguageOption] { try record("languages"); return [] }
 }
