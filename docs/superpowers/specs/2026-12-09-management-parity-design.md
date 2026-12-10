@@ -204,13 +204,13 @@ The person dropped this on 2026-12-09. Naming, media management and root folders
 - Fields that differ by version are read leniently, and absent ones are hidden.
 
 ## Delivery
-Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-10:
+Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-10 (next up: Phase 3a):
 1. Phase 1: fallback URLs. **Done.**
 2. Phase 2a: file cards, Files screen and section, file details, delete. **Done.**
 3. Phase 2b: edit file, rename, refresh & scan. **Done.**
 4. Phase 2c: edit series or movie, tags, web UI links on Settings. **Done.**
-5. Phase 2d: mass editor. **In progress** (plan `docs/superpowers/plans/2026-12-10-parity-2d-mass-editor.md`).
-6. **Polish pass 1**, right after 2d: fix every item marked "Fix" in the deferred-issues list that exists at that point. It gets its own short plan.
+5. Phase 2d: mass editor. **Done** (plan `docs/superpowers/plans/2026-12-10-parity-2d-mass-editor.md`).
+6. **Polish pass 1**, right after 2d: fix every item marked "Fix" in the deferred-issues list that exists at that point. **Done** (plan `docs/superpowers/plans/2026-12-10-polish-pass-1.md`).
 7. Phase 3a: Activity switch and History, global and per item, plus mark as failed.
 8. Phase 3b: Blocklist.
 9. Phase 3c: Missing.
@@ -303,6 +303,12 @@ These record what was actually built or agreed after the design above. Where the
 
 **Adding series and movies**
 - "Start Search Now" is off by default (changed by the person after 2d).
+
+**Polish pass 1**
+- File cards and File Details: a file of unknown quality reads just "Unknown". Custom formats and the score show only as chips, not again as rows. Long format chips truncate inside the card.
+- Edit File: each changed field has a Reset button back to where it started ("Unchanged" when the files differ). The language list leaves out Radarr's "Any" and "Original". A swipe down can't throw away an edit.
+- Edit Series and Edit Movie load profiles, root folders and tags each on their own, so one failing list doesn't empty the others.
+- Save buttons and the mass editor ignore a second tap while a change is being sent.
 
 **Process**
 - Deferred review findings live in `/mnt/project-files/foyer/deferred-issues.md`, labelled "Fix" or "Not worth fixing". A polish pass after 2d and a final polish pass at the end fix the "Fix" items.
