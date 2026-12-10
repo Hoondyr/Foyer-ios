@@ -9,17 +9,29 @@ extension FeedbackCenter {
         start: () async throws(APIError) -> Int?,
         status: @escaping @Sendable (Int) async throws(APIError) -> CommandStatus
     ) async {
-        begin(SearchFeedback.working(for: label))
+        await command(.search(label), start: start, status: status)
+    }
+
+    /// Starts a server command and follows it until it ends, updating the banner.
+    /// Returns whether the command was started, so the caller knows to reload.
+    @discardableResult
+    public func command(
+        _ words: CommandFeedback,
+        start: () async throws(APIError) -> Int?,
+        status: @escaping @Sendable (Int) async throws(APIError) -> CommandStatus
+    ) async -> Bool {
+        begin(words.working)
         let id: Int?
         do throws(APIError) {
             id = try await start()
         } catch {
             fail(error)
-            return
+            return false
         }
         var outcome: CommandOutcome?
         if let id { outcome = await CommandTracker().wait(for: id, status: status) }
-        let result = SearchFeedback.result(outcome, for: label)
+        let result = words.result(outcome)
         if result.isFailure { fail(result.text) } else { succeed(result.text) }
+        return true
     }
 }

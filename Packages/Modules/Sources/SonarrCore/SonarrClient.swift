@@ -28,6 +28,11 @@ public protocol SonarrServicing: QualityLanguageSource {
     func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
     func deleteEpisodeFiles(ids: [Int]) async throws(APIError)
+    func renamePreview(seriesID: Int) async throws(APIError) -> [RenamePreview]
+    /// Starts the RenameFiles command and returns its id. Sends nothing for no files.
+    func renameFiles(seriesID: Int, fileIDs: [Int]) async throws(APIError) -> Int?
+    /// Starts RefreshSeries (refresh and rescan) and returns its id.
+    func refreshSeries(id: Int) async throws(APIError) -> Int?
     func updateEpisodeFiles(ids: [Int], with edit: FileEdit) async throws(APIError)
 }
 
@@ -66,6 +71,21 @@ public struct SonarrClient: SonarrServicing {
 
     public func qualities() async throws(APIError) -> [QualityOption] { try await send(ManagerAPI.qualityDefinitions()) }
     public func languages() async throws(APIError) -> [LanguageOption] { try await send(ManagerAPI.languages()) }
+
+    public func renamePreview(seriesID: Int) async throws(APIError) -> [RenamePreview] {
+        try await send(.json(.get, "api/v3/rename", query: [URLQueryItem(name: "seriesId", value: "\(seriesID)")]))
+    }
+
+    public func renameFiles(seriesID: Int, fileIDs: [Int]) async throws(APIError) -> Int? {
+        guard !fileIDs.isEmpty else { return nil }
+        return try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object([
+            "name": .string("RenameFiles"), "seriesId": .number(Double(seriesID)), "files": .array(fileIDs.map { .number(Double($0)) }),
+        ]))))
+    }
+
+    public func refreshSeries(id: Int) async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("RefreshSeries"), "seriesId": .number(Double(id))]))))
+    }
 
     public func deleteEpisodeFiles(ids: [Int]) async throws(APIError) {
         try await http.deleteFiles(.episodeFile, ids: ids, on: connection)

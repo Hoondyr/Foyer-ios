@@ -22,6 +22,11 @@ public protocol RadarrServicing: QualityLanguageSource {
     func movieFiles(movieID: Int) async throws(APIError) -> [MovieFile]
     func extraFiles(movieID: Int) async throws(APIError) -> [ExtraFile]
     func deleteMovieFiles(ids: [Int]) async throws(APIError)
+    func renamePreview(movieID: Int) async throws(APIError) -> [RenamePreview]
+    /// Starts the RenameFiles command and returns its id. Sends nothing for no files.
+    func renameFiles(movieID: Int, fileIDs: [Int]) async throws(APIError) -> Int?
+    /// Starts RefreshMovie (refresh and rescan) and returns its id.
+    func refreshMovie(id: Int) async throws(APIError) -> Int?
     func updateMovieFiles(ids: [Int], with edit: FileEdit) async throws(APIError)
 }
 
@@ -56,6 +61,21 @@ public struct RadarrClient: RadarrServicing {
 
     public func qualities() async throws(APIError) -> [QualityOption] { try await send(ManagerAPI.qualityDefinitions()) }
     public func languages() async throws(APIError) -> [LanguageOption] { try await send(ManagerAPI.languages()) }
+
+    public func renamePreview(movieID: Int) async throws(APIError) -> [RenamePreview] {
+        try await send(.json(.get, "api/v3/rename", query: [URLQueryItem(name: "movieId", value: "\(movieID)")]))
+    }
+
+    public func renameFiles(movieID: Int, fileIDs: [Int]) async throws(APIError) -> Int? {
+        guard !fileIDs.isEmpty else { return nil }
+        return try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object([
+            "name": .string("RenameFiles"), "movieId": .number(Double(movieID)), "files": .array(fileIDs.map { .number(Double($0)) }),
+        ]))))
+    }
+
+    public func refreshMovie(id: Int) async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("RefreshMovie"), "movieIds": .array([.number(Double(id))])]))))
+    }
 
     public func deleteMovieFiles(ids: [Int]) async throws(APIError) {
         try await http.deleteFiles(.movieFile, ids: ids, on: connection)
