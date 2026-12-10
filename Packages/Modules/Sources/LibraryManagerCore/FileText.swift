@@ -13,6 +13,8 @@ public struct FileDetailRow: Hashable, Sendable {
 /// The text file cards and File Details show. Missing values are skipped, never shown as blanks.
 public enum FileText {
     public static func quality(_ file: MediaFile) -> String {
+        // A revision on a quality the server couldn't tell says nothing useful.
+        if file.qualityName == "Unknown" { return file.qualityName }
         if file.revision.isRepack { return "\(file.qualityName) · Repack" }
         if file.revision.version > 1 { return "\(file.qualityName) · Proper" }
         return file.qualityName
@@ -71,8 +73,6 @@ public enum FileText {
             ("Size", file.size > 0 ? file.size.formatted(.byteCount(style: .file)) : nil),
             ("Added", file.dateAdded.map { $0.formatted(date: .abbreviated, time: .shortened) }),
             ("Quality", quality(file)),
-            ("Custom Formats", file.customFormats.isEmpty ? nil : file.customFormats.joined(separator: ", ")),
-            ("Score", showsScore(file) ? score(file.customFormatScore) : nil),
             ("Release Type", file.releaseType?.title),
             ("Languages", file.languages.isEmpty ? nil : file.languages.joined(separator: ", ")),
             ("Release Group", file.releaseGroup),
