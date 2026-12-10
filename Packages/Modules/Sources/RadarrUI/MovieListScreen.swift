@@ -16,6 +16,9 @@ struct MovieListScreen: View {
     @Environment(FeedbackCenter.self) private var feedback
     @State private var showAdd = false
     @State private var justAdded: MovieRoute?
+    @State private var bulkSheet: MovieBulkSheet?
+    @State private var pendingRoot: String?
+    @State private var askMove = false
 
     init(session: RadarrSession) {
         self.session = session
@@ -25,6 +28,11 @@ struct MovieListScreen: View {
     var body: some View {
         LoadableView(model.state, isEmpty: { $0.isEmpty }, emptyTitle: "No Movies", emptySystemImage: "film", retry: { await model.load() }) { _ in
             List(model.visible) { movie in
+                if model.selection.isSelecting {
+                    SelectableRow(isSelected: model.selection.ids.contains(movie.id), toggle: { model.selection.toggle(movie.id) }) {
+                        MovieRow(movie: movie, connection: session.connection)
+                    }
+                } else {
                 NavigationLink(value: MovieRoute(id: movie.id)) {
                     MovieRow(movie: movie, connection: session.connection)
                 }
@@ -44,6 +52,7 @@ struct MovieListScreen: View {
                         overview: movie.overview,
                         poster: CoverImages.source(movie.images, type: .poster, connection: session.connection)
                     )
+                }
                 }
             }
             .listStyle(.plain)
@@ -71,8 +80,21 @@ struct MovieListScreen: View {
             }
         }
         .toolbar {
+            if model.selection.isSelecting {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    let allShown = model.visible.allSatisfy { model.selection.ids.contains($0.id) } && !model.visible.isEmpty
+                    Button(allShown ? "Deselect All" : "Select All") {
+                        if allShown { model.selection.ids.subtract(model.visible.map(\.id)) } else { model.selectAllVisible() }
+                    }
+                    Button("Done") { withAnimation { model.selection.end() } }
+                }
+            } else {
             ToolbarItem(placement: .primaryAction) {
                 Button("Add Movie", systemImage: "plus") { showAdd = true }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Select") { withAnimation { model.selection.isSelecting = true } }
+                    .disabled(model.visible.isEmpty)
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu("Sort and Filter", systemImage: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
@@ -84,6 +106,27 @@ struct MovieListScreen: View {
                     }
                 }
             }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if model.selection.isSelecting {
+                BulkActionButtons(count: model.selection.ids.count, delete: { bulkSheet = .delete }) {
+                    Button("Monitor", systemImage: "bookmark") { applyEdit(MovieBulkEdit(monitored: true)) }
+                    Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(MovieBulkEdit(monitored: false)) }
+                    Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
+                    Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
+                    Button("Tags", systemImage: "tag") { bulkSheet = .tags }
+                    Button("Minimum Availability", systemImage: "calendar") { bulkSheet = .availability }
+                }
+            }
+        }
+        .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
+            bulkSheetView(sheet)
+        }
+        .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+            Button("Move") { if let root = pendingRoot { applyEdit(MovieBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
+            Button("Don't Move") { if let root = pendingRoot { applyEdit(MovieBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
+            Button("Cancel", role: .cancel) { pendingRoot = nil }
         }
         .confirmationDialog(
             "Delete \(pendingDelete?.title ?? "movie")?",
@@ -103,6 +146,53 @@ struct MovieListScreen: View {
         .onChange(of: sort) { model.sort = sort }
         .task {
             if case .idle = model.state { await model.load() }
+        }
+    }
+
+    @ViewBuilder
+    private func bulkSheetView(_ sheet: MovieBulkSheet) -> some View {
+        let client = session.client
+        switch sheet {
+        case .profile:
+            BulkChoiceSheet(title: "Quality Profile", load: { () async throws(APIError) -> [QualityProfile] in try await client.qualityProfiles() }, label: \.name) {
+                applyEdit(MovieBulkEdit(qualityProfileID: $0.id))
+            }
+        case .rootFolder:
+            BulkChoiceSheet(title: "Root Folder", load: { () async throws(APIError) -> [String] in try await client.rootFolders().map(\.path) }, label: { $0 }) {
+                pendingRoot = $0
+            }
+        case .availability:
+            BulkChoiceSheet(title: "Minimum Availability", options: MinimumAvailability.allCases, label: \.label) {
+                applyEdit(MovieBulkEdit(minimumAvailability: $0))
+            }
+        case .tags:
+            BulkTagsSheet(source: client) { tags, mode in applyEdit(MovieBulkEdit(tags: tags, applyTags: mode)) }
+        case .delete:
+            BulkDeleteSheet(titles: model.selectedMovies.map(\.title), noun: "movie", nounPlural: "movies") { files, exclude in
+                let count = model.selection.ids.count
+                model.lastActionError = nil
+                if await model.bulkDelete(deleteFiles: files, addImportExclusion: exclude) {
+                    feedback.succeed(count == 1 ? "Deleted 1 movie" : "Deleted \(count) movies")
+                    return true
+                }
+                if let error = model.lastActionError { model.lastActionError = nil; feedback.fail(error) }
+                return false
+            }
+        }
+    }
+
+    /// Applies one change to every selected movie and reports it in the banner.
+    private func applyEdit(_ edit: MovieBulkEdit) {
+        let count = model.selection.ids.count
+        Task {
+            feedback.tap()
+            model.lastActionError = nil
+            if await model.bulkEdit(edit) {
+                feedback.succeed(count == 1 ? "Updated 1 movie" : "Updated \(count) movies")
+            } else if let error = model.lastActionError {
+                model.lastActionError = nil
+                if error != .cancelled { feedback.fail(error) }
+            }
         }
     }
 
@@ -166,4 +256,10 @@ struct MovieFileStatus: View {
             Text("Not released").foregroundStyle(.secondary)
         }
     }
+}
+
+/// The sheets the mass editor opens.
+enum MovieBulkSheet: String, Identifiable {
+    case profile, rootFolder, availability, tags, delete
+    var id: String { rawValue }
 }

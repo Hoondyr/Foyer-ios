@@ -16,6 +16,9 @@ struct SeriesListScreen: View {
     @Environment(FeedbackCenter.self) private var feedback
     @State private var showAdd = false
     @State private var justAdded: SeriesRoute?
+    @State private var bulkSheet: SeriesBulkSheet?
+    @State private var pendingRoot: String?
+    @State private var askMove = false
 
     init(session: SonarrSession) {
         self.session = session
@@ -25,6 +28,11 @@ struct SeriesListScreen: View {
     var body: some View {
         LoadableView(model.state, isEmpty: { $0.isEmpty }, emptyTitle: "No Series", emptySystemImage: "tv", retry: { await model.load() }) { _ in
             List(model.visible) { series in
+                if model.selection.isSelecting {
+                    SelectableRow(isSelected: model.selection.ids.contains(series.id), toggle: { model.selection.toggle(series.id) }) {
+                        SeriesRow(series: series, connection: session.connection)
+                    }
+                } else {
                 NavigationLink(value: SeriesRoute(id: series.id)) {
                     SeriesRow(series: series, connection: session.connection)
                 }
@@ -44,6 +52,7 @@ struct SeriesListScreen: View {
                         overview: series.overview,
                         poster: CoverImages.source(series.images, type: .poster, connection: session.connection)
                     )
+                }
                 }
             }
             .listStyle(.plain)
@@ -76,8 +85,21 @@ struct SeriesListScreen: View {
             }
         }
         .toolbar {
+            if model.selection.isSelecting {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    let allShown = model.visible.allSatisfy { model.selection.ids.contains($0.id) } && !model.visible.isEmpty
+                    Button(allShown ? "Deselect All" : "Select All") {
+                        if allShown { model.selection.ids.subtract(model.visible.map(\.id)) } else { model.selectAllVisible() }
+                    }
+                    Button("Done") { withAnimation { model.selection.end() } }
+                }
+            } else {
             ToolbarItem(placement: .primaryAction) {
                 Button("Add Series", systemImage: "plus") { showAdd = true }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Select") { withAnimation { model.selection.isSelecting = true } }
+                    .disabled(model.visible.isEmpty)
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu("Sort and Filter", systemImage: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
@@ -89,6 +111,31 @@ struct SeriesListScreen: View {
                     }
                 }
             }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if model.selection.isSelecting {
+                BulkActionButtons(count: model.selection.ids.count, delete: { bulkSheet = .delete }) {
+                    Button("Monitor", systemImage: "bookmark") { applyEdit(SeriesBulkEdit(monitored: true)) }
+                    Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(SeriesBulkEdit(monitored: false)) }
+                    Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
+                    Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
+                    Button("Tags", systemImage: "tag") { bulkSheet = .tags }
+                    Button("Series Type", systemImage: "list.number") { bulkSheet = .seriesType }
+                    Menu("Season Folders", systemImage: "folder.badge.gearshape") {
+                        Button("On") { applyEdit(SeriesBulkEdit(seasonFolder: true)) }
+                        Button("Off") { applyEdit(SeriesBulkEdit(seasonFolder: false)) }
+                    }
+                }
+            }
+        }
+        .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
+            bulkSheetView(sheet)
+        }
+        .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+            Button("Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
+            Button("Don't Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
+            Button("Cancel", role: .cancel) { pendingRoot = nil }
         }
         .confirmationDialog(
             "Delete \(pendingDelete?.title ?? "series")?",
@@ -108,6 +155,51 @@ struct SeriesListScreen: View {
         .onChange(of: sort) { model.sort = sort }
         .task {
             if case .idle = model.state { await model.load() }
+        }
+    }
+
+    @ViewBuilder
+    private func bulkSheetView(_ sheet: SeriesBulkSheet) -> some View {
+        let client = session.client
+        switch sheet {
+        case .profile:
+            BulkChoiceSheet(title: "Quality Profile", load: { () async throws(APIError) -> [QualityProfile] in try await client.qualityProfiles() }, label: \.name) {
+                applyEdit(SeriesBulkEdit(qualityProfileID: $0.id))
+            }
+        case .rootFolder:
+            BulkChoiceSheet(title: "Root Folder", load: { () async throws(APIError) -> [String] in try await client.rootFolders().map(\.path) }, label: { $0 }) {
+                pendingRoot = $0
+            }
+        case .seriesType:
+            BulkChoiceSheet(title: "Series Type", options: SeriesType.allCases, label: \.title) { applyEdit(SeriesBulkEdit(seriesType: $0)) }
+        case .tags:
+            BulkTagsSheet(source: client) { tags, mode in applyEdit(SeriesBulkEdit(tags: tags, applyTags: mode)) }
+        case .delete:
+            BulkDeleteSheet(titles: model.selectedSeries.map(\.title), noun: "series", nounPlural: "series") { files, exclude in
+                let count = model.selection.ids.count
+                model.lastActionError = nil
+                if await model.bulkDelete(deleteFiles: files, addImportListExclusion: exclude) {
+                    feedback.succeed("Deleted \(count) series")
+                    return true
+                }
+                if let error = model.lastActionError { model.lastActionError = nil; feedback.fail(error) }
+                return false
+            }
+        }
+    }
+
+    /// Applies one change to every selected series and reports it in the banner.
+    private func applyEdit(_ edit: SeriesBulkEdit) {
+        let count = model.selection.ids.count
+        Task {
+            feedback.tap()
+            model.lastActionError = nil
+            if await model.bulkEdit(edit) {
+                feedback.succeed("Updated \(count) series")
+            } else if let error = model.lastActionError {
+                model.lastActionError = nil
+                if error != .cancelled { feedback.fail(error) }
+            }
         }
     }
 
@@ -184,4 +276,10 @@ extension SeriesProgressKind {
         case .unmonitored: .orange
         }
     }
+}
+
+/// The sheets the mass editor opens.
+enum SeriesBulkSheet: String, Identifiable {
+    case profile, rootFolder, seriesType, tags, delete
+    var id: String { rawValue }
 }
