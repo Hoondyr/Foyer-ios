@@ -84,7 +84,7 @@
     - `var hasMore: Bool`: any lane has more.
     - `var lanesToLoad: [UUID]`: lanes with `hasMore` whose oldest date equals `cutoff`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `HistoryEventTests`: `mapsEveryServerValue` (each string above → its case, both apps' names), `missingFromDiskIsFileMissing`, `unknownValueIsUnknown` (`"somethingNew"` → `.unknown`), `onlyGrabsCanBeMarkedFailed` (over `HistoryEvent.allCases`, only `.grabbed` can), `labels` (exact strings above).
   - `HistoryMergeTests` with a helper `item(_ instance: UUID, _ id: Int, daysAgo: Int)`:
     - `visibleStopsAtSlowestSource`: A gets items 0…1 days ago with `totalRecords` 100, B gets items 0…30 days ago with total 2. `visible` holds every A item and only B items newer than A's oldest; `cutoff` is A's oldest.
@@ -94,9 +94,9 @@
     - `stopPagingDropsCutoff`: `stopPaging(A)` → `cutoff` nil, all B items visible.
     - `tiesOrderById`: two items with the same date sort by `id`.
 
-- [ ] **Step 2: Push and confirm the tests fail on CI** (missing types). Commit `test: history event mapping and multi-server merge (RED)`.
-- [ ] **Step 3: Implement the types in the two files above.**
-- [ ] **Step 4: Push and confirm CI passes the new tests.** Commit `feat: history items and merging across servers`.
+- [x] **Step 2: Push and confirm the tests fail on CI** (missing types). Commit `test: history event mapping and multi-server merge (RED)`.
+- [x] **Step 3: Implement the types in the two files above.**
+- [x] **Step 4: Push and confirm CI passes the new tests.** Commit `feat: history items and merging across servers`.
 
 ### Task 2: History feed and per-item history models
 
@@ -121,12 +121,12 @@
     - `private(set) var state: Loadable<[HistoryItem]>` (sorted newest first), `var preview: [HistoryItem]` (first 5), `var hasMoreThanPreview: Bool` (count > 5).
     - `func load() async` (keeps the previous value while loading and on failure, `.restoring` when cancelled, like `SeriesDetailModel.load`), `func markFailed(_ item:) async throws(APIError)` then `load()`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `HistoryFeedTests`: `reloadMergesNewestFirst`; `loadMoreFetchesOnlyTheLimitingSource` (recorded calls show page 2 asked only of the limiting source); `failingSourceStopsPagingOthersContinue` (B fails on page 1: `failures` names B, A still pages); `staleLoadMoreIsDropped` (hold A's page 2, call `reload()` with a new filter, release: `items` hold only the reload's items); `filterIsPassedToSources`; `secondLoadMoreWhileLoadingSendsNothing`; `markFailedCallsItsSourceThenReloads`; `markFailedUnknownInstanceThrowsNotFound`.
   - `ItemHistoryModelTests`: `sortsNewestFirstAndPreviewsFive` (7 items → `preview.count == 5`, `hasMoreThanPreview`); `failedLoadKeepsPrevious`; `markFailedReloads`.
-- [ ] **Step 2: Push and confirm RED.** Commit `test: history feed paging, stale pages, failures, item history (RED)`.
-- [ ] **Step 3: Implement both models.**
-- [ ] **Step 4: Push and confirm green.** Commit `feat: history feed and per-item history model`.
+- [x] **Step 2: Push and confirm RED.** Commit `test: history feed paging, stale pages, failures, item history (RED)`.
+- [x] **Step 3: Implement both models.**
+- [x] **Step 4: Push and confirm green.** Commit `feat: history feed and per-item history model`.
 
 ### Task 3: Shared arr history decoding and details
 
@@ -148,10 +148,10 @@
   - `public func historyItem(_ fields: HistoryFields, instance: ServiceInstance, mediaTitle: String, episode: String?, mediaID: Int?) -> HistoryItem` (builds the id, event from `eventType` + `data["reason"]`, details and source).
   - `ManagerAPI.markHistoryFailed(id: Int) -> Endpoint<EmptyResponse>`: `POST api/v3/history/failed/{id}`.
 
-- [ ] **Step 1: Write the failing tests:** `decodesPagedRecords`, `decodesGrabFields`, `decodesSparseRecord` (no quality → nil, null data dropped, unknown event decodes), `rowsOrderAndLabels` (exact label list for the grab fixture; no `ageHours`), `clientTypeHiddenWhenNameKnown`, `unknownKeysHumanised`, `sizeIsFormatted` (value equals `Int64(…).formatted(.byteCount(style: .file))`), `sourceIsIndexerForGrabsClientOtherwise`, `markFailedEndpoint` (method and path).
-- [ ] **Step 2: Push, RED.** Commit `test: shared history decoding and details rows (RED)`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push, green.** Commit `feat: shared history decoding, details rows, mark-failed endpoint`.
+- [x] **Step 1: Write the failing tests:** `decodesPagedRecords`, `decodesGrabFields`, `decodesSparseRecord` (no quality → nil, null data dropped, unknown event decodes), `rowsOrderAndLabels` (exact label list for the grab fixture; no `ageHours`), `clientTypeHiddenWhenNameKnown`, `unknownKeysHumanised`, `sizeIsFormatted` (value equals `Int64(…).formatted(.byteCount(style: .file))`), `sourceIsIndexerForGrabsClientOtherwise`, `markFailedEndpoint` (method and path).
+- [x] **Step 2: Push, RED.** Commit `test: shared history decoding and details rows (RED)`.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Push, green.** Commit `feat: shared history decoding, details rows, mark-failed endpoint`.
 
 ### Task 4: Sonarr history
 
@@ -169,10 +169,10 @@
   - `public enum SonarrHistory { static func eventTypes(_ filter: HistoryFilter) -> [Int]; static func items(_ records: [SonarrHistoryRecord], instance: ServiceInstance) -> [HistoryItem] }`. `mediaTitle` is the series title or "Unknown Series"; `episode` uses the existing `episodeLabel`.
   - `public struct SonarrHistorySource: HistorySource` (same init shape as `SonarrActivitySource`). `markFailed` throws `.notFound` without a request when the item isn't from this instance or `!item.event.canMarkFailed`.
 
-- [ ] **Step 1: Write the failing tests:** `historyQuery` (exact query items for page 2, filter Failed → `eventType=4`, include flags, sort), `allFilterSendsNoEventType`, `filterInts` (every filter → 1,3,4,5,6,7), `seriesHistoryQuery`, `episodeHistoryQuery`, `mapsFixture` (titles, episode label, quality, source, `.fileMissing`), `recordWithoutSeriesShowsUnknownSeries`, `unknownEventStillShows`, `markFailedPosts` (path `api/v3/history/failed/12`), `markFailedRefusesNonGrab` (no request recorded).
-- [ ] **Step 2: Push, RED.** Commit `test: Sonarr history (RED)`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push, green.** Commit `feat: Sonarr history source and client calls`.
+- [x] **Step 1: Write the failing tests:** `historyQuery` (exact query items for page 2, filter Failed → `eventType=4`, include flags, sort), `allFilterSendsNoEventType`, `filterInts` (every filter → 1,3,4,5,6,7), `seriesHistoryQuery`, `episodeHistoryQuery`, `mapsFixture` (titles, episode label, quality, source, `.fileMissing`), `recordWithoutSeriesShowsUnknownSeries`, `unknownEventStillShows`, `markFailedPosts` (path `api/v3/history/failed/12`), `markFailedRefusesNonGrab` (no request recorded).
+- [x] **Step 2: Push, RED.** Commit `test: Sonarr history (RED)`.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Push, green.** Commit `feat: Sonarr history source and client calls`.
 
 ### Task 5: Radarr history
 
@@ -184,10 +184,10 @@ Same shape as Task 4, in `RadarrCore` (`RadarrModels.swift`, `RadarrClient.swift
 - `RadarrHistory.eventTypes` → 1, 3, 4, 6, 8, 9. `mediaTitle` "Dune (2021)", or the title alone without a year, or "Unknown Movie". `episode` is nil.
 - `RadarrHistorySource: HistorySource`.
 
-- [ ] **Step 1: Failing tests:** `historyQuery` (`includeMovie=true`), `filterInts`, `movieHistoryQuery`, `mapsFixture`, `movieWithoutYear`, `markFailedPosts`, `markFailedRefusesNonGrab`.
-- [ ] **Step 2: Push, RED.** Commit `test: Radarr history (RED)`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push, green.** Commit `feat: Radarr history source and client calls`.
+- [x] **Step 1: Failing tests:** `historyQuery` (`includeMovie=true`), `filterInts`, `movieHistoryQuery`, `mapsFixture`, `movieWithoutYear`, `markFailedPosts`, `markFailedRefusesNonGrab`.
+- [x] **Step 2: Push, RED.** Commit `test: Radarr history (RED)`.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Push, green.** Commit `feat: Radarr history source and client calls`.
 
 ### Task 6: Activity switch and the History list
 
@@ -214,8 +214,8 @@ Same shape as Task 4, in `RadarrCore` (`RadarrModels.swift`, `RadarrClient.swift
 - Tap a row → `HistoryDetailSheet`. Long-press on a grab → "Mark as Failed" (and "Copy Release Name" on every row). Mark as Failed goes through `feedback.run("Marking as failed", success: "Marked as failed")`, then the feed reloads.
 - Event symbols: grabbed `arrow.down.circle`, imported `tray.and.arrow.down`, downloadFailed `exclamationmark.circle`, fileDeleted `trash`, fileMissing `questionmark.folder`, fileRenamed `pencil`, ignored `nosign`, unknown `questionmark.circle`. Colour `.secondary` for all, `.red` for Download Failed.
 
-- [ ] **Step 1: Implement the views and hook.** No logic beyond Tasks 1–5, so no new test.
-- [ ] **Step 2: Push and confirm the CI build and tests pass.** Commit `feat: Activity Queue | History switch with filter and event details`.
+- [x] **Step 1: Implement the views and hook.** No logic beyond Tasks 1–5, so no new test.
+- [x] **Step 2: Push and confirm the CI build and tests pass.** Commit `feat: Activity Queue | History switch with filter and event details`.
 
 ### Task 7: History on the series, episode and movie screens
 
@@ -232,10 +232,13 @@ Same shape as Task 4, in `RadarrCore` (`RadarrModels.swift`, `RadarrClient.swift
 - Tap and long-press work as in Activity. After Mark as Failed the section reloads.
 - Episode long-press "History" (icon `clock.arrow.circlepath`) opens a sheet with `ItemHistoryScreen` for that episode (`scope: .series`), titled with the episode code.
 
-- [ ] **Step 1: Implement.**
-- [ ] **Step 2: Push and confirm CI green.** Commit `feat: History on series, episode and movie screens`.
+- [x] **Step 1: Implement.**
+- [x] **Step 2: Push and confirm CI green.** Commit `feat: History on series, episode and movie screens`.
 
 ### Task 8: Review, docs and handoff
-- [ ] **Step 1:** Final whole-branch review (superpowers:requesting-code-review). Fix what matters; add the rest to `/mnt/project-files/foyer/deferred-issues.md` under "Phase 3a: history", each labelled "Fix" or "Not worth fixing".
-- [ ] **Step 2:** Update the spec: Delivery step 7 **Done**, and a "History (3a)" block in "Decisions made while building" with every decision from this plan's "Decisions taken" plus any made while building. Tick this plan. Copy the spec and this plan to `/mnt/project-files/foyer/`.
-- [ ] **Step 3:** Fast-forward `main` to the branch once its CI is green (no manual run), and report the build to test.
+- [x] **Step 1:** Final whole-branch review (superpowers:requesting-code-review). Fix what matters; add the rest to `/mnt/project-files/foyer/deferred-issues.md` under "Phase 3a: history", each labelled "Fix" or "Not worth fixing".
+- [x] **Step 2:** Update the spec: Delivery step 7 **Done**, and a "History (3a)" block in "Decisions made while building" with every decision from this plan's "Decisions taken" plus any made while building. Tick this plan. Copy the spec and this plan to `/mnt/project-files/foyer/`.
+- [x] **Step 3:** Fast-forward `main` to the branch once its CI is green (no manual run), and report the build to test.
+
+## Built
+Done on 2026-12-10 on `feat/history`. The final review found four issues, all fixed with tests: a cancelled load counted as a server failure, duplicate rows when pages overlap, a History section stuck loading after the screen was left mid-load, and a load-more starting during a reload. Its minor findings are deferred issues 31 to 36.

@@ -205,14 +205,14 @@ The person dropped this on 2026-12-09. Naming, media management and root folders
 - Fields that differ by version are read leniently, and absent ones are hidden.
 
 ## Delivery
-Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-10 (next up: Phase 3a):
+Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-10 (next up: Phase 3c, Missing):
 1. Phase 1: fallback URLs. **Done.**
 2. Phase 2a: file cards, Files screen and section, file details, delete. **Done.**
 3. Phase 2b: edit file, rename, refresh & scan. **Done.**
 4. Phase 2c: edit series or movie, tags, web UI links on Settings. **Done.**
 5. Phase 2d: mass editor. **Done** (plan `docs/superpowers/plans/2026-12-10-parity-2d-mass-editor.md`).
 6. **Polish pass 1**, right after 2d: fix every item marked "Fix" in the deferred-issues list that exists at that point. **Done** (plan `docs/superpowers/plans/2026-12-10-polish-pass-1.md`).
-7. Phase 3a: Activity switch and History, global and per item, plus mark as failed. **Approved 2026-12-10, in progress** (plan `docs/superpowers/plans/2026-12-10-parity-3a-history.md`).
+7. Phase 3a: Activity switch and History, global and per item, plus mark as failed. **Done** (plan `docs/superpowers/plans/2026-12-10-parity-3a-history.md`).
 8. ~~Phase 3b: Blocklist.~~ **Dropped by the person** on 2026-12-10; the web UI covers it.
 9. Phase 3c: Missing.
 10. **Final polish pass**: fix the "Fix" items added since polish pass 1.
@@ -318,4 +318,10 @@ These record what was actually built or agreed after the design above. Where the
 
 **History (3a)**
 - Blocklist is dropped entirely (the person, 2026-12-10). Activity's switch is just Queue | History, and there is no Phase 3b. Missing is next after 3a.
+- History pages each server on its own, 50 at a time, and shows items only down to where every server with more pages has loaded, so a later page never slots in above rows already shown. A record that moves to the next page because a new event arrived isn't shown twice.
+- A load cut short by leaving the screen isn't treated as a server failure: that server keeps paging. A server that really fails while paging stops paging until the next pull to refresh, and is named in the banner.
+- Activity: a segmented Queue | History switch under the title, remembered. History has a filter menu (All, Grabbed, Imported, Failed, Deleted, Renamed, Ignored), remembered, with a filled icon when not All.
+- Rows show the event, date, series or movie (Activity only), episode, release name, and quality · source (indexer for grabs, download client otherwise). Tapping opens every field the server keeps; long-press has Copy Release Name and, on grabs, Mark as Failed.
+- Mark as Failed asks first: "The release is blocklisted so it won't be grabbed again. Sonarr then searches for another if Redownload Failed is on."
+- Series and movie screens end with a History section (latest 5, Show All). Episode rows have History in their long-press menu, opening a sheet.
 - The plan's builder calls were approved with the plan: the switch and the event filter are remembered; the queue only refreshes while Queue is shown; colours copy the web UI (grey, red for Download Failed); "File Missing" for files deleted because they were missing from disk; Mark as Failed on Grabbed events wherever history shows.
