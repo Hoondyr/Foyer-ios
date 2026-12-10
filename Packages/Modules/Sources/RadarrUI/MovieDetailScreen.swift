@@ -174,9 +174,9 @@ struct MovieDetailScreen: View {
             if let movie { onChange(movie) }
         }
         .task {
-            guard case .idle = model.movie else { return }
-            await model.load()
-            await history.load()
+            if case .idle = model.movie { await model.load() }
+            // On its own check, so a history load cut short by leaving the screen runs again on return.
+            if case .idle = history.state { await history.load() }
         }
     }
 

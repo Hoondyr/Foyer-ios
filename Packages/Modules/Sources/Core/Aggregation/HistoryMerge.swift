@@ -18,7 +18,9 @@ public struct HistoryMerge: Sendable {
 
     public mutating func append(_ page: HistoryPage, to instanceID: UUID, pageSize: Int) {
         var lane = lanes[instanceID] ?? Lane()
-        lane.items += page.items
+        // Servers page by offset, so a new event shifts records onto the next page.
+        let known = Set(lane.items.map(\.id))
+        lane.items += page.items.filter { !known.contains($0.id) }
         let loaded = lane.nextPage
         lane.nextPage += 1
         lane.hasMore = !page.items.isEmpty && loaded * pageSize < page.totalRecords

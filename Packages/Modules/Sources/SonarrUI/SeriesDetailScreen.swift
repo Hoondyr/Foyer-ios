@@ -192,10 +192,12 @@ struct SeriesDetailScreen: View {
             if let series { onChange(series) }
         }
         .task {
-            guard case .idle = model.series else { return }
-            await model.load()
-            if let newest = model.seasonOrder.first { expanded = [newest] }
-            await history.load()
+            if case .idle = model.series {
+                await model.load()
+                if let newest = model.seasonOrder.first { expanded = [newest] }
+            }
+            // On its own check, so a history load cut short by leaving the screen runs again on return.
+            if case .idle = history.state { await history.load() }
         }
     }
 

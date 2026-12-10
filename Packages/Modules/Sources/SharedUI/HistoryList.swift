@@ -21,7 +21,7 @@ struct HistoryList: View {
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                     // Runs again after each page, in case the end is still on screen.
-                    .task(id: feed.items.count) { await feed.loadMore() }
+                    .task(id: "\(feed.pageLoads)-\(feed.items.count)") { await feed.loadMore() }
             }
         }
         .listStyle(.plain)

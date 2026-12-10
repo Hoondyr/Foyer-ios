@@ -20,6 +20,7 @@ public final class HistoryFeed {
     @ObservationIgnored private var merge = HistoryMerge()
     /// Bumped by every reload, so a page from before it is dropped.
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var isReloading = false
 
     public init(sources: [any HistorySource]) {
         self.sources = sources
@@ -29,8 +30,12 @@ public final class HistoryFeed {
         generation += 1
         let current = generation
         isLoadingMore = false
+        isReloading = true
         let results = await fetch(sources.map { ($0, 1) })
         guard current == generation else { return }
+        isReloading = false
+        // Leaving the screen cancels the load; that isn't a server failure.
+        guard !Task.isCancelled else { return }
         var fresh = HistoryMerge()
         var newFailures: [SourceFailure] = []
         apply(results, to: &fresh, failures: &newFailures)
@@ -41,7 +46,7 @@ public final class HistoryFeed {
     }
 
     public func loadMore() async {
-        guard !isLoadingMore, merge.hasMore else { return }
+        guard !isLoadingMore, !isReloading, merge.hasMore else { return }
         let current = generation
         isLoadingMore = true
         let lanes = merge.lanesToLoad
@@ -51,6 +56,8 @@ public final class HistoryFeed {
         let results = await fetch(requests)
         guard current == generation else { return }
         isLoadingMore = false
+        pageLoads += 1
+        guard !Task.isCancelled else { return }
         var newFailures = failures
         apply(results, to: &merge, failures: &newFailures)
         failures = newFailures
@@ -73,6 +80,9 @@ public final class HistoryFeed {
             switch result {
             case let .success(page):
                 merge.append(page, to: source.instance.id, pageSize: Self.pageSize)
+            case .failure(.cancelled):
+                // Cancelled, not failed: the lane stays as it was and is asked again next time.
+                continue
             case let .failure(error):
                 merge.stopPaging(source.instance.id)
                 failures.removeAll { $0.instance.id == source.instance.id }
