@@ -63,9 +63,9 @@ import Testing
         #expect(!model.canSubmit)
     }
 
-    @Test func defaultsToMonitoredAndSearching() {
+    @Test func defaultsToMonitoredWithoutSearching() {
         let model = makeModel()
         #expect(model.monitored)
-        #expect(model.searchNow)
+        #expect(!model.searchNow)
     }
 }
