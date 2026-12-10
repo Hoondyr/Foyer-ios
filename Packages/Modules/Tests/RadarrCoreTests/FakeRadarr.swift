@@ -66,6 +66,10 @@ actor FakeRadarr: RadarrServicing {
     func updateMovie(id: Int, _ draft: MovieEditDraft, moveFiles: Bool) async throws(APIError) { try record("update-movie/\(id)/\(moveFiles)") }
     func tags() async throws(APIError) -> [MediaTag] { try record("tags"); return [] }
     func createTag(label: String) async throws(APIError) -> MediaTag { try record("create-tag/\(label)"); return MediaTag(id: 99, label: label) }
+    func editMovies(ids: [Int], _ edit: MovieBulkEdit) async throws(APIError) { try record("edit-movies/\(ids)") }
+    func deleteMovies(ids: [Int], deleteFiles: Bool, addImportExclusion: Bool) async throws(APIError) {
+        try record("delete-movies/\(ids)/\(deleteFiles)/\(addImportExclusion)")
+    }
     func qualities() async throws(APIError) -> [QualityOption] { try record("qualities"); return [] }
     func languages() async throws(APIError) -> [LanguageOption] { try record("languages"); return [] }
 }
