@@ -237,6 +237,7 @@ Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issue
 - Each phase gets a plan before code. Replies name the skills used.
 - The person merges to main by fast-forward push after testing.
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links.
+- Every important decision, preference or change of direction is written into this spec and the current phase plan as it is made, not left in chat.
 
 ## Left to the builder
 - Exact layouts of cards, forms and sheets, following the existing card and form styles.
