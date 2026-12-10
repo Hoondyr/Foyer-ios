@@ -129,13 +129,17 @@ public struct MediaFile: Decodable, Identifiable, Hashable, Sendable {
     public var revision: FileRevision
     public var releaseType: FileReleaseType?
     public var mediaInfo: MediaInfo?
+    /// The quality definition's id, used to preselect it when editing.
+    public var qualityID: Int?
+    /// The ids of `languages`, in the same order.
+    public var languageIDs: [Int]
 
     public init(
         id: Int, size: Int64, qualityName: String, relativePath: String?,
         path: String? = nil, seasonNumber: Int? = nil, dateAdded: Date? = nil, releaseGroup: String? = nil,
         sceneName: String? = nil, edition: String? = nil, languages: [String] = [], customFormats: [String] = [],
         customFormatScore: Int = 0, revision: FileRevision = FileRevision(), releaseType: FileReleaseType? = nil,
-        mediaInfo: MediaInfo? = nil
+        mediaInfo: MediaInfo? = nil, qualityID: Int? = nil, languageIDs: [Int] = []
     ) {
         self.id = id
         self.size = size
@@ -153,10 +157,12 @@ public struct MediaFile: Decodable, Identifiable, Hashable, Sendable {
         self.revision = revision
         self.releaseType = releaseType
         self.mediaInfo = mediaInfo
+        self.qualityID = qualityID
+        self.languageIDs = languageIDs
     }
 
     private struct Named: Decodable { let id: Int?; let name: String? }
-    private struct Quality: Decodable { let revision: FileRevision? }
+    private struct Quality: Decodable { let quality: Named?; let revision: FileRevision? }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -171,12 +177,15 @@ public struct MediaFile: Decodable, Identifiable, Hashable, Sendable {
         sceneName = (try? c.decodeIfPresent(String.self, forKey: .sceneName)).flatMap { $0.isEmpty ? nil : $0 }
         edition = (try? c.decodeIfPresent(String.self, forKey: .edition)).flatMap { $0.isEmpty ? nil : $0 }
         // Servers send `{"id": 0, "name": "Unknown"}` when they couldn't tell; that's no language.
-        languages = ((try? c.decodeArray(Named.self, forKey: .languages)) ?? [])
+        let knownLanguages = ((try? c.decodeArray(Named.self, forKey: .languages)) ?? [])
             .filter { $0.id != 0 && $0.name != "Unknown" }
-            .compactMap(\.name)
+        languages = knownLanguages.compactMap(\.name)
+        languageIDs = knownLanguages.compactMap(\.id)
         customFormats = ((try? c.decodeArray(Named.self, forKey: .customFormats)) ?? []).compactMap(\.name)
         customFormatScore = (try? c.decodeIfPresent(Int.self, forKey: .customFormatScore)) ?? 0
-        revision = (try? c.decodeIfPresent(Quality.self, forKey: .quality))?.revision ?? FileRevision()
+        let quality = try? c.decodeIfPresent(Quality.self, forKey: .quality)
+        revision = quality?.revision ?? FileRevision()
+        qualityID = quality?.quality?.id
         releaseType = try? c.decodeIfPresent(FileReleaseType.self, forKey: .releaseType)
         mediaInfo = try? c.decodeIfPresent(MediaInfo.self, forKey: .mediaInfo)
     }
