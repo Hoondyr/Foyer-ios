@@ -37,8 +37,8 @@
 - Filter ints, matching the web UI's filter menu (All, Grabbed, Imported, Failed, Deleted, Renamed, Ignored). Sonarr: 1, 3, 4, 5, 6, 7. Radarr: 1, 3, 4, 6, 8, 9.
 - The web UI draws every event icon in the default grey except Download Failed, which is red. Deleted with `data.reason == "MissingFromDisk"` is shown as a missing file.
 
-## Decisions taken in this plan (builder's calls, flagged to the person)
-- **Phase 3a's switch is Queue | History only.** Blocklist joins as a third segment in 3b. The choice is remembered (`@AppStorage("activity.segment")`).
+## Decisions taken in this plan (approved by the person with the plan on 2026-12-10)
+- **The switch is Queue | History, for good.** The person dropped Blocklist entirely on 2026-12-10 (never used, the web UI covers it), so there is no third segment and no Phase 3b. The choice is remembered (`@AppStorage("activity.segment")`).
 - **The queue only refreshes while Queue is shown.** On History, the 5-second queue timer stops, and the tab badge keeps its last count until Queue is shown again.
 - **The event filter is remembered** (`@AppStorage("history.filter")`) and its toolbar icon fills when it isn't All.
 - **Colours copy the web UI:** grey icons, red for Download Failed.

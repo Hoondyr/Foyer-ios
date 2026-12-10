@@ -23,7 +23,7 @@ They also want the app to work at home and away without editing URLs. Anything b
    - A mass editor on the library tabs.
 3. **History, Blocklist, Missing.**
    - History covers both servers and also each series or movie. Grabs can be marked as failed.
-   - Blocklist: view, remove, clear.
+   - *(Blocklist dropped by the person on 2026-12-10: it's reached through the web UI.)*
    - Missing: per service, with search per item and for everything.
 4. *(Dropped by the person: media management settings are reached through the web UI link.)*
 5. **Open Web UI.**
@@ -57,7 +57,7 @@ These are left to the web UI, reached through the "Open Web UI" links:
   - B, a separate dense table like the web UI's Manage Episodes, was rejected because it doesn't fit a phone.
   - *(Builder's refinement)* A season can hold dozens of files, so the series screen links to a Files screen instead of listing every file inline. Episode rows also get "File Details" in their long-press menu.
 - **History, Blocklist, Missing: A (chosen).**
-  - Activity gets a segmented switch: Queue, History, Blocklist. Each covers every enabled instance.
+  - Activity gets a segmented switch: Queue, History *(Blocklist dropped on 2026-12-10)*. Each covers every enabled instance.
   - Missing opens from a toolbar button on the Series and Movies tabs.
   - Per-item history shows on the detail screens.
   - B, a sixth "Wanted" tab, was rejected because the tab bar is full.
@@ -153,7 +153,7 @@ The calls are `PUT api/v3/series/editor` and `DELETE api/v3/series/editor` (Rada
 ## 3. History, Blocklist, Missing
 
 ### Activity switch
-A segmented control under the title: **Queue | History | Blocklist**. It remembers the last choice.
+A segmented control under the title: **Queue | History**. It remembers the last choice. *(Blocklist was dropped by the person on 2026-12-10.)*
 
 ### History
 - Covers every enabled instance, newest first.
@@ -172,7 +172,8 @@ A segmented control under the title: **Queue | History | Blocklist**. It remembe
 - Endpoints: `history/series?seriesId=&includeEpisode=true` and `history/movie?movieId=`.
 - Episode rows get "History" in their long-press menu (`history?episodeId=`).
 
-### Blocklist
+### Blocklist (dropped)
+*Dropped by the person on 2026-12-10: they have never used it and use the web UI when needed. The text below is kept for reference only.*
 - Covers every instance and is paged.
 - Rows show the release title, series or movie, quality, date, indexer and message.
 - Long-press: Remove (`DELETE blocklist/{id}`).
@@ -211,8 +212,8 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 4. Phase 2c: edit series or movie, tags, web UI links on Settings. **Done.**
 5. Phase 2d: mass editor. **Done** (plan `docs/superpowers/plans/2026-12-10-parity-2d-mass-editor.md`).
 6. **Polish pass 1**, right after 2d: fix every item marked "Fix" in the deferred-issues list that exists at that point. **Done** (plan `docs/superpowers/plans/2026-12-10-polish-pass-1.md`).
-7. Phase 3a: Activity switch and History, global and per item, plus mark as failed. **Planned, waiting for approval** (plan `docs/superpowers/plans/2026-12-10-parity-3a-history.md`).
-8. Phase 3b: Blocklist.
+7. Phase 3a: Activity switch and History, global and per item, plus mark as failed. **Approved 2026-12-10, in progress** (plan `docs/superpowers/plans/2026-12-10-parity-3a-history.md`).
+8. ~~Phase 3b: Blocklist.~~ **Dropped by the person** on 2026-12-10; the web UI covers it.
 9. Phase 3c: Missing.
 10. **Final polish pass**: fix the "Fix" items added since polish pass 1.
 11. **Module framework docs** (asked for by the person, written once Sonarr and Radarr are fully featured). No code, two documents that use Sonarr and Radarr as the worked example:
@@ -313,3 +314,7 @@ These record what was actually built or agreed after the design above. Where the
 **Process**
 - CI skips pushes that change only `docs/`, Markdown files or `.superpowers/`. GitHub checks every file in the push, so a fast-forward that brings code to main still builds, even when its last commit is docs only.
 - Deferred review findings live in `/mnt/project-files/foyer/deferred-issues.md`, labelled "Fix" or "Not worth fixing". A polish pass after 2d and a final polish pass at the end fix the "Fix" items.
+
+**History (3a)**
+- Blocklist is dropped entirely (the person, 2026-12-10). Activity's switch is just Queue | History, and there is no Phase 3b. Missing is next after 3a.
+- The plan's builder calls were approved with the plan: the switch and the event filter are remembered; the queue only refreshes while Queue is shown; colours copy the web UI (grey, red for Download Failed); "File Missing" for files deleted because they were missing from disk; Mark as Failed on Grabbed events wherever history shows.
