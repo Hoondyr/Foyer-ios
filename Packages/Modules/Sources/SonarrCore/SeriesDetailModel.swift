@@ -182,6 +182,19 @@ public final class SeriesDetailModel {
     }
 
     /// Deletes files from disk. On success the selection ends and the series reloads.
+    /// Saves the Edit Series form. An unchanged draft sends nothing.
+    public func save(_ draft: SeriesEditDraft, moveFiles: Bool) async -> Bool {
+        guard !draft.isEmpty else { return true }
+        do {
+            try await client.updateSeries(id: seriesID, draft, moveFiles: moveFiles)
+        } catch {
+            lastActionError = error
+            return false
+        }
+        await load()
+        return true
+    }
+
     /// Saves an edit to files. Like a delete: on success the selection ends; either way the screen reloads.
     public func updateFiles(ids: [Int], with edit: FileEdit) async -> Bool {
         do {

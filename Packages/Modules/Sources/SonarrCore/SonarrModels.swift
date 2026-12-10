@@ -66,12 +66,20 @@ public struct Series: Decodable, Identifiable, Hashable, Sendable {
     public var nextAiring: Date?
     /// Minutes per episode.
     public var runtime: Int?
+    public var path: String?
+    public var seriesType: SeriesType
+    public var seasonFolder: Bool
+    public var tags: [Int]
+    public var titleSlug: String?
+    public var monitorNewItems: NewSeasonMonitoring
 
     public init(
         id: Int, title: String, sortTitle: String? = nil, year: Int? = nil, status: SeriesStatus = .continuing,
         overview: String? = nil, network: String? = nil, images: [MediaImage] = [], seasons: [Season] = [],
         monitored: Bool = true, qualityProfileId: Int = 1, statistics: SeriesStatistics? = nil,
-        tvdbId: Int? = nil, added: Date? = nil, nextAiring: Date? = nil
+        tvdbId: Int? = nil, added: Date? = nil, nextAiring: Date? = nil, path: String? = nil,
+        seriesType: SeriesType = .standard, seasonFolder: Bool = true, tags: [Int] = [], titleSlug: String? = nil,
+        monitorNewItems: NewSeasonMonitoring = .all
     ) {
         self.id = id
         self.title = title
@@ -88,12 +96,24 @@ public struct Series: Decodable, Identifiable, Hashable, Sendable {
         self.tvdbId = tvdbId
         self.added = added
         self.nextAiring = nextAiring
+        self.path = path
+        self.seriesType = seriesType
+        self.seasonFolder = seasonFolder
+        self.tags = tags
+        self.titleSlug = titleSlug
+        self.monitorNewItems = monitorNewItems
     }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
         title = try c.decode(String.self, forKey: .title)
+        path = try? c.decodeIfPresent(String.self, forKey: .path)
+        seriesType = (try? c.decodeIfPresent(String.self, forKey: .seriesType)).flatMap(SeriesType.init(rawValue:)) ?? .standard
+        seasonFolder = (try? c.decodeIfPresent(Bool.self, forKey: .seasonFolder)) ?? true
+        tags = (try? c.decodeIfPresent([Int].self, forKey: .tags)) ?? []
+        titleSlug = try? c.decodeIfPresent(String.self, forKey: .titleSlug)
+        monitorNewItems = (try? c.decodeIfPresent(String.self, forKey: .monitorNewItems)).flatMap(NewSeasonMonitoring.init(rawValue:)) ?? .all
         sortTitle = try c.decodeIfPresent(String.self, forKey: .sortTitle)
         year = try c.decodeIfPresent(Int.self, forKey: .year)
         status = try c.decodeIfPresent(SeriesStatus.self, forKey: .status) ?? .unknown
@@ -113,7 +133,22 @@ public struct Series: Decodable, Identifiable, Hashable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, title, sortTitle, year, status, overview, network, images, seasons, monitored
         case qualityProfileId, statistics, tvdbId, added, nextAiring, runtime
+        case path, seriesType, seasonFolder, tags, titleSlug, monitorNewItems
     }
+}
+
+/// How Sonarr numbers and searches a series.
+public enum SeriesType: String, CaseIterable, Sendable {
+    case standard, daily, anime
+
+    public var title: String { rawValue.capitalized }
+}
+
+/// Whether seasons added later start monitored.
+public enum NewSeasonMonitoring: String, CaseIterable, Sendable {
+    case all, none
+
+    public var title: String { self == .all ? "All" : "None" }
 }
 
 public struct Episode: Decodable, Identifiable, Hashable, Sendable {

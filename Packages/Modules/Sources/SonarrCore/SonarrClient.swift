@@ -3,7 +3,7 @@ import Foundation
 import LibraryManagerCore
 
 /// Everything the Sonarr screens need. Views and models depend on this protocol so tests can fake it.
-public protocol SonarrServicing: QualityLanguageSource {
+public protocol SonarrServicing: QualityLanguageSource, TagSource {
     func series() async throws(APIError) -> [Series]
     func series(id: Int) async throws(APIError) -> Series
     func episodes(seriesID: Int) async throws(APIError) -> [Episode]
@@ -28,6 +28,8 @@ public protocol SonarrServicing: QualityLanguageSource {
     func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
     func deleteEpisodeFiles(ids: [Int]) async throws(APIError)
+    /// PUT series/{id}?moveFiles= with only the draft's changed fields replaced.
+    func updateSeries(id: Int, _ draft: SeriesEditDraft, moveFiles: Bool) async throws(APIError)
     func renamePreview(seriesID: Int) async throws(APIError) -> [RenamePreview]
     /// Starts the RenameFiles command and returns its id. Sends nothing for no files.
     func renameFiles(seriesID: Int, fileIDs: [Int]) async throws(APIError) -> Int?
@@ -86,6 +88,15 @@ public struct SonarrClient: SonarrServicing {
     public func refreshSeries(id: Int) async throws(APIError) -> Int? {
         try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("RefreshSeries"), "seriesId": .number(Double(id))]))))
     }
+
+    public func updateSeries(id: Int, _ draft: SeriesEditDraft, moveFiles: Bool) async throws(APIError) {
+        try await http.patch("api/v3/series/\(id)", query: [URLQueryItem(name: "moveFiles", value: moveFiles ? "true" : "false")], on: connection) {
+            $0 = draft.apply(to: $0)
+        }
+    }
+
+    public func tags() async throws(APIError) -> [MediaTag] { try await send(ManagerAPI.tags()) }
+    public func createTag(label: String) async throws(APIError) -> MediaTag { try await send(ManagerAPI.createTag(label: label)) }
 
     public func deleteEpisodeFiles(ids: [Int]) async throws(APIError) {
         try await http.deleteFiles(.episodeFile, ids: ids, on: connection)
