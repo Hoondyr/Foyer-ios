@@ -213,4 +213,33 @@ import Testing
         try await client.deleteEpisodeFiles(ids: [])
         #expect(StubURLProtocol.requests(for: host).isEmpty)
     }
+
+    @Test func renamePreviewQueriesSeries() async throws {
+        StubURLProtocol.route(host: host, ["GET /sonarr/api/v3/rename": .json(Data(#"[{"episodeFileId":4,"existingPath":"a","newPath":"b"}]"#.utf8))])
+        let previews = try await client.renamePreview(seriesID: 1)
+        #expect(previews.map(\.id) == [4])
+        #expect(StubURLProtocol.requests(for: host).last?.url?.query == "seriesId=1")
+    }
+
+    @Test func renameSendsCommandWithFiles() async throws {
+        StubURLProtocol.route(host: host, ["POST /sonarr/api/v3/command": .json(Data(#"{"id":31}"#.utf8), status: 201)])
+        let id = try await client.renameFiles(seriesID: 1, fileIDs: [4, 5])
+        #expect(id == 31)
+        #expect(try body("POST /sonarr/api/v3/command") == .object([
+            "name": .string("RenameFiles"), "seriesId": .number(1), "files": .array([.number(4), .number(5)]),
+        ]))
+    }
+
+    @Test func renameWithNoneSelectedSendsNothing() async throws {
+        StubURLProtocol.route(host: host, [:])
+        let id = try await client.renameFiles(seriesID: 1, fileIDs: [])
+        #expect(id == nil)
+        #expect(StubURLProtocol.requests(for: host).isEmpty)
+    }
+
+    @Test func refreshSendsCommand() async throws {
+        StubURLProtocol.route(host: host, ["POST /sonarr/api/v3/command": .json(Data(#"{"id":32}"#.utf8), status: 201)])
+        #expect(try await client.refreshSeries(id: 1) == 32)
+        #expect(try body("POST /sonarr/api/v3/command") == .object(["name": .string("RefreshSeries"), "seriesId": .number(1)]))
+    }
 }

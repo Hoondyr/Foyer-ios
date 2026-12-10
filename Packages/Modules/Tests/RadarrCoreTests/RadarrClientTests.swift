@@ -140,4 +140,32 @@ import Testing
         try await client.deleteMovieFiles(ids: [70, 71])
         #expect(try body("DELETE /radarr/api/v3/moviefile/bulk") == .object(["movieFileIds": .array([.number(70), .number(71)])]))
     }
+
+    @Test func renamePreviewQueriesMovie() async throws {
+        StubURLProtocol.route(host: host, ["GET /radarr/api/v3/rename": .json(Data(#"[{"movieFileId":9,"existingPath":"a","newPath":"b"}]"#.utf8))])
+        let previews = try await client.renamePreview(movieID: 7)
+        #expect(previews.map(\.id) == [9])
+        #expect(StubURLProtocol.requests(for: host).last?.url?.query == "movieId=7")
+    }
+
+    @Test func renameSendsCommandWithFiles() async throws {
+        StubURLProtocol.route(host: host, ["POST /radarr/api/v3/command": .json(Data(#"{"id":41}"#.utf8), status: 201)])
+        let id = try await client.renameFiles(movieID: 7, fileIDs: [9])
+        #expect(id == 41)
+        #expect(try body("POST /radarr/api/v3/command") == .object([
+            "name": .string("RenameFiles"), "movieId": .number(7), "files": .array([.number(9)]),
+        ]))
+    }
+
+    @Test func renameWithNoneSelectedSendsNothing() async throws {
+        StubURLProtocol.route(host: host, [:])
+        #expect(try await client.renameFiles(movieID: 7, fileIDs: []) == nil)
+        #expect(StubURLProtocol.requests(for: host).isEmpty)
+    }
+
+    @Test func refreshSendsCommand() async throws {
+        StubURLProtocol.route(host: host, ["POST /radarr/api/v3/command": .json(Data(#"{"id":42}"#.utf8), status: 201)])
+        #expect(try await client.refreshMovie(id: 7) == 42)
+        #expect(try body("POST /radarr/api/v3/command") == .object(["name": .string("RefreshMovie"), "movieIds": .array([.number(7)])]))
+    }
 }

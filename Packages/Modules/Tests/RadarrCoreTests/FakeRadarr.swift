@@ -60,6 +60,9 @@ actor FakeRadarr: RadarrServicing {
         try record("update-files/\(ids)")
         if let updateFailure { throw updateFailure }
     }
+    func renamePreview(movieID: Int) async throws(APIError) -> [RenamePreview] { try record("rename-preview/\(movieID)"); return [] }
+    func renameFiles(movieID: Int, fileIDs: [Int]) async throws(APIError) -> Int? { try record("rename/\(fileIDs)"); return nil }
+    func refreshMovie(id: Int) async throws(APIError) -> Int? { try record("refresh/\(id)"); return nil }
     func qualities() async throws(APIError) -> [QualityOption] { try record("qualities"); return [] }
     func languages() async throws(APIError) -> [LanguageOption] { try record("languages"); return [] }
 }
