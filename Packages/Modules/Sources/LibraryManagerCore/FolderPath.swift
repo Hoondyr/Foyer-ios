@@ -34,6 +34,9 @@ public struct FolderPath: Equatable, Sendable {
 
     private static func isSeparator(_ character: Character) -> Bool { character == "/" || character == "\\" }
 
+    /// A root folder as `split` reports it: without trailing separators.
+    public static func normalizedRoot(_ root: String) -> String { trimmed(root) }
+
     /// Drops trailing separators, but keeps a bare "/" root as "".
     private static func trimmed(_ root: String) -> String {
         var root = root

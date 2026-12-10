@@ -18,6 +18,8 @@ struct MovieDetailScreen: View {
     @State private var bulkPrompt: FileDeletePrompt?
     @State private var editRequest: FileEditRequest?
     @State private var renaming: RenameRequest?
+    @State private var editing = false
+    @Environment(\.openURL) private var openURL
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -116,6 +118,12 @@ struct MovieDetailScreen: View {
                         releaseSearch = ReleaseSearchRequest(MovieReleaseSearch(client: session.client, movie: movie))
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
+                        Button("Edit", systemImage: "pencil") { editing = true }
+                        if let slug = movie.titleSlug {
+                            Button("Open Web UI", systemImage: "safari") {
+                                openURL(WebLink.media("movie", slug: slug).url(base: session.connection.baseURL))
+                            }
+                        }
                         if !model.files.isEmpty {
                             Button("Rename Files", systemImage: "pencil.and.list.clipboard") {
                                 let client = session.client
@@ -134,6 +142,13 @@ struct MovieDetailScreen: View {
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
+        .sheet(isPresented: $editing) {
+            if let movie = model.movie.value {
+                MovieEditForm(movie: movie, client: session.client) { draft, moveFiles in
+                    await saveEdit(draft, moveFiles: moveFiles, title: movie.title)
+                }
+            }
+        }
         .sheet(item: $renaming) { request in
             RenameFilesSheet(model: request.model) { ids in
                 if let movie = model.movie.value { renameFiles(ids, movie: movie) }
@@ -242,6 +257,20 @@ struct MovieDetailScreen: View {
         Task {
             await feedback.search(label, start: start, status: { id async throws(APIError) in try await client.commandStatus(id: id) })
         }
+    }
+
+    private func saveEdit(_ draft: MovieEditDraft, moveFiles: Bool, title: String) async -> Bool {
+        feedback.tap()
+        model.lastActionError = nil
+        if await model.save(draft, moveFiles: moveFiles) {
+            feedback.succeed("Saved \(title)")
+            return true
+        }
+        if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
+        }
+        return false
     }
 
     /// RefreshMovie rescans the disk too; the banner follows it and the screen reloads when it ends.

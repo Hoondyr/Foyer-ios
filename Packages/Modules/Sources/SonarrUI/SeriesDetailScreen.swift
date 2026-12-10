@@ -19,6 +19,8 @@ struct SeriesDetailScreen: View {
     @State private var fileDetails: FileDetailsRequest?
     @State private var filesScope: FilesScope?
     @State private var renaming: RenameRequest?
+    @State private var editing = false
+    @Environment(\.openURL) private var openURL
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -114,6 +116,12 @@ struct SeriesDetailScreen: View {
                         startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
+                        Button("Edit", systemImage: "pencil") { editing = true }
+                        if let slug = series.titleSlug {
+                            Button("Open Web UI", systemImage: "safari") {
+                                openURL(WebLink.media("series", slug: slug).url(base: session.connection.baseURL))
+                            }
+                        }
                         if model.fileCount > 0 {
                             Button("Files", systemImage: "doc.on.doc") { filesScope = FilesScope(season: nil) }
                         }
@@ -135,6 +143,13 @@ struct SeriesDetailScreen: View {
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
+        .sheet(isPresented: $editing) {
+            if let series = model.series.value {
+                SeriesEditForm(series: series, client: session.client) { draft, moveFiles in
+                    await saveEdit(draft, moveFiles: moveFiles, title: series.title)
+                }
+            }
+        }
         .sheet(item: $renaming) { request in
             RenameFilesSheet(model: request.model) { ids in
                 if let series = model.series.value { renameFiles(ids, series: series) }
@@ -213,6 +228,20 @@ struct SeriesDetailScreen: View {
         Task {
             await feedback.search(label, start: start, status: { id async throws(APIError) in try await client.commandStatus(id: id) })
         }
+    }
+
+    private func saveEdit(_ draft: SeriesEditDraft, moveFiles: Bool, title: String) async -> Bool {
+        feedback.tap()
+        model.lastActionError = nil
+        if await model.save(draft, moveFiles: moveFiles) {
+            feedback.succeed("Saved \(title)")
+            return true
+        }
+        if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
+        }
+        return false
     }
 
     /// RefreshSeries rescans the disk too; the banner follows it and the screen reloads when it ends.
