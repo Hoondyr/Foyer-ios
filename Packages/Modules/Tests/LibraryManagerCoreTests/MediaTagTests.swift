@@ -42,6 +42,18 @@ import TestSupport
         #expect(FolderPath.split("D:\\TV\\Show", roots: ["D:\\TV\\"]).folder == "Show")
     }
 
+    @Test func windowsDriveRootJoinsWithBackslash() {
+        #expect(FolderPath(root: "D:\\", folder: "Movie").joined == "D:\\Movie")
+        #expect(FolderPath.split("D:\\Show", roots: []).joined == "D:\\Show")
+        #expect(FolderPath.split("D:\\Show", roots: ["D:\\"]).joined == "D:\\Show")
+    }
+
+    @Test func emptyFolderIsIncomplete() {
+        #expect(!FolderPath(root: "/tv", folder: "").isComplete)
+        #expect(!FolderPath(root: "/tv", folder: "  ").isComplete)
+        #expect(FolderPath(root: "/tv", folder: "Show").isComplete)
+    }
+
     @Test func splitThenJoinKeepsPath() {
         for path in ["/tv/Show", "/media/x/Show", "D:\\TV\\Show"] {
             #expect(FolderPath.split(path, roots: ["/tv", "D:\\TV"]).joined == path)
