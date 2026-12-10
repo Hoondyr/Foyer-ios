@@ -46,10 +46,12 @@ public struct FileEditForm: View {
                         LanguagePickerList(data: lists, selection: Binding(
                             get: { draft.languageIDs ?? [] },
                             set: { draft.languageIDs = $0 }
-                        ))
+                        ), filesOnly: true)
                     } label: {
                         LabeledContent("Languages", value: languagesText)
                     }
+                    resetButton(.quality, "Reset Quality")
+                    resetButton(.languages, "Reset Languages")
                 } footer: {
                     if files.count > 1 { Text("Fields marked Unchanged stay as each file has them.") }
                 }
@@ -61,6 +63,7 @@ public struct FileEditForm: View {
                     ), prompt: Text(draft.releaseGroup == nil && files.count > 1 ? "Unchanged" : "None"))
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
+                    resetButton(.releaseGroup, "Reset")
                 }
 
                 if showsReleaseType {
@@ -71,6 +74,7 @@ public struct FileEditForm: View {
                                 Text(type.title ?? "Unknown").tag(Optional(type))
                             }
                         }
+                        resetButton(.releaseType, "Reset")
                     }
                 }
             }
@@ -82,7 +86,12 @@ public struct FileEditForm: View {
                     if isSaving {
                         ProgressView()
                     } else {
-                        Button("Save") { Task { await submit() } }.disabled(edit.isEmpty)
+                        Button("Save") {
+                            // Set before the task starts, so a second tap finds Save gone.
+                            isSaving = true
+                            Task { await submit() }
+                        }
+                        .disabled(edit.isEmpty)
                     }
                 }
             }
@@ -93,6 +102,16 @@ public struct FileEditForm: View {
                 async let languages: Void = lists.loadLanguages()
                 _ = await (qualities, languages)
             }
+        }
+        // A swipe down would throw away the edit without asking.
+        .interactiveDismissDisabled(!edit.isEmpty || isSaving)
+    }
+
+    /// Puts one field back where it started; shown only once the field is changed.
+    @ViewBuilder
+    private func resetButton(_ field: FileEditDraft.Field, _ title: String) -> some View {
+        if draft.isChanged(field) {
+            Button(title) { draft.reset(field) }
         }
     }
 

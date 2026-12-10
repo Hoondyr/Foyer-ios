@@ -178,9 +178,11 @@ struct QualityPickerList: View {
 struct LanguagePickerList: View {
     let data: any QualityLanguageLists
     @Binding var selection: Set<Int>
+    /// For a file on disk: leaves out "Any" and "Original", which only make sense in profiles.
+    var filesOnly = false
 
     var body: some View {
-        PickerContent(items: data.languages, error: data.error) { languages in
+        PickerContent(items: data.languages.map { filesOnly ? LanguageOption.forFiles($0) : $0 }, error: data.error) { languages in
             List(languages) { language in
                 Button {
                     if selection.contains(language.id) { selection.remove(language.id) } else { selection.insert(language.id) }

@@ -95,6 +95,12 @@ public struct LanguageOption: Decodable, Identifiable, Hashable, Sendable {
         self.id = id
         self.name = name
     }
+
+    /// The languages a file can have: Radarr's "Any" (-1) and "Original" (-2) are profile
+    /// settings, not languages, so they're left out.
+    public static func forFiles(_ all: [LanguageOption]) -> [LanguageOption] {
+        all.filter { $0.id >= 0 }
+    }
 }
 
 /// A file the server found for a download, with its current match. Quality and languages stay

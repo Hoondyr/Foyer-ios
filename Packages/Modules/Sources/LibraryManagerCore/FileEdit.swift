@@ -69,6 +69,30 @@ public struct FileEditDraft: Equatable, Sendable {
         releaseType = start.releaseType
     }
 
+    public enum Field: Sendable {
+        case quality, languages, releaseGroup, releaseType
+    }
+
+    /// Whether a field differs from where it started.
+    public func isChanged(_ field: Field) -> Bool {
+        switch field {
+        case .quality: qualityID != start.qualityID
+        case .languages: languageIDs != start.languageIDs
+        case .releaseGroup: releaseGroup != start.releaseGroup
+        case .releaseType: releaseType != start.releaseType
+        }
+    }
+
+    /// Puts a field back where it started: the shared value, or "Unchanged" when the files differ.
+    public mutating func reset(_ field: Field) {
+        switch field {
+        case .quality: qualityID = start.qualityID
+        case .languages: languageIDs = start.languageIDs
+        case .releaseGroup: releaseGroup = start.releaseGroup
+        case .releaseType: releaseType = start.releaseType
+        }
+    }
+
     /// Only the fields that differ from where they started.
     public func edit(qualities: [QualityOption], languages: [LanguageOption]) -> FileEdit {
         var edit = FileEdit()
