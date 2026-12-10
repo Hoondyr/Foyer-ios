@@ -1,6 +1,6 @@
 # Parity Phase 2d: Mass Editor Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** The Series and Movies tabs get a Select mode. From there, change many items at once:
 - Monitor or Unmonitor
@@ -59,14 +59,14 @@
   - `ManagerAPI.editor(_ kind: String, _ body: JSONValue) -> Endpoint<JSONValue>`: `PUT api/v3/\(kind)/editor`.
   - `ManagerAPI.deleteEditor(_ kind: String, _ body: JSONValue) -> Endpoint<EmptyResponse>`: `DELETE api/v3/\(kind)/editor`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `promptForOne`: one title "Dune" with deleteFiles off gives "Delete Dune?" and the message "Dune\n\nFiles stay on disk."
   - `promptListsThreeAndMore`: five titles give "Delete 5 movies?" and a message starting "A, B, C and 2 more".
   - `deletePromptSaysFilesStay`: the files sentence follows the flag.
   - `noTitlesNoPrompt`.
   - `editorEndpoints`: the method and path for both endpoints.
-- [ ] **Step 2:** Push the tests on their own (RED). **Step 3:** Implement, then push (GREEN).
-- [ ] **Step 4: Commit:** `feat: tag modes, bulk delete wording, editor endpoints`
+- [x] **Step 2:** Push the tests on their own (RED). **Step 3:** Implement, then push (GREEN).
+- [x] **Step 4: Commit:** `feat: tag modes, bulk delete wording, editor endpoints`
 
 ### Task 2: Sonarr mass editor model
 
@@ -89,7 +89,7 @@
     - `var selectedSeries: [Series]`, in the visible order, then hidden ones.
     - Both actions send nothing when no ids are selected. On success they end the selection and reload. On failure they set `lastActionError`, keep the selection, and reload.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `bodyHasOnlyChangedFields`: Monitor gives exactly `{"seriesIds":[1,2],"monitored":true}`.
   - `rootFolderBodyCarriesMove`: gives `rootFolderPath` and `moveFiles`.
   - `tagsDefaultToAdd`.
@@ -100,8 +100,8 @@
   - `editSuccessEndsSelectionAndReloads`: the fake records `"edit-series/[1, 2]"`, followed by `"series"`.
   - `editFailureKeepsSelection`.
   - `emptySelectionSendsNothing`.
-- [ ] **Step 2:** RED. **Step 3:** GREEN.
-- [ ] **Step 4: Commit:** `feat: series mass editor model (editor PUT and DELETE)`
+- [x] **Step 2:** RED. **Step 3:** GREEN.
+- [x] **Step 4: Commit:** `feat: series mass editor model (editor PUT and DELETE)`
 
 ### Task 3: Radarr mass editor model
 
@@ -116,14 +116,14 @@
 - `RadarrServicing.deleteMovies(ids:deleteFiles:addImportExclusion:)` sends `DELETE movie/editor` with body `{movieIds, deleteFiles, addImportExclusion}`.
 - `MovieLibraryModel` gets the same additions as Task 2: `selection`, `bulkEdit`, `bulkDelete`, `selectedMovies`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `bodyHasOnlyChangedFields`, using minimumAvailability.
   - `radarrDeleteUsesImportExclusionKey`.
   - `editSendsPut`.
   - `editSuccessEndsSelectionAndReloads`.
   - `editFailureKeepsSelection`.
-- [ ] **Step 2:** RED. **Step 3:** GREEN.
-- [ ] **Step 4: Commit:** `feat: movie mass editor model`
+- [x] **Step 2:** RED. **Step 3:** GREEN.
+- [x] **Step 4: Commit:** `feat: movie mass editor model`
 
 ### Task 4: Select mode UI on both tabs
 
@@ -164,8 +164,8 @@
 - On success: a banner "Updated N series" / "Updated N movies" or "Deleted N series" / "Deleted N movies", and a success haptic.
 - On failure: `feedback.fail(error)`.
 
-- [ ] **Step 1:** Build the UI and wire both tabs. Push, and expect CI to be green (build plus full suite).
-- [ ] **Step 2: Commit:** `feat: Select mode with mass edit and delete on the Series and Movies tabs`
+- [x] **Step 1:** Build the UI and wire both tabs. Push, and expect CI to be green (build plus full suite).
+- [x] **Step 2: Commit:** `feat: Select mode with mass edit and delete on the Series and Movies tabs`
 
 ### Decisions made while building
 - No separate `SeriesBulkBar` / `MovieBulkBar` files. The floating buttons are one shared `BulkActionButtons` view in LibraryManagerUI, placed with `safeAreaInset(edge: .bottom)`; each tab passes its own menu items.
@@ -176,9 +176,9 @@
 - Monitor, Unmonitor and Season Folders On/Off apply straight from the menu with no sheet.
 
 ### Finish
-- [ ] Final whole-branch review: an opus reviewer with code-reviewer.md and this Review Focus. Re-grade the findings, fix Important ones RED→GREEN, and defer the minors.
-- [ ] Tick this plan, fast-forward main, dispatch a build, and copy the plan to `/mnt/project-files/foyer/`.
-- [ ] Add any new deferred minors to `/mnt/project-files/foyer/deferred-issues.md`, labelled "Fix" or "Not worth fixing".
+- [x] Final whole-branch review: an opus reviewer with code-reviewer.md and this Review Focus. Re-grade the findings, fix Important ones RED→GREEN, and defer the minors.
+- [x] Tick this plan, fast-forward main, dispatch a build, and copy the plan to `/mnt/project-files/foyer/`.
+- [x] Add any new deferred minors to `/mnt/project-files/foyer/deferred-issues.md`, labelled "Fix" or "Not worth fixing".
 
 ### Next
 Polish pass 1 (its own short plan) fixes every "Fix" item in the deferred-issues list. Then Phase 3a. See the spec's Delivery section for the full order, ending with the module framework docs.

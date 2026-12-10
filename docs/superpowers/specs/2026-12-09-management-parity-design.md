@@ -239,7 +239,7 @@ Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issue
 - Status colours follow Sonarr and Radarr wherever that makes sense (see "Decisions made while building").
 - Posters and backdrops come only from the server. No TMDB or other fallback.
 - Each phase gets a plan before code. Replies name the skills used.
-- The person merges to main by fast-forward push after testing.
+- Each phase is fast-forwarded to main once its CI is green (no pull request), and a build is dispatched so the person can sideload and test it.
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links.
 - Every important decision, preference or change of direction is written into this spec and the current phase plan as it is made, not left in chat.
 
