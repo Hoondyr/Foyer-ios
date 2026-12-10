@@ -14,7 +14,7 @@ public final class AddMediaOptionsModel {
     public var selectedProfileID: Int?
     public var selectedFolderPath: String?
     public var monitored = true
-    public var searchNow = true
+    public var searchNow = false
 
     @ObservationIgnored private let loadProfiles: @Sendable () async throws(APIError) -> [QualityProfile]
     @ObservationIgnored private let loadFolders: @Sendable () async throws(APIError) -> [RootFolder]

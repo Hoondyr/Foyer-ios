@@ -54,11 +54,11 @@ struct SeriesFilesScreen: View {
             if model.selection.isSelecting {
                 let count = model.selection.ids.count
                 HStack(spacing: 12) {
-                    Button(count == 1 ? "Edit 1 File" : "Edit \(count) Files", systemImage: "pencil") {
+                    Button("Edit \(count)", systemImage: "pencil") {
                         editRequest = FileEditRequest(files: selectedFiles)
                     }
-                    .buttonStyle(.borderedProminent)
-                    Button(count == 1 ? "Delete 1 File" : "Delete \(count) Files", systemImage: "trash", role: .destructive) {
+                    .buttonStyle(.glass)
+                    Button("Delete \(count)", systemImage: "trash", role: .destructive) {
                         bulkPrompt = FileDeletePrompt(files: selectedFiles)
                     }
                     .buttonStyle(.borderedProminent)

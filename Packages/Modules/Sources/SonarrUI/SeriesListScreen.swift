@@ -98,7 +98,7 @@ struct SeriesListScreen: View {
                 Button("Add Series", systemImage: "plus") { showAdd = true }
             }
             ToolbarItem(placement: .primaryAction) {
-                Button("Select") { withAnimation { model.selection.isSelecting = true } }
+                Button("Select", systemImage: "checkmark.circle") { withAnimation { model.selection.isSelecting = true } }
                     .disabled(model.visible.isEmpty)
             }
             ToolbarItem(placement: .primaryAction) {

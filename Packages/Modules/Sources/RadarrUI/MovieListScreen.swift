@@ -93,7 +93,7 @@ struct MovieListScreen: View {
                 Button("Add Movie", systemImage: "plus") { showAdd = true }
             }
             ToolbarItem(placement: .primaryAction) {
-                Button("Select") { withAnimation { model.selection.isSelecting = true } }
+                Button("Select", systemImage: "checkmark.circle") { withAnimation { model.selection.isSelecting = true } }
                     .disabled(model.visible.isEmpty)
             }
             ToolbarItem(placement: .primaryAction) {

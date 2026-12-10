@@ -290,12 +290,19 @@ These record what was actually built or agreed after the design above. Where the
 - Any new status colour copies Sonarr or Radarr where they have one.
 
 **Mass editor (2d)**
-- Library tabs get Select in the toolbar, then Select All / Deselect All and Done. Select All adds every visible item to the selection.
+- Library tabs get a Select button in the toolbar, shown as a checkmark-circle icon like + and Filter (the text button took too much room; chosen by the person). Then Select All / Deselect All and Done. Select All adds every visible item to the selection.
 - Floating "Edit N" (a menu: Monitor, Unmonitor, Quality Profile, Root Folder, Tags, then Series Type and Season Folders On/Off for Sonarr or Minimum Availability for Radarr) and a red "Delete N", both disabled at 0.
 - Each edit opens a small sheet. A root folder change then asks "Move files to the new folder?".
 - Tags sheet has an Add / Remove / Replace switch.
 - Delete opens a sheet listing every title, with "Delete Files" and "Add Import List Exclusion" toggles and a red Delete button.
 - On success the selection ends and the list reloads with a banner ("Updated N series", "Deleted N movies"). On failure the selection is kept and the error shows.
+
+**Select-mode buttons (after 2d testing)**
+- Floating buttons show only the count: "Edit N" and "Delete N", on the library tabs and on the series Files screen alike.
+- Edit uses the plain glass style, like Done and Select All. Delete stays red and prominent; red is the only accent.
+
+**Adding series and movies**
+- "Start Search Now" is off by default (changed by the person after 2d).
 
 **Process**
 - Deferred review findings live in `/mnt/project-files/foyer/deferred-issues.md`, labelled "Fix" or "Not worth fixing". A polish pass after 2d and a final polish pass at the end fix the "Fix" items.

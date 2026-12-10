@@ -48,7 +48,8 @@ public struct BulkActionButtons<EditMenu: View>: View {
             } label: {
                 Label("Edit \(count)", systemImage: "slider.horizontal.3")
             }
-            .buttonStyle(.borderedProminent)
+            // Plain glass like Done and Select All: red stays the only accent, on Delete.
+            .buttonStyle(.glass)
             Button("Delete \(count)", systemImage: "trash", role: .destructive, action: delete)
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
