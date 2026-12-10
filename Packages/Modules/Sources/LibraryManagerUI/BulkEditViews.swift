@@ -159,7 +159,8 @@ public struct BulkTagsSheet: View {
 
 /// Names every series or movie about to be removed, with the two options the servers offer.
 public struct BulkDeleteSheet: View {
-    let titles: [String]
+    // Kept as opened: the selection empties when the delete succeeds, before the sheet closes.
+    @State private var titles: [String]
     let noun: String
     let nounPlural: String
     let delete: (_ deleteFiles: Bool, _ addExclusion: Bool) async -> Bool
@@ -170,7 +171,7 @@ public struct BulkDeleteSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     public init(titles: [String], noun: String, nounPlural: String, delete: @escaping (_ deleteFiles: Bool, _ addExclusion: Bool) async -> Bool) {
-        self.titles = titles
+        _titles = State(initialValue: titles)
         self.noun = noun
         self.nounPlural = nounPlural
         self.delete = delete
@@ -195,7 +196,7 @@ public struct BulkDeleteSheet: View {
             }
             .navigationTitle(prompt?.title ?? "Delete")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isDeleting) } }
             .safeAreaInset(edge: .bottom) {
                 Button(titles.count == 1 ? "Delete \(noun.capitalized)" : "Delete \(titles.count) \(nounPlural.capitalized)", systemImage: "trash", role: .destructive) {
                     isDeleting = true

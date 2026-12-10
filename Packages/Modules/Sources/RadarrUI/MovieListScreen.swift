@@ -120,6 +120,8 @@ struct MovieListScreen: View {
                 }
             }
         }
+        // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
+        .onDisappear { model.selection.end() }
         .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
             bulkSheetView(sheet)
         }
