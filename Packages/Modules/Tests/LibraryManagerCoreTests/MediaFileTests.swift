@@ -13,6 +13,18 @@ func mediaFile(json: String) throws -> MediaFile {
 }
 
 @Suite struct MediaFileTests {
+    @Test func decodesQualityAndLanguageIDs() throws {
+        let file = try mediaFile("episodefile-full")
+        #expect(file.qualityID == 7)
+        #expect(file.languageIDs == [1, 8])
+    }
+
+    @Test func unknownLanguageHasNoID() throws {
+        let file = try mediaFile(json: #"{"id":1,"languages":[{"id":0,"name":"Unknown"}]}"#)
+        #expect(file.languageIDs == [])
+        #expect(file.qualityID == nil)
+    }
+
     @Test func decodesFullEpisodeFile() throws {
         let file = try mediaFile("episodefile-full")
         #expect(file.id == 201)
