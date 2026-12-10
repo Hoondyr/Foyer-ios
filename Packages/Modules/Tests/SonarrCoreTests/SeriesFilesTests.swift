@@ -129,4 +129,13 @@ import Testing
         #expect(model.selection.ids == [6])
         #expect(model.selection.isSelecting)
     }
+
+    @Test func selectModeEndsWhenNoFilesLeft() async {
+        let model = await loadedModel(files: [file(5, season: 1)], episodes: [episode(1, season: 1, number: 1, fileID: 5)])
+        model.selection = FileSelection(isSelecting: true, ids: [5])
+        await fake.set(files: [])
+        await model.load()
+        #expect(!model.selection.isSelecting)
+        #expect(model.selection.ids.isEmpty)
+    }
 }

@@ -82,4 +82,14 @@ import Testing
         let index = calls.firstIndex(of: "update-files/[70]")
         #expect(calls[(index ?? 0)...].contains("files/7"))
     }
+
+    @Test func selectModeEndsWhenOneFileLeft() async {
+        let model = await loadedModel()
+        model.selection = FileSelection(isSelecting: true, ids: [70])
+        await fake.set(files: [file(71)])
+        await model.load()
+        // The screen only offers Select for two or more files.
+        #expect(!model.selection.isSelecting)
+        #expect(model.selection.ids.isEmpty)
+    }
 }
