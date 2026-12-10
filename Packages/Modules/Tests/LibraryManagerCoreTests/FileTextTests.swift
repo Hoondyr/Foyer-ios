@@ -16,6 +16,13 @@ import TestSupport
         #expect(FileText.quality(file(FileRevision(isRepack: true))) == "Bluray-1080p · Repack")
     }
 
+    @Test func unknownQualityHasNoRevision() {
+        let proper = MediaFile(id: 1, size: 1, qualityName: "Unknown", relativePath: "a.mkv", revision: FileRevision(version: 2))
+        let repack = MediaFile(id: 2, size: 1, qualityName: "Unknown", relativePath: "b.mkv", revision: FileRevision(isRepack: true))
+        #expect(FileText.quality(proper) == "Unknown")
+        #expect(FileText.quality(repack) == "Unknown")
+    }
+
     @Test func scoreIsSigned() {
         #expect(FileText.score(307) == "+307")
         #expect(FileText.score(-20) == "\u{2212}20")
@@ -71,9 +78,10 @@ import TestSupport
 
     @Test func detailRowsOrder() throws {
         let rows = FileText.detailRows(try mediaFile("episodefile-full"))
-        #expect(Array(rows.map(\.label).prefix(8)) == ["Path", "Relative Path", "Size", "Added", "Quality", "Custom Formats", "Score", "Release Type"])
-        #expect(rows.first { $0.label == "Score" }?.value == "+307")
-        #expect(rows.first { $0.label == "Custom Formats" }?.value == "x265, NTb")
+        // Custom formats and the score show as chips above these rows, so they aren't rows too.
+        #expect(Array(rows.map(\.label).prefix(6)) == ["Path", "Relative Path", "Size", "Added", "Quality", "Release Type"])
+        #expect(!rows.map(\.label).contains("Score"))
+        #expect(!rows.map(\.label).contains("Custom Formats"))
         #expect(rows.first { $0.label == "Release Type" }?.value == "Multi-Episode")
         #expect(rows.first { $0.label == "Video Bitrate" }?.value == "4.2 Mbps")
         #expect(rows.first { $0.label == "Channels" }?.value == "5.1")
