@@ -18,6 +18,7 @@ struct SeriesDetailScreen: View {
     @State private var releaseSearch: ReleaseSearchRequest?
     @State private var fileDetails: FileDetailsRequest?
     @State private var filesScope: FilesScope?
+    @State private var renaming: RenameRequest?
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -116,7 +117,13 @@ struct SeriesDetailScreen: View {
                         if model.fileCount > 0 {
                             Button("Files", systemImage: "doc.on.doc") { filesScope = FilesScope(season: nil) }
                         }
-                        Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.load() } }
+                        if model.fileCount > 0 {
+                            Button("Rename Files", systemImage: "pencil.and.list.clipboard") {
+                                let client = session.client
+                                renaming = RenameRequest { () async throws(APIError) -> [RenamePreview] in try await client.renamePreview(seriesID: series.id) }
+                            }
+                        }
+                        Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(series) }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
                 }
@@ -128,6 +135,11 @@ struct SeriesDetailScreen: View {
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
+        .sheet(item: $renaming) { request in
+            RenameFilesSheet(model: request.model) { ids in
+                if let series = model.series.value { renameFiles(ids, series: series) }
+            }
+        }
         .navigationDestination(item: $filesScope) { scope in
             SeriesFilesScreen(model: model, season: scope.season)
         }
@@ -199,6 +211,31 @@ struct SeriesDetailScreen: View {
         let client = session.client
         Task {
             await feedback.search(label, start: start, status: { id async throws(APIError) in try await client.commandStatus(id: id) })
+        }
+    }
+
+    /// RefreshSeries rescans the disk too; the banner follows it and the screen reloads when it ends.
+    private func refreshAndScan(_ series: Series) {
+        let client = session.client
+        Task {
+            await feedback.command(
+                .refresh(series.title),
+                start: { () async throws(APIError) -> Int? in try await client.refreshSeries(id: series.id) },
+                status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+            )
+            await model.load()
+        }
+    }
+
+    private func renameFiles(_ ids: [Int], series: Series) {
+        let client = session.client
+        Task {
+            await feedback.command(
+                .rename(series.title),
+                start: { () async throws(APIError) -> Int? in try await client.renameFiles(seriesID: series.id, fileIDs: ids) },
+                status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+            )
+            await model.load()
         }
     }
 

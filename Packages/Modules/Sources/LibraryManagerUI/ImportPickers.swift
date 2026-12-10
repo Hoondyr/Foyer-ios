@@ -3,9 +3,42 @@ import LibraryManagerCore
 import SharedUI
 import SwiftUI
 
+/// The quality and language lists a picker chooses from, loaded on first use.
+@MainActor
+protocol QualityLanguageLists: AnyObject {
+    var qualities: [QualityOption]? { get }
+    var languages: [LanguageOption]? { get }
+    var error: APIError? { get }
+    func loadQualities() async
+    func loadLanguages() async
+}
+
+/// Quality and language lists from any server that has them, for the file edit form.
+@MainActor @Observable
+final class QualityLanguageData: QualityLanguageLists {
+    let source: any QualityLanguageSource
+    private(set) var qualities: [QualityOption]?
+    private(set) var languages: [LanguageOption]?
+    private(set) var error: APIError?
+
+    init(source: any QualityLanguageSource) {
+        self.source = source
+    }
+
+    func loadQualities() async {
+        guard qualities == nil else { return }
+        do throws(APIError) { qualities = try await source.qualities() } catch { self.error = error }
+    }
+
+    func loadLanguages() async {
+        guard languages == nil else { return }
+        do throws(APIError) { languages = try await source.languages() } catch { self.error = error }
+    }
+}
+
 /// The lists the manual import pickers choose from, loaded once per sheet and on first use.
 @MainActor @Observable
-final class ImportPickerData {
+final class ImportPickerData: QualityLanguageLists {
     let importer: any ManualImporting
     private(set) var qualities: [QualityOption]?
     private(set) var languages: [LanguageOption]?
@@ -114,7 +147,7 @@ struct MediaPickerList: View {
 
 /// Picks one quality.
 struct QualityPickerList: View {
-    let data: ImportPickerData
+    let data: any QualityLanguageLists
     let selectedID: Int?
     let onPick: (QualityOption) -> Void
 
@@ -143,7 +176,7 @@ struct QualityPickerList: View {
 
 /// Picks any number of languages.
 struct LanguagePickerList: View {
-    let data: ImportPickerData
+    let data: any QualityLanguageLists
     @Binding var selection: Set<Int>
 
     var body: some View {

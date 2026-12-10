@@ -23,14 +23,19 @@ extension View {
 /// The long-press actions for a file.
 public struct FileContextMenu: View {
     let file: MediaFile
+    let edit: (() -> Void)?
     let delete: () -> Void
 
-    public init(file: MediaFile, delete: @escaping () -> Void) {
+    public init(file: MediaFile, edit: (() -> Void)? = nil, delete: @escaping () -> Void) {
         self.file = file
+        self.edit = edit
         self.delete = delete
     }
 
     public var body: some View {
+        if let edit {
+            Button("Edit", systemImage: "pencil", action: edit)
+        }
         if let path = file.path ?? file.relativePath {
             Button("Copy Path", systemImage: "doc.on.doc") { UIPasteboard.general.string = path }
         }

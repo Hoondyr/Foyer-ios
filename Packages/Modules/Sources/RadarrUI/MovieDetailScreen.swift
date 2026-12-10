@@ -16,6 +16,8 @@ struct MovieDetailScreen: View {
     @State private var successTick = 0
     @State private var releaseSearch: ReleaseSearchRequest?
     @State private var bulkPrompt: FileDeletePrompt?
+    @State private var editRequest: FileEditRequest?
+    @State private var renaming: RenameRequest?
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -62,6 +64,10 @@ struct MovieDetailScreen: View {
                         HStack {
                             Text("\(model.selection.ids.count) selected")
                             Spacer()
+                            Button("Edit", systemImage: "pencil") {
+                                editRequest = FileEditRequest(files: model.files.filter { model.selection.ids.contains($0.id) })
+                            }
+                            .disabled(model.selection.ids.isEmpty)
                             Button("Delete", systemImage: "trash", role: .destructive) {
                                 bulkPrompt = FileDeletePrompt(files: model.files.filter { model.selection.ids.contains($0.id) })
                             }
@@ -110,7 +116,13 @@ struct MovieDetailScreen: View {
                         releaseSearch = ReleaseSearchRequest(MovieReleaseSearch(client: session.client, movie: movie))
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
-                        Button("Refresh", systemImage: "arrow.clockwise") { Task { await model.load() } }
+                        if !model.files.isEmpty {
+                            Button("Rename Files", systemImage: "pencil.and.list.clipboard") {
+                                let client = session.client
+                                renaming = RenameRequest { () async throws(APIError) -> [RenamePreview] in try await client.renamePreview(movieID: movie.id) }
+                            }
+                        }
+                        Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(movie) }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
                 }
@@ -122,6 +134,16 @@ struct MovieDetailScreen: View {
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
+        .sheet(item: $renaming) { request in
+            RenameFilesSheet(model: request.model) { ids in
+                if let movie = model.movie.value { renameFiles(ids, movie: movie) }
+            }
+        }
+        .sheet(item: $editRequest) { request in
+            FileEditForm(files: request.files, source: session.client, showsReleaseType: false) { edit in
+                await saveFiles(edit, ids: request.files.map(\.id))
+            }
+        }
         .onChange(of: model.movie.value) { _, movie in
             if let movie { onChange(movie) }
         }
@@ -141,8 +163,22 @@ struct MovieDetailScreen: View {
             }
             .buttonStyle(.plain)
         } else {
-            MovieFileRow(file: file) { ids in Task { await deleteFiles(ids) } }
+            MovieFileRow(file: file, edit: { editRequest = FileEditRequest(files: [file]) }) { ids in Task { await deleteFiles(ids) } }
         }
+    }
+
+    private func saveFiles(_ edit: FileEdit, ids: [Int]) async -> Bool {
+        feedback.tap()
+        model.lastActionError = nil
+        if await model.updateFiles(ids: ids, with: edit) {
+            feedback.succeed(ids.count == 1 ? "Saved file" : "Saved \(ids.count) files")
+            return true
+        }
+        if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
+        }
+        return false
     }
 
     private func deleteFiles(_ ids: [Int]) async {
@@ -207,6 +243,31 @@ struct MovieDetailScreen: View {
         }
     }
 
+    /// RefreshMovie rescans the disk too; the banner follows it and the screen reloads when it ends.
+    private func refreshAndScan(_ movie: Movie) {
+        let client = session.client
+        Task {
+            await feedback.command(
+                .refresh(movie.title),
+                start: { () async throws(APIError) -> Int? in try await client.refreshMovie(id: movie.id) },
+                status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+            )
+            await model.load()
+        }
+    }
+
+    private func renameFiles(_ ids: [Int], movie: Movie) {
+        let client = session.client
+        Task {
+            await feedback.command(
+                .rename(movie.title),
+                start: { () async throws(APIError) -> Int? in try await client.renameFiles(movieID: movie.id, fileIDs: ids) },
+                status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+            )
+            await model.load()
+        }
+    }
+
     private func run(_ action: () async -> Void) async {
         feedback.tap()
         model.lastActionError = nil
@@ -233,6 +294,7 @@ struct MovieDetailScreen: View {
 /// A movie file that opens File Details on tap and confirms its own delete from the long-press menu.
 private struct MovieFileRow: View {
     let file: MovieFile
+    let edit: () -> Void
     let delete: ([Int]) -> Void
     @State private var prompt: FileDeletePrompt?
 
@@ -243,7 +305,7 @@ private struct MovieFileRow: View {
             FileCard(file: file, episodes: nil)
         }
         .contextMenu {
-            FileContextMenu(file: file) { prompt = FileDeletePrompt(files: [file]) }
+            FileContextMenu(file: file, edit: edit) { prompt = FileDeletePrompt(files: [file]) }
         }
         .fileDeleteConfirmation($prompt, delete: delete)
     }

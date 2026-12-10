@@ -5,12 +5,13 @@ import SharedUI
 import SonarrCore
 import SwiftUI
 
-/// Every file of a series, grouped by season, with Select mode for bulk delete.
+/// Every file of a series, grouped by season, with Select mode for bulk edit and delete.
 struct SeriesFilesScreen: View {
     @Bindable var model: SeriesDetailModel
     /// Only this season's files, or every season when nil.
     var season: Int?
     @State private var bulkPrompt: FileDeletePrompt?
+    @State private var editRequest: FileEditRequest?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
 
@@ -52,15 +53,26 @@ struct SeriesFilesScreen: View {
             // A plain floating button: no bar behind it, so nothing blurs the tab bar.
             if model.selection.isSelecting {
                 let count = model.selection.ids.count
-                Button(count == 0 ? "Select Files to Delete" : count == 1 ? "Delete 1 File" : "Delete \(count) Files", systemImage: "trash", role: .destructive) {
-                    bulkPrompt = FileDeletePrompt(files: selectedFiles)
+                HStack(spacing: 12) {
+                    Button(count == 1 ? "Edit 1 File" : "Edit \(count) Files", systemImage: "pencil") {
+                        editRequest = FileEditRequest(files: selectedFiles)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button(count == 1 ? "Delete 1 File" : "Delete \(count) Files", systemImage: "trash", role: .destructive) {
+                        bulkPrompt = FileDeletePrompt(files: selectedFiles)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .fileDeleteConfirmation($bulkPrompt) { ids in Task { await delete(ids) } }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
                 .controlSize(.large)
                 .disabled(count == 0)
-                .fileDeleteConfirmation($bulkPrompt) { ids in Task { await delete(ids) } }
                 .padding(.bottom, 8)
+            }
+        }
+        .sheet(item: $editRequest) { request in
+            FileEditForm(files: request.files, source: model.client, showsReleaseType: true) { edit in
+                await save(edit, ids: request.files.map(\.id))
             }
         }
         .sensoryFeedback(.success, trigger: successTick)
@@ -78,7 +90,7 @@ struct SeriesFilesScreen: View {
             }
             .buttonStyle(.plain)
         } else {
-            FileRow(file: file, episodes: episodes) { ids in Task { await delete(ids) } }
+            FileRow(file: file, episodes: episodes, edit: { editRequest = FileEditRequest(files: [file]) }) { ids in Task { await delete(ids) } }
         }
     }
 
@@ -101,6 +113,20 @@ struct SeriesFilesScreen: View {
         return "\(name) · \(count) · \(season.totalSize.formatted(.byteCount(style: .file)))"
     }
 
+    private func save(_ edit: FileEdit, ids: [Int]) async -> Bool {
+        feedback.tap()
+        model.lastActionError = nil
+        if await model.updateFiles(ids: ids, with: edit) {
+            feedback.succeed(ids.count == 1 ? "Saved file" : "Saved \(ids.count) files")
+            return true
+        }
+        if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
+        }
+        return false
+    }
+
     private func delete(_ ids: [Int]) async {
         feedback.tap()
         model.lastActionError = nil
@@ -117,6 +143,7 @@ struct SeriesFilesScreen: View {
 private struct FileRow: View {
     let file: EpisodeFile
     let episodes: String?
+    let edit: () -> Void
     let delete: ([Int]) -> Void
     @State private var prompt: FileDeletePrompt?
 
@@ -127,7 +154,7 @@ private struct FileRow: View {
             FileCard(file: file, episodes: episodes)
         }
         .contextMenu {
-            FileContextMenu(file: file) { prompt = FileDeletePrompt(files: [file]) }
+            FileContextMenu(file: file, edit: edit) { prompt = FileDeletePrompt(files: [file]) }
         }
         .fileDeleteConfirmation($prompt, delete: delete)
     }
