@@ -60,6 +60,7 @@ public final class SeriesDetailModel {
             files = Dictionary(episodeFiles.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             series = .loaded(loaded)
             selection.prune(to: Set(files.keys))
+            if files.isEmpty { selection.end() }
         } catch let error as APIError {
             series = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         } catch {

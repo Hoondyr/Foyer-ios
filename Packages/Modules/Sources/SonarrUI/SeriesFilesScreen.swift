@@ -33,7 +33,11 @@ struct SeriesFilesScreen: View {
                 ContentUnavailableView("No Files", systemImage: "doc", description: Text("This series has no files on disk."))
             }
         }
-        .refreshable { await model.load() }
+        .refreshable {
+            await model.load()
+            // The series screen behind this one would otherwise be the only place the error shows.
+            if case let .failed(error, _) = model.series, error != .cancelled { feedback.fail(error) }
+        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

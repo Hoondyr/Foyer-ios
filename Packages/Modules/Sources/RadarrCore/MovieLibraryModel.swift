@@ -150,6 +150,8 @@ public final class MovieDetailModel {
             extras = await extrasTask ?? []
             files = loadedFiles
             selection.prune(to: Set(loadedFiles.map(\.id)))
+            // The screen only offers Select for two or more files.
+            if loadedFiles.count < 2 { selection.end() }
             movie = .loaded(loaded)
         } catch let error as APIError {
             movie = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
