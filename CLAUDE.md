@@ -7,3 +7,4 @@
 - There is no Mac. CI on GitHub Actions (`.github/workflows/build.yml`) is the authority for builds and tests.
 - No third-party Swift dependencies.
 - Every important decision, preference or change of direction goes in writing, not just chat: update the parity spec's "Decisions made while building" and the current phase plan as decisions are made, so a fresh thread can work from the files alone.
+- Branches get meaningful names, such as `feat/history` or `fix/polish-1`, never an auto-generated `claude/project-…` name. Rename a generated branch before pushing work.

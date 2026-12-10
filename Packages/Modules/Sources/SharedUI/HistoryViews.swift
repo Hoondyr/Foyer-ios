@@ -122,7 +122,7 @@ public struct HistoryRowButton: View {
         .buttonStyle(.plain)
         .contextMenu {
             if !item.sourceTitle.isEmpty {
-                Button("Copy Release Name", systemImage: "doc.on.doc") { copy(item.sourceTitle) }
+                Button("Copy Release Name", systemImage: "doc.on.doc") { copyToPasteboard(item.sourceTitle) }
             }
             if item.event.canMarkFailed {
                 Button("Mark as Failed", systemImage: "xmark.circle", role: .destructive) { markFailed(item) }
@@ -131,7 +131,7 @@ public struct HistoryRowButton: View {
     }
 }
 
-func copy(_ text: String) {
+func copyToPasteboard(_ text: String) {
     #if canImport(UIKit)
     UIPasteboard.general.string = text
     #endif

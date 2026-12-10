@@ -26,6 +26,7 @@
 - Status colours follow Sonarr and Radarr.
 - Core and SharedUI stay independent of LibraryManagerCore.
 - Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links.
+- Branch: `feat/history` (meaningful branch names are a standing rule; the work started on a generated name and was moved).
 - Record any new decision in the spec's "Decisions made while building" and in this plan as it is made.
 
 ## Server facts (checked against Sonarr v5-develop and Radarr develop sources, 2026-12-10)
