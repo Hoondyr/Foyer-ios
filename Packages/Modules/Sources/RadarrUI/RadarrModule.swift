@@ -8,7 +8,22 @@ import SwiftUI
 
 /// Registers Radarr with the app: the Movies tab, calendar releases and queue items.
 public struct RadarrModule: ServiceModule {
-    public static let kind = ServiceKind(id: "radarr", displayName: "Radarr", systemImage: "film", defaultPort: 7878)
+    public static let kind = ServiceKind(id: "radarr", displayName: "Radarr", systemImage: "film", defaultPort: 7878, webLinks: webLinks)
+
+    static let webLinks: [WebLink] = [
+        WebLink(title: "Media Management", path: "settings/mediamanagement", systemImage: "folder"),
+        WebLink(title: "Profiles", path: "settings/profiles", systemImage: "slider.horizontal.3"),
+        WebLink(title: "Custom Formats", path: "settings/customformats", systemImage: "list.bullet.rectangle"),
+        WebLink(title: "Indexers", path: "settings/indexers", systemImage: "magnifyingglass"),
+        WebLink(title: "Download Clients", path: "settings/downloadclients", systemImage: "arrow.down.circle"),
+        WebLink(title: "Import Lists", path: "settings/importlists", systemImage: "list.bullet"),
+        WebLink(title: "Connect", path: "settings/connect", systemImage: "bell"),
+        WebLink(title: "Tags", path: "settings/tags", systemImage: "tag"),
+        WebLink(title: "System", path: "system/status", systemImage: "gearshape"),
+        WebLink(title: "Collections", path: "collections", systemImage: "square.stack"),
+        WebLink(title: "Discover", path: "add/discover", systemImage: "sparkles"),
+        WebLink(title: "Library Import", path: "add/import", systemImage: "square.and.arrow.down"),
+    ]
 
     public init() {}
 

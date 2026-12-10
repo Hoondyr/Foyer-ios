@@ -32,6 +32,7 @@ public struct InstanceEditor: View {
     private let mode: Mode
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     @State private var name: String
     @State private var address: String
@@ -157,6 +158,10 @@ public struct InstanceEditor: View {
                         .textSelection(.enabled)
                     }
                 }
+
+                if let existing = mode.existing {
+                    webSections(existing)
+                }
             }
             .navigationTitle(isEditing ? name : "Add \(mode.kind.displayName)")
             .navigationBarTitleDisplayMode(.inline)
@@ -177,6 +182,21 @@ public struct InstanceEditor: View {
             .onChange(of: address) { test = .idle }
             .onChange(of: fallbackAddress) { fallbackTest = .idle; switchCheck = [] }
             .onChange(of: apiKey) { test = .idle; fallbackTest = .idle }
+        }
+    }
+
+    /// Open Web UI, and the sections the app leaves to it, at the address that works right now.
+    @ViewBuilder private func webSections(_ instance: ServiceInstance) -> some View {
+        let base = environment.activeRoutes[instance.id] ?? instance.baseURL
+        Section {
+            Button("Open Web UI", systemImage: "safari") { openURL(base) }
+        }
+        if !mode.kind.webLinks.isEmpty {
+            Section("More in the Web UI") {
+                ForEach(mode.kind.webLinks, id: \.self) { link in
+                    Button(link.title, systemImage: link.systemImage) { openURL(link.url(base: base)) }
+                }
+            }
         }
     }
 
