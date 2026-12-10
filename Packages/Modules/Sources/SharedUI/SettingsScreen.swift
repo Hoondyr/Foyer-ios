@@ -4,6 +4,7 @@ import SwiftUI
 /// Lists configured servers by service, and adds, edits or removes them.
 public struct SettingsScreen: View {
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.openURL) private var openURL
     @State private var editing: InstanceEditor.Mode?
     @State private var pendingRemoval: ServiceInstance?
     @State private var errorMessage: String?
@@ -18,12 +19,20 @@ public struct SettingsScreen: View {
                 if !instances.isEmpty {
                     Section(kind.displayName) {
                         ForEach(instances) { instance in
-                            Button {
-                                editing = .edit(instance, kind)
-                            } label: {
-                                InstanceRow(instance: instance, kind: kind)
+                            HStack {
+                                Button {
+                                    editing = .edit(instance, kind)
+                                } label: {
+                                    InstanceRow(instance: instance, kind: kind)
+                                }
+                                .tint(.primary)
+                                Button("Open Web UI", systemImage: "safari") {
+                                    openURL(environment.activeRoutes[instance.id] ?? instance.baseURL)
+                                }
+                                .labelStyle(.iconOnly)
+                                .font(.title3)
+                                .buttonStyle(.borderless)
                             }
-                            .tint(.primary)
                             .contextMenu {
                                 Button("Edit", systemImage: "pencil") { editing = .edit(instance, kind) }
                                 Button("Remove", systemImage: "trash", role: .destructive) { pendingRemoval = instance }

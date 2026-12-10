@@ -19,7 +19,6 @@ struct MovieDetailScreen: View {
     @State private var editRequest: FileEditRequest?
     @State private var renaming: RenameRequest?
     @State private var editing = false
-    @Environment(\.openURL) private var openURL
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -118,19 +117,14 @@ struct MovieDetailScreen: View {
                         releaseSearch = ReleaseSearchRequest(MovieReleaseSearch(client: session.client, movie: movie))
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
+                        Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(movie) }
                         Button("Edit", systemImage: "pencil") { editing = true }
-                        if let slug = movie.titleSlug {
-                            Button("Open Web UI", systemImage: "safari") {
-                                openURL(WebLink.media("movie", slug: slug).url(base: session.connection.baseURL))
-                            }
-                        }
                         if !model.files.isEmpty {
                             Button("Rename Files", systemImage: "pencil.and.list.clipboard") {
                                 let client = session.client
                                 renaming = RenameRequest { () async throws(APIError) -> [RenamePreview] in try await client.renamePreview(movieID: movie.id) }
                             }
                         }
-                        Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(movie) }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
                 }

@@ -185,12 +185,9 @@ public struct InstanceEditor: View {
         }
     }
 
-    /// Open Web UI, and the sections the app leaves to it, at the address that works right now.
+    /// The web UI sections the app leaves to it, at the address that works right now.
     @ViewBuilder private func webSections(_ instance: ServiceInstance) -> some View {
         let base = environment.activeRoutes[instance.id] ?? instance.baseURL
-        Section {
-            Button("Open Web UI", systemImage: "safari") { openURL(base) }
-        }
         if !mode.kind.webLinks.isEmpty {
             Section("More in the Web UI") {
                 ForEach(mode.kind.webLinks, id: \.self) { link in

@@ -20,7 +20,6 @@ struct SeriesDetailScreen: View {
     @State private var filesScope: FilesScope?
     @State private var renaming: RenameRequest?
     @State private var editing = false
-    @Environment(\.openURL) private var openURL
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -116,22 +115,15 @@ struct SeriesDetailScreen: View {
                         startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
                     }
                     Menu("More", systemImage: "ellipsis.circle") {
+                        Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(series) }
                         Button("Edit", systemImage: "pencil") { editing = true }
-                        if let slug = series.titleSlug {
-                            Button("Open Web UI", systemImage: "safari") {
-                                openURL(WebLink.media("series", slug: slug).url(base: session.connection.baseURL))
-                            }
-                        }
                         if model.fileCount > 0 {
                             Button("Files", systemImage: "doc.on.doc") { filesScope = FilesScope(season: nil) }
-                        }
-                        if model.fileCount > 0 {
                             Button("Rename Files", systemImage: "pencil.and.list.clipboard") {
                                 let client = session.client
                                 renaming = RenameRequest { () async throws(APIError) -> [RenamePreview] in try await client.renamePreview(seriesID: series.id) }
                             }
                         }
-                        Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(series) }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
                 }
