@@ -82,3 +82,12 @@ actor FakeRadarr: RadarrServicing {
     func qualities() async throws(APIError) -> [QualityOption] { try record("qualities"); return [] }
     func languages() async throws(APIError) -> [LanguageOption] { try record("languages"); return [] }
 }
+
+extension FakeRadarr {
+    func history(page: Int, pageSize: Int, eventTypes: [Int]) async throws(APIError) -> PagedRecords<RadarrHistoryRecord> {
+        try record("history/\(page)")
+        return PagedRecords(page: page, pageSize: pageSize, totalRecords: 0, records: [])
+    }
+    func history(movieID: Int) async throws(APIError) -> [RadarrHistoryRecord] { try record("history/movie/\(movieID)"); return [] }
+    func markHistoryFailed(id: Int) async throws(APIError) { try record("history/failed/\(id)") }
+}

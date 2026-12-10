@@ -114,3 +114,13 @@ actor FakeSonarr: SonarrServicing {
 func stats(files: Int, episodes: Int, size: Int64 = 0) -> SeriesStatistics {
     SeriesStatistics(episodeFileCount: files, episodeCount: episodes, totalEpisodeCount: episodes, sizeOnDisk: size, percentOfEpisodes: 0)
 }
+
+extension FakeSonarr {
+    func history(page: Int, pageSize: Int, eventTypes: [Int]) async throws(APIError) -> PagedRecords<SonarrHistoryRecord> {
+        try record("history/\(page)")
+        return PagedRecords(page: page, pageSize: pageSize, totalRecords: 0, records: [])
+    }
+    func history(seriesID: Int) async throws(APIError) -> [SonarrHistoryRecord] { try record("history/series/\(seriesID)"); return [] }
+    func history(episodeID: Int) async throws(APIError) -> [SonarrHistoryRecord] { try record("history/episode/\(episodeID)"); return [] }
+    func markHistoryFailed(id: Int) async throws(APIError) { try record("history/failed/\(id)") }
+}

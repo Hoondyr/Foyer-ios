@@ -43,3 +43,46 @@ struct FakeActivitySource: ActivitySource {
 
     func remove(itemID: String, blocklist: Bool) async throws(APIError) {}
 }
+
+/// A scriptable history server: pages by number, an optional failure, and a page that can be held.
+actor FakeHistorySource: HistorySource {
+    nonisolated let instance: ServiceInstance
+    var pages: [Int: HistoryPage] = [:]
+    var failure: APIError?
+    var holdPage: Int?
+    private var held: CheckedContinuation<Void, Never>?
+    private(set) var calls: [String] = []
+
+    init(instance: ServiceInstance, pages: [Int: HistoryPage] = [:]) {
+        self.instance = instance
+        self.pages = pages
+    }
+
+    func set(failure: APIError?) { self.failure = failure }
+    func set(pages: [Int: HistoryPage]) { self.pages = pages }
+    func set(holdPage: Int?) { self.holdPage = holdPage }
+    var isHolding: Bool { held != nil }
+    func release() { held?.resume(); held = nil; holdPage = nil }
+
+    func history(page: Int, pageSize: Int, filter: HistoryFilter) async throws(APIError) -> HistoryPage {
+        calls.append("page \(page) \(filter.rawValue)")
+        if holdPage == page {
+            await withCheckedContinuation { held = $0 }
+        }
+        if let failure { throw failure }
+        return pages[page] ?? HistoryPage(items: [], totalRecords: 0)
+    }
+
+    func markFailed(_ item: HistoryItem) async throws(APIError) {
+        calls.append("failed \(item.serverID)")
+        if let failure { throw failure }
+    }
+}
+
+/// Polls until `condition` holds (or about a second passes), for work started in another task.
+func eventually(_ condition: () async -> Bool) async {
+    for _ in 0..<200 {
+        if await condition() { return }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+}
