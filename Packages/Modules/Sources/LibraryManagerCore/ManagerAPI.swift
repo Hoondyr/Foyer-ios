@@ -97,17 +97,26 @@ public enum ManagerAPI {
         .raw(.put, "\(resource.path)/bulk", body: JSONValue.array(files))
     }
 
+    public static func tags() -> Endpoint<[MediaTag]> { .json(.get, "api/v3/tag") }
+    public static func createTag(label: String) -> Endpoint<MediaTag> { .json(.post, "api/v3/tag", body: JSONValue.object(["label": .string(label)])) }
+
     public static func get(_ path: String) -> Endpoint<JSONValue> { .raw(.get, path) }
     public static func put(_ path: String, _ body: JSONValue) -> Endpoint<JSONValue> { .raw(.put, path, body: body) }
+    public static func put(_ path: String, query: [URLQueryItem], _ body: JSONValue) -> Endpoint<JSONValue> { .raw(.put, path, query: query, body: body) }
 }
 
 extension HTTPClient {
     /// Fetches a resource as raw JSON, applies `change`, and PUTs the whole thing back,
     /// so fields the app does not model are sent back untouched.
     public func patch(_ path: String, on connection: Connection, _ change: (inout JSONValue) -> Void) async throws(APIError) {
+        try await patch(path, query: [], on: connection, change)
+    }
+
+    /// The same round trip with a query on the PUT only, such as `moveFiles=true`.
+    public func patch(_ path: String, query: [URLQueryItem], on connection: Connection, _ change: (inout JSONValue) -> Void) async throws(APIError) {
         var resource = try await send(ManagerAPI.get(path), on: connection)
         change(&resource)
-        _ = try await send(ManagerAPI.put(path, resource), on: connection)
+        _ = try await send(ManagerAPI.put(path, query: query, resource), on: connection)
     }
 
     /// Applies an edit to files: fetches the server's JSON for them, replaces only the edited
