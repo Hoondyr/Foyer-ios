@@ -1,6 +1,8 @@
 # Foyer — working rules
 
 - Always use the superpowers plugin skills for work in this repo (brainstorming before new features, writing-plans, executing-plans / subagent-driven-development, test-driven-development, systematic-debugging, verification-before-completion, requesting-code-review).
-- The current plan is `docs/superpowers/plans/2026-12-08-foyer-v1.md`; its spec is `docs/superpowers/specs/2026-12-08-foyer-v1-design.md`.
+- v1 is done (`docs/superpowers/specs/2026-12-08-foyer-v1-design.md`). The current roadmap is `docs/superpowers/specs/2026-12-09-management-parity-design.md`: its Delivery section gives the phase order and status, and its "Decisions made while building" section wins over older text.
+- Each phase has its own plan in `docs/superpowers/plans/`. Deferred review findings live in `/mnt/project-files/foyer/deferred-issues.md`.
+- Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only (no session links).
 - There is no Mac. CI on GitHub Actions (`.github/workflows/build.yml`) is the authority for builds and tests.
 - No third-party Swift dependencies.
