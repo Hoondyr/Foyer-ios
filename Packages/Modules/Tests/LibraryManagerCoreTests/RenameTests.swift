@@ -15,7 +15,8 @@ import Testing
     }
 
     @Test func loadSelectsEveryPreview() async {
-        let model = RenameModel { () async throws(APIError) -> [RenamePreview] in [preview(5), preview(4)] }
+        let items = [preview(5), preview(4)]
+        let model = RenameModel { () async throws(APIError) -> [RenamePreview] in items }
         await model.load()
         #expect(model.previews.value?.count == 2)
         #expect(model.selectedIDs == [4, 5])
@@ -23,7 +24,8 @@ import Testing
     }
 
     @Test func toggleChangesCountAndTitle() async {
-        let model = RenameModel { () async throws(APIError) -> [RenamePreview] in [preview(4), preview(5)] }
+        let items = [preview(4), preview(5)]
+        let model = RenameModel { () async throws(APIError) -> [RenamePreview] in items }
         await model.load()
         model.toggle(4)
         #expect(model.selectedIDs == [5])
