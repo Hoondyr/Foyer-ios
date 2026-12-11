@@ -1,0 +1,98 @@
+import SwiftUI
+
+/// The switch between Library sections, handed to the section that is showing.
+public struct LibrarySwitch {
+    public struct Option: Identifiable, Sendable {
+        public let id: String
+        public let title: String
+    }
+
+    public let options: [Option]
+    public let selection: Binding<String>
+}
+
+extension EnvironmentValues {
+    /// The Library switch, or nil outside the Library or when there is only one section.
+    @Entry public var librarySwitch: LibrarySwitch?
+    /// False for a Library section kept alive behind the one that is showing.
+    @Entry public var isLibrarySectionActive = true
+}
+
+/// The Library tab: one service at a time, with a switch at the top of its list. Every opened
+/// section keeps its navigation stack, so switching back returns to the same place.
+public struct LibraryScreen: View {
+    private let sections: [LibrarySection]
+    @AppStorage("library.section") private var saved = ""
+    @State private var visited: Set<String> = []
+
+    public init(sections: [LibrarySection]) {
+        self.sections = sections
+    }
+
+    private var shown: String? {
+        LibrarySelection.resolve(saved: saved, available: sections.map(\.id))
+    }
+
+    public var body: some View {
+        if sections.isEmpty {
+            ContentUnavailableView("No Services", systemImage: "books.vertical", description: Text("Add a server in Settings."))
+        } else {
+            let current = shown
+            let switcher = sections.count > 1
+                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { current ?? "" }, set: { saved = $0 }))
+                : nil
+            ZStack {
+                // Only sections opened at least once are built, so a hidden service doesn't load.
+                ForEach(sections.filter { visited.contains($0.id) || $0.id == current }) { section in
+                    let isShown = section.id == current
+                    section.content
+                        .opacity(isShown ? 1 : 0)
+                        .allowsHitTesting(isShown)
+                        .accessibilityHidden(!isShown)
+                        .environment(\.isLibrarySectionActive, isShown)
+                        .environment(\.librarySwitch, switcher)
+                }
+            }
+            .onAppear { if let current { visited.insert(current) } }
+            .onChange(of: current) { _, new in if let new { visited.insert(new) } }
+        }
+    }
+}
+
+/// The segmented Library switch, or nothing when there is no switch to show.
+public struct LibrarySwitchRow: View {
+    @Environment(\.librarySwitch) private var librarySwitch
+
+    public init() {}
+
+    public var body: some View {
+        if let librarySwitch {
+            Picker("Library", selection: librarySwitch.selection) {
+                ForEach(librarySwitch.options) { Text($0.title).tag($0.id) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+    }
+}
+
+extension View {
+    /// A control at the top of a plain list: no separator or background, with page margins.
+    public func listHeaderRow() -> some View {
+        listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+
+    /// Shows the Library switch above a screen that isn't showing its list yet (loading,
+    /// failed or empty), so the person can always switch away.
+    public func librarySwitchInset(_ isShown: Bool) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            if isShown {
+                LibrarySwitchRow()
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
+        }
+    }
+}

@@ -8,10 +8,8 @@ struct RootView: View {
 
     var body: some View {
         TabView {
-            ForEach(environment.librarySections()) { tab in
-                Tab(tab.title, systemImage: tab.systemImage) {
-                    tab.content
-                }
+            Tab("Library", systemImage: "books.vertical") {
+                LibraryScreen(sections: environment.librarySections())
             }
             Tab("Calendar", systemImage: "calendar") {
                 NavigationStack { CalendarScreen() }

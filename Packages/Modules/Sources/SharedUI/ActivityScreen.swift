@@ -222,15 +222,6 @@ struct QueueList<Header: View>: View {
     }
 }
 
-extension View {
-    /// A control at the top of a plain list: no separator or background, with page margins.
-    func listHeaderRow() -> some View {
-        listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
-    }
-}
-
 private struct ActivityRow: View {
     let item: ActivityItem
     let onManualImport: (() -> Void)?

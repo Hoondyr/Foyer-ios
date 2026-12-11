@@ -133,8 +133,12 @@ struct RadarrLibraryRoot: View {
                         .id(loadKey)
                 } else if let error {
                     ContentUnavailableView("Can't Open \(instance.name)", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .librarySwitchInset(true)
                 } else {
                     ProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .librarySwitchInset(true)
                 }
             }
             .toolbar {
