@@ -8,3 +8,4 @@
 - No third-party Swift dependencies.
 - Every important decision, preference or change of direction goes in writing, not just chat: update the parity spec's "Decisions made while building" and the current phase plan as decisions are made, so a fresh thread can work from the files alone.
 - Branches get meaningful names, such as `feat/history` or `fix/polish-1`, never an auto-generated `claude/project-…` name. Rename a generated branch before pushing work.
+- Adding a new service: follow `docs/modules/adding-a-service.md`, plus `docs/modules/arr-shaped-services.md` for services shaped like Sonarr and Radarr (Prowlarr, Lidarr, Readarr).

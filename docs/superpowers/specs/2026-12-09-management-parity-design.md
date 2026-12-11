@@ -206,7 +206,7 @@ The person dropped this on 2026-12-09. Naming, media management and root folders
 - Fields that differ by version are read leniently, and absent ones are hidden.
 
 ## Delivery
-Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-11 (the final polish pass is done; next up is step 11, the module framework docs):
+Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-11 (the module framework docs are done; next up is step 12, navigation for more services):
 1. Phase 1: fallback URLs. **Done.**
 2. Phase 2a: file cards, Files screen and section, file details, delete. **Done.**
 3. Phase 2b: edit file, rename, refresh & scan. **Done.**
@@ -217,7 +217,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 8. ~~Phase 3b: Blocklist.~~ **Dropped by the person** on 2026-12-10; the web UI covers it.
 9. Phase 3c: Missing, plus manual import from a folder. **Done 2026-12-11** (plan `docs/superpowers/plans/2026-12-11-parity-3c-missing.md`).
 10. **Final polish pass**: fix the "Fix" items added since polish pass 1. **Done 2026-12-11** (plan `docs/superpowers/plans/2026-12-11-final-polish-pass.md`).
-11. **Module framework docs** (asked for by the person, written once Sonarr and Radarr are fully featured). No code, two documents that use Sonarr and Radarr as the worked example:
+11. **Module framework docs** (asked for by the person, written once Sonarr and Radarr are fully featured). **Done 2026-12-11**: `docs/modules/adding-a-service.md` and `docs/modules/arr-shaped-services.md`, linked from CLAUDE.md (design `docs/superpowers/specs/2026-12-11-module-framework-docs-design.md`). No code, two documents that use Sonarr and Radarr as the worked example:
     - A general module framework: how a new service module is laid out (Core / UI targets, `ServiceKind`, instances and Keychain, the provider and fallback URLs, `HTTPClient` and typed errors, raw-JSON writes, `FeedbackCenter`, list/detail/edit patterns, web UI links, test fixtures and the RED-on-CI loop). General rules to follow, not an arr template, because many future services (qBittorrent, Overseerr, Autobrr…) don't work the arr way.
     - A separate, more detailed arr-adjacent doc for services that share the *arr API shape (for example Prowlarr): what can be reused directly from LibraryManagerCore and what differs.
 
@@ -344,3 +344,8 @@ These record what was actually built or agreed after the design above. Where the
 - Mark as Failed is only ever sent for grabs, from Activity and from detail screens.
 - A series or movie opened from Missing has its own route. A delete reloads Missing, and a change or delete also reaches the Series or Movies list behind it. Episodes whose series is gone have no link.
 - The single-episode search banner from Missing names the series ("Severance S02E05").
+
+**Module framework docs**
+- The reader is mainly a future thread building a new service (the person, 2026-12-11), so the docs are numbered rules with pointers to real files, not a tutorial, and there's no template module.
+- Where a non-library service shows up, and sign-in that isn't an API key, are left to step 12 and marked so in the docs. Today `ServiceModule` only offers library-style hooks, and `Connection`, `HTTPClient` (`X-Api-Key`), `URLProber` (`/ping`) and the server form assume an API key.
+- Shared arr endpoints hard-code `api/v3`. Prowlarr, Lidarr and Readarr use v1, so the arr guide makes the version a parameter the first step before any reuse.

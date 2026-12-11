@@ -1,0 +1,100 @@
+# Services shaped like Sonarr and Radarr
+
+Read [adding-a-service.md](adding-a-service.md) first. Its steps and house rules all apply. This guide covers what changes when the new service shares the *arr API shape: what you can reuse from `LibraryManagerCore` and `LibraryManagerUI` as is, what needs a small change first, and what differs.
+
+Paths are relative to `Packages/Modules/`.
+
+## Is it arr-shaped?
+
+It is when it has most of these:
+
+- An `X-Api-Key` header and `GET /ping` answering `{"status": "OK"}`.
+- `system/status`, `tag`, `command` and `command/{id}` under one API version prefix.
+- `PUT` replaces the whole resource.
+- Paged lists as `{page, pageSize, totalRecords, records}`.
+
+Two kinds of arr-shaped services matter here:
+
+- **Library arrs:** Lidarr (music) and Readarr (books). They manage a library of items with files, quality profiles, root folders, a queue, history, calendar and Wanted → Missing, just like Sonarr and Radarr.
+- **Arrs that aren't libraries:** Prowlarr. It manages indexers and searches them for the other arrs. It has no files, profiles, root folders, queue, calendar or Missing.
+
+`Core` already speaks the arr connection model: `X-Api-Key` in `HTTPClient`, `/ping` in `URLProber`, and the API key in `Connection`. So an arr-shaped service needs no sign-in change. Where it shows up in the app is still **⚠ decided in the navigation step**, which matters most for Prowlarr.
+
+## Step 0: the API version prefix (small change, do it first)
+
+`ManagerAPI` (`Sources/LibraryManagerCore/ManagerAPI.swift`) hard-codes `api/v3/`, and so do a few paths in `BulkEdit.swift`, `CoverImages.swift`, `ImportFolders.swift` and `MediaTag.swift`. Sonarr and Radarr use v3. Prowlarr, Lidarr and Readarr use **v1**. Check each against the service's source.
+
+Before reusing any shared endpoint, make the version a parameter:
+
+1. Give each shared endpoint (or `ManagerAPI` as a whole) an `APIVersion` with a default of v3, so Sonarr and Radarr don't change.
+2. Add a test that each existing Sonarr and Radarr endpoint still sends `api/v3/...`. The current client tests already pin most paths; run them.
+3. Add a test that the new service's calls send `api/v1/...`.
+
+Don't copy `ManagerAPI` into the new target with v1 paths. Two copies drift apart.
+
+## Reuse as is
+
+These need nothing beyond Step 0:
+
+| Piece | Where | Use |
+|---|---|---|
+| Lenient models, raw-JSON `patch` | `ManagerModels.swift`, `HTTPClient.patch` in `ManagerAPI.swift` | Safe writes and lenient arrays |
+| `SystemStatus` | `ManagerModels.swift` | `testConnection` returns its `version` |
+| Commands: `ManagerAPI.command`, `commandStatus`, `commandID(from:)`, `CommandTracker`, `CommandStatus`, `CommandOutcome` | `ManagerAPI.swift`, `CommandTracker.swift`, `Release.swift` | Start a server command and follow it |
+| Banner words: `CommandFeedback`, `SearchFeedback` | `CommandFeedback.swift`, `SearchFeedback.swift` | With `FeedbackCenter.command` / `.search` (`Sources/LibraryManagerUI/SearchFeedback+Run.swift`) |
+| Tags: `MediaTag`, `TagSource`, `TagPicker`, `BulkTagsSheet` | `MediaTag.swift`, `Sources/LibraryManagerUI/MediaEditSheet.swift`, `BulkEditViews.swift` | Every arr has `tag` |
+| Paging: `PagedRecords`, `MissingList`, `MissingPagingRow` | `History.swift`, `MissingList.swift`, `Sources/LibraryManagerUI/MissingPagingRow.swift` | Any paged list, not only Missing |
+| History: `HistoryFields` and `historyItem(...)` | `History.swift` | Map records to the shared `HistoryItem` for Activity's History (`HistorySource` in `Sources/Core/Aggregation/HistoryItem.swift`) |
+| Queue status: `activityStatus(status:trackedDownloadState:)`, `TimeLeftParser` | `ActivityStatusMapping.swift`, `TimeLeftParser.swift` | Map queue records to `ActivityItem` |
+| Select mode and bulk UI: `SelectableRow`, `BulkActionButtons`, `BulkChoiceSheet`, `BulkDeleteSheet` | `Sources/LibraryManagerUI/BulkEditViews.swift` | Any list with a mass editor |
+
+## Reuse for library arrs (Lidarr, Readarr)
+
+These assume a library with files. They fit Lidarr and Readarr once Step 0 is done. Each needs the service's own resource names, and some need small changes:
+
+- **Files:** `MediaFile`, `FileText`, `FileCard`, `FileDetailsScreen`, `FileEditDraft` / `FileEditForm`, `FileSelection` and the file delete confirmation.
+  - `FileResource` in `ManagerAPI.swift` names `episodefile` and `moviefile`. Add a case such as `trackfile` or `bookfile`.
+  - Lidarr and Readarr files carry media-specific fields (tracks, audio quality). Map what fits into `MediaFile`. Keep the rest as raw JSON.
+- **Adding items:** `AddMediaOptionsModel`, `AddMediaOptionsForm`, `AddMediaSearchScreen`, `FolderPath`, `QualityProfile`, `RootFolder`. Lidarr and Readarr also have metadata profiles, which need an extra picker.
+- **Edit and mass edit:** `MediaEditLists`, `MediaEditSheet`, `MediaPathRows`, `TagMode`, `MediaDeletePrompt`. The editor endpoints follow the same pattern (`artist/editor`, `author/editor`).
+- **Release search:** `Release`, `ReleaseList`, `ReleaseFilter`, `ReleaseSearching`, `InteractiveSearchScreen`, `ReleaseCard`, `ReleaseFilterSheet`. Implement `ReleaseSearching` for the service's item, as `EpisodeReleaseSearch` and `MovieReleaseSearch` do. Check `Release` against the service's release resource first.
+- **Rename and manual import:** `RenamePreview`, `RenameFilesSheet`, `ManualImportFile`, `ManualImportModel`, `ManagerManualImporter`, `ManualImportScreen`, `ImportFolderSheet`.
+  - `ImportKind` names `series` and `movie`. Add cases.
+  - `ManualImportFile` uses Sonarr's and Radarr's field names. Check the service's `manualimport` resource and map its differences.
+- **Wanted → Missing:** `MissingList` plus the service's own `wanted/missing` sort keys and search-all command name (`MissingEpisodeSearch` and `MissingMoviesSearch` today).
+- **Images:** `CoverImages.source(_:type:connection:)` for posters. Lidarr and Readarr use cover types like `cover`, so check the cover types the service sends.
+
+Copy `RadarrCore` and `RadarrUI` as the structure to follow. Radarr has one item level (movie), which is closer to Readarr books than Sonarr's series, season and episode levels. Lidarr has artist, album and track levels, closer to Sonarr.
+
+## What differs: Prowlarr, worked through
+
+Prowlarr is arr-shaped but not a library. Reuse the connection, commands, tags, paging and history pieces above. Build the rest in `ProwlarrCore` / `ProwlarrUI` without the library types.
+
+**Before building, confirm every endpoint below against Prowlarr's source (`src/Prowlarr.Api.V1`).** These are the expected shapes, not checked facts.
+
+| Prowlarr | Expected API (v1) | In Foyer |
+|---|---|---|
+| Connection test | `GET api/v1/system/status` | `testConnection` → `SystemStatus.version` |
+| Indexers | `GET api/v1/indexer`, `PUT api/v1/indexer/{id}` | A list screen. Enable, disable and edit go through the raw-JSON `patch` (indexer settings are large and service-specific, so never model all of them) |
+| Indexer test | `POST api/v1/indexer/test` | A row action, with the result in the banner (an X when it fails) |
+| Search | `GET api/v1/search?query=&categories=&indexerIds=` | A search screen. Results resemble `Release` but have their own fields. Make a `ProwlarrRelease` model rather than stretching `Release` |
+| Grab | `POST api/v1/search` with the result | A row action, through `feedback.run` |
+| History | `GET api/v1/history` (paged) | A `HistorySource` for Activity's History, with Prowlarr's event types mapped to `HistoryEvent` (add cases only when the meaning is new; the rest go to `.unknown`) |
+| Stats | `GET api/v1/indexerstats` | A read-only detail section |
+| Apps (the arrs it syncs to) | `GET api/v1/applications` | Read-only list. Editing goes to the web UI |
+| Tags | `api/v1/tag` | Shared tag pieces after Step 0 |
+| Commands | `api/v1/command` | Shared command tracking after Step 0 |
+
+Not applicable to Prowlarr. Return `nil` or leave these out: `calendarSource`, `activitySource` (Prowlarr has no download queue), `detailView(mediaID:...)`, `manualImportView`, files, quality profiles, root folders, Missing, rename.
+
+**⚠ Where Prowlarr appears (a tab, a section of a shared screen, or something else) is decided in the navigation step.** Today a service can only add a library tab. Don't add a "Prowlarr" tab without the person's decision.
+
+Web links (`ServiceKind.webLinks`): the parts of Prowlarr's settings the app won't cover, such as indexer proxies, download clients, notifications and system. Check the web UI's routes for the exact paths.
+
+## Checklist (in addition to adding-a-service.md)
+
+- [ ] Shared endpoints take an API version; Sonarr and Radarr still send `api/v3` (tests green).
+- [ ] Only the pieces the service really has are reused. Library pieces aren't forced onto a non-library service.
+- [ ] Shared enums (`FileResource`, `ImportKind`, `HistoryEvent`) gained cases only where needed, each with a test.
+- [ ] Every endpoint checked against the service's source and written in the plan's server facts.
+- [ ] Where the service appears in the app agreed with the person (navigation step).

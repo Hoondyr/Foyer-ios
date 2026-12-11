@@ -24,15 +24,20 @@
 ---
 
 ### Task 1: Adding a service
-- [ ] Read the files each step points at (`Core/Instances`, `Core/Networking`, `Core/JSON`, `SharedUI/ServiceModule.swift`, `ServiceRegistry.swift`, `FeedbackCenter.swift`, `LoadableView.swift`, `SonarrCore/SonarrClient.swift`, `SonarrUI/SonarrModule.swift`, the app target's registration, `Package.swift`, a test fixture and fake, `.github/workflows/build.yml`).
-- [ ] Write `docs/modules/adding-a-service.md`: numbered steps with file pointers, house rules, checklist, the two "navigation step" markers.
+- [x] Read the files each step points at (`Core/Instances`, `Core/Networking`, `Core/JSON`, `SharedUI/ServiceModule.swift`, `ServiceRegistry.swift`, `FeedbackCenter.swift`, `LoadableView.swift`, `SonarrCore/SonarrClient.swift`, `SonarrUI/SonarrModule.swift`, the app target's registration, `Package.swift`, a test fixture and fake, `.github/workflows/build.yml`).
+- [x] Write `docs/modules/adding-a-service.md`: numbered steps with file pointers, house rules, checklist, the two "navigation step" markers.
 
 ### Task 2: Services shaped like Sonarr and Radarr
-- [ ] Read `LibraryManagerCore` / `LibraryManagerUI` and how Sonarr and Radarr plug into them.
-- [ ] Write `docs/modules/arr-shaped-services.md`: reuse as is / small change / differs, with a Prowlarr mapping (Prowlarr's API facts checked against its source on GitHub, not memory).
+- [x] Read `LibraryManagerCore` / `LibraryManagerUI` and how Sonarr and Radarr plug into them.
+- [x] Write `docs/modules/arr-shaped-services.md`: reuse as is / small change / differs, with a Prowlarr mapping (Prowlarr's API facts checked against its source on GitHub, not memory).
 
 ### Task 3: Check, link and finish
-- [ ] Script: extract every backticked path and `Type` from both docs and confirm each exists on main. Fix any miss.
-- [ ] Re-read doc 1 against Review Focus 2 and 3.
-- [ ] CLAUDE.md links both docs. The parity spec's Delivery step 11 is marked Done. Copy the docs, this plan and the design to `/mnt/project-files/foyer/`.
-- [ ] Fast-forward main.
+- [x] Script: extract every backticked path and `Type` from both docs and confirm each exists on main. Fix any miss.
+- [x] Re-read doc 1 against Review Focus 2 and 3.
+- [x] CLAUDE.md links both docs. The parity spec's Delivery step 11 is marked Done. Copy the docs, this plan and the design to `/mnt/project-files/foyer/`.
+- [x] Fast-forward main.
+
+## Built (2026-12-11)
+- Both docs written; every backticked path and type was checked against the code by a script (the only misses were placeholders like `<Name>Core` and names the docs propose, such as `APIVersion`).
+- Ruling: Prowlarr endpoints are listed as expected shapes to confirm against Prowlarr's source before building, because this session can't read other repositories.
+- Ruling: `decodeArray`, `HTTPClient.patch` and `CommandTracker` live in the arr targets today; the general guide says to move them to `Core` when a non-arr service needs them, rather than copy them.

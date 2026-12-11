@@ -1,0 +1,181 @@
+# Adding a service to Foyer
+
+This is the rule book for a thread asked to add a new service (Prowlarr, qBittorrent, Overseerr, Autobrr…). Follow the steps in order. Each one points at the Sonarr or Radarr code that shows how it's done today. Paths are relative to `Packages/Modules/` unless they start with `App/`, `docs/` or `.github/`.
+
+If the service has the *arr API shape (`api/v1` or `api/v3`, `X-Api-Key`, `/ping`, `command`), also read [arr-shaped-services.md](arr-shaped-services.md). That guide says what you can reuse as is.
+
+> **Two parts are not settled yet: where a service shows up in the app, and sign-in that isn't an API key.** Both are marked **⚠ Decided in the navigation step** below. That is step 12 on the roadmap (`docs/superpowers/specs/2026-12-09-management-parity-design.md`, Delivery). If your service needs either one and step 12 hasn't happened, stop and ask the person. Don't invent an answer.
+
+## Before you start
+
+1. Read `CLAUDE.md` and the current roadmap spec. The roadmap's "Decisions made while building" section wins over older text.
+2. Brainstorm and plan first (superpowers:brainstorming, then superpowers:writing-plans). Each service gets its own spec in `docs/superpowers/specs/` and its own plan in `docs/superpowers/plans/`.
+3. Check the service's API against its own source code or official API docs, not memory. Write the endpoints you rely on into the plan's "Server facts" section, as `docs/superpowers/plans/2026-12-11-parity-3c-missing.md` does.
+4. Work on a branch with a meaningful name, for example `feat/prowlarr`.
+
+## Step 1: Package targets
+
+A service is two targets in `Package.swift`:
+
+- **`<Name>Core`**: Foundation only, builds on Linux. Holds models, the client, and the testable logic: view models, filters, draft-to-request code.
+- **`<Name>UI`**: SwiftUI, Apple only (inside the `#if !os(Linux)` block). Holds the screens and the `ServiceModule`.
+
+Copy the shape of `SonarrCore` and `SonarrUI`:
+
+- `<Name>Core` depends on `Core`. Only arr-shaped services also depend on `LibraryManagerCore`.
+- `<Name>UI` depends on `<Name>Core` and `SharedUI`. Arr-shaped services use `LibraryManagerUI` instead, which brings `SharedUI` with it.
+- Add a `<Name>CoreTests` test target that depends on `<Name>Core` and `TestSupport`, with `resources: [.copy("Fixtures")]`.
+- Add the `<Name>Core` product, plus the `<Name>UI` product in the Apple-only block.
+
+Rules:
+- `Core` and `SharedUI` never import a service target or `LibraryManagerCore`. When shared UI needs something from a service, add an optional hook to `ServiceModule` with a default of `nil`. `historySource` and `manualImportView` are the examples.
+- No third-party dependencies.
+
+## Step 2: Register the service
+
+1. **Kind.** Declare a `ServiceKind` as a `static let kind` on your module (see `SonarrModule.kind` in `Sources/SonarrUI/SonarrModule.swift`). It has:
+   - `id`: lowercase and stable. It is saved with every instance, so never change it.
+   - `displayName` and `systemImage`.
+   - `defaultPort`: used to prefill the address field. See `DefaultAddresses.prefill` in `Sources/Core/Instances/DefaultAddresses.swift`.
+   - `webLinks`: see Step 8.
+2. **Module.** Implement `ServiceModule` (`Sources/SharedUI/ServiceModule.swift`) in `<Name>UI` as a `public struct <Name>Module`.
+3. **App.** Add `<Name>Module()` to the array in `App/FoyerApp.swift`. Then add the `<Name>UI` product to the app target's dependencies in `project.yml`, next to `SonarrUI`.
+
+Settings → Add Server lists every registered kind, so the service can be added as soon as it is registered.
+
+**⚠ Decided in the navigation step:** what a non-library service shows. Today `ServiceModule` offers:
+- `libraryTab(for:context:)`: a tab of its own.
+- `calendarSource(for:context:)` and `activitySource(for:context:)`: rows in the shared Calendar and Activity screens.
+- `historySource(for:context:)`: rows in Activity's History.
+- `detailView(mediaID:instance:context:)`: an item screen opened from the calendar.
+- `manualImportView(for:instance:context:onImported:)`: a sheet opened from a queue item.
+
+Return `nil` for what doesn't apply. A service with no library, such as qBittorrent, has no agreed home yet.
+
+## Step 3: Instances, keys and addresses
+
+You get these for free. Don't rebuild them.
+
+- **Saved servers.** `ServiceInstance` (`Sources/Core/Instances/ServiceInstance.swift`) holds a name, a main URL, an optional fallback URL and an on/off switch. Your code receives instances; it never stores them.
+- **Keys.** The API key lives in the Keychain under the instance's id. Your code never reads it directly. `ConnectionProvider.connection(for:)` (`Sources/Core/Networking/ConnectionProvider.swift`) returns a `Connection` (base URL plus key) that is ready to use.
+- **Main and fallback URLs.** `FailoverConnectionProvider` picks whichever URL answers and remembers it. A library tab reloads when the route changes, because `InstanceLoadKey` includes `AppEnvironment.routeRevision(for:)`. Copy `SonarrLibraryRoot` in `SonarrModule.swift`: resolve a session in `.task(id: loadKey)` and put `.id(loadKey)` on the list screen.
+- **Several servers of one kind.** A server picker menu goes on the leading side of the toolbar when there is more than one. The choice is kept in `@AppStorage("<kind>.selectedInstance")` (see `SonarrLibraryRoot`).
+
+**⚠ Decided in the navigation step:** sign-in that isn't an API key. Today these parts assume an API key:
+- `Connection` holds an `apiKey`.
+- `HTTPClient` sends it as the `X-Api-Key` header.
+- `URLProber` checks reachability with `GET /ping`.
+- `testConnection(baseURL:apiKey:context:)` takes a key.
+- The server form has an "API Key" field (`Sources/SharedUI/InstanceEditor.swift`).
+
+qBittorrent (username, password and a cookie) and other services need a change here first.
+
+## Step 4: The client
+
+1. Define a `<Name>Servicing` protocol listing every server call the screens need, and a `<Name>Client` struct that implements it with an `HTTPClient` and a `Connection`. Copy `SonarrServicing` and `SonarrClient` in `Sources/SonarrCore/SonarrClient.swift`. Models and views depend on the protocol, so tests can fake it.
+2. Every call is `async throws(APIError)`. Throw only `APIError` (`Sources/Core/Networking/APIError.swift`). Its `userMessage` is what the person sees. Map service-specific failures to the closest case; don't add free-form errors.
+3. Describe each request as an `Endpoint` (`Sources/Core/Networking/Endpoint.swift`):
+   - `.json` decodes a model.
+   - `.raw` returns a `JSONValue`.
+   - `.empty` is for replies with no body.
+   Send it with `http.send(_:on:)`. Paths are relative to the base URL, so a URL base like `/sonarr` keeps working.
+4. **Decoding is lenient.** A new value from the server must never break a whole list.
+   - Enums the server owns conform to `LenientEnum` (`Sources/Core/JSON/LenientEnum.swift`) and have an `.unknown` case.
+   - Optional fields are optional.
+   - A missing or `null` array decodes as empty. `decodeArray(_:forKey:)` does this; today it lives in `Sources/LibraryManagerCore/ManagerModels.swift`. A non-arr service either adds the same small helper to its own Core target or moves it to `Core`.
+   - Dates go through `JSONDecoder.server` (`Sources/Core/JSON/ServerDecoding.swift`), which reads ISO 8601 with or without fractions. A service with another date format adds its own strategy. Don't change the shared one.
+5. A model that the UI lists is `Identifiable`, `Hashable` and `Sendable`.
+
+## Step 5: Writes keep what you don't model
+
+When a server's `PUT` replaces the whole resource:
+1. Fetch the resource as raw `JSONValue`.
+2. Change only the keys you mean to change.
+3. Send it back.
+
+Fields the app doesn't know about (tags, settings added in a later server version) are never dropped. See `setSeriesMonitored` in `SonarrClient.swift` and `HTTPClient.patch` in `Sources/LibraryManagerCore/ManagerAPI.swift` (a non-arr service copies that small helper or moves it to `Core`). Adds work the same way, from the raw lookup result.
+
+A test must prove that an unknown field survives the write. See `updateMonitoredPreservesUnknownFields` in `Tests/SonarrCoreTests/SonarrClientTests.swift`.
+
+## Step 6: Feedback, loading and errors
+
+- **Banners and haptics** go through `FeedbackCenter` (`Sources/SharedUI/FeedbackCenter.swift`), never your own alerts or toasts:
+  - `feedback.run(_ working:success:_:)` for a single request.
+  - `feedback.command(_:start:status:)` or `feedback.search(_:start:status:)` (`Sources/LibraryManagerUI/SearchFeedback+Run.swift`) for a server command you follow until it ends. These and `CommandTracker` live in the arr library targets today. A service without arr-style commands starts its job with `feedback.run`. If it does need to follow a long job, move the tracker to `Core` rather than copying it.
+  - `succeed`, `fail` and `tap` for the rest.
+- **A sheet needs its own `.feedbackBanner()`**, because the root banner sits under sheets.
+- **Anything negative shows an X.** That covers a failure, and also "nothing found" or "nothing grabbed": set `isFailure: true`, as `SearchFeedback.result` does for "No suitable release found".
+- **A cancelled request isn't a failure.** Leaving a screen cancels its task. Check for `.cancelled` (or `Task.isCancelled`) and show nothing. Every model in this repo does this, and every model has a test for it, for example `cancelledReloadRestores` in `Tests/LibraryManagerCoreTests/MissingListTests.swift`.
+- **Loading.** Hold screen data in `Loadable<Value>` (`Sources/Core/Loadable.swift`) and show it with `LoadableView` (`Sources/SharedUI/LoadableView.swift`). A refresh keeps the previous value on screen. A failed refresh keeps it and shows an error line. Put `.refreshable` outside `LoadableView`, so empty lists can be pulled to refresh too.
+
+## Step 7: Screens
+
+Copy the patterns in `SonarrUI` and `RadarrUI`. Keep logic out of views: anything with a rule in it goes in a `@MainActor @Observable` model in `<Name>Core`, with tests. Examples:
+- `SeriesLibraryModel`: list, filter, sort, select.
+- `MissingList`: paging.
+- `FileEditDraft`: form drafts.
+
+- **List:** `List` with stable ids, `.searchable`, and a Sort and Filter menu kept in `@AppStorage`. Tapping a row pushes a route value (for example `SeriesRoute(id:)`), with `.navigationDestination(for:)` on the list. Use a route type of your own when the destination needs different callbacks, as `MissingSeriesRoute` does.
+- **Detail:** load in `.task`, `LoadableView` for the first load, sections for related data. Pass `onChange` and `onDelete` back to the list, so the list updates without a reload.
+- **Actions:** buttons, toolbar items and long-press menus (`.contextMenu`). **Never swipe actions.**
+- **Edit forms:** a draft type that knows its start values, has a Reset for each changed field, and sends only what changed. See `FileEditDraft` in `Sources/LibraryManagerCore/FileEdit.swift`. A swipe down mustn't throw away an edit.
+- **Destructive actions** ask first with a `confirmationDialog` attached to the row or button that started them.
+- **Bulk actions** use floating buttons at the bottom with **no bar or blur behind them** (`BulkActionButtons` in `Sources/LibraryManagerUI/BulkEditViews.swift`).
+- **Images** come only from the server (`PosterView`, `ImageLoader`). No outside image sources.
+
+## Step 8: Web UI links
+
+Put the parts of the service's web UI that the app doesn't cover in `ServiceKind.webLinks`, as `WebLink(title:path:systemImage:)`. Settings shows them for each server. Paths are relative to the base URL (`Sources/Core/Instances/WebLink.swift`). `WebLink.media(_:slug:)` links one item to its page in the web UI.
+
+## Step 9: Tests and CI
+
+There is no Mac. GitHub Actions (`.github/workflows/build.yml`) builds and tests everything, and its result is the only one that counts.
+
+1. **Test first, on CI.**
+   - Write the failing tests and push.
+   - Read the failure in the job log: `gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`.
+   - Confirm it fails for the right reason, then push the code.
+   - A RED test for a type that doesn't exist yet fails at compile time and hides every other result. Add a stub returning a wrong value first, so the test target compiles and every RED shows as a behaviour failure.
+2. **Client tests** use `StubURLProtocol` from `Tests/TestSupport`:
+   - Give each test its own `uniqueHost()`.
+   - Route requests with `StubURLProtocol.route(host:_:)`.
+   - Load JSON fixtures with `fixture(_:in: .module)` from `Tests/<Name>CoreTests/Fixtures/`.
+   - Read what was sent with `StubURLProtocol.lastBody(host:_:)`.
+   - Fixtures are trimmed copies of real server replies. Include an odd record: a missing optional, an unknown enum value.
+   - See `Tests/SonarrCoreTests/SonarrClientTests.swift`.
+3. **Model tests** use an `actor Fake<Name>: <Name>Servicing` that records calls and can hold a call open, so races can be tested (see `Tests/SonarrCoreTests/FakeSonarr.swift`). Test these:
+   - Cancelled loads.
+   - A reload while a page is loading.
+   - Failed writes keep the old state.
+   - Unknown fields survive writes.
+4. UI code has no unit tests. The CI build checks it. Say so in the plan's ledger.
+5. CI skips pushes that change only `docs/`, Markdown or `.superpowers/`.
+
+## House rules
+
+These are the person's standing rules. The roadmap spec's "Standing rules from the person" section has the full list.
+
+- Plain names. No trailing "…" on buttons or menu items. A working banner's text may end with "…".
+- No swipe actions. Buttons and long-press menus only.
+- Bottom action buttons float, with no bar or blur behind them.
+- Anything negative shows an X.
+- Status colours follow the service's own web UI.
+- Images come only from the server.
+- Every important decision is written in the spec and the plan, not only in chat. Deferred review findings go in `/mnt/project-files/foyer/deferred-issues.md`.
+- Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links, because the repo is public.
+- A phase is fast-forwarded to main once CI is green. No pull requests, and no manual workflow runs.
+
+## Checklist
+
+- [ ] Spec and plan written and approved; server facts checked against the service's source.
+- [ ] `<Name>Core` (Linux-safe) and `<Name>UI` targets, `<Name>CoreTests` with fixtures.
+- [ ] `ServiceKind` with a stable id, default port and web links.
+- [ ] `<Name>Module` registered in `App/FoyerApp.swift` and `project.yml`.
+- [ ] Navigation and sign-in fit today's `ServiceModule` and API-key model, or the person has decided how they change (navigation step).
+- [ ] `<Name>Servicing` protocol, client on `HTTPClient`, only `APIError` thrown.
+- [ ] Lenient decoding: `LenientEnum`, optionals, empty arrays for missing keys.
+- [ ] Writes use the raw-JSON round trip, with a test that an unknown field survives.
+- [ ] Logic in tested `@Observable` models; cancellation isn't a failure.
+- [ ] Banners through `FeedbackCenter`; sheets have `.feedbackBanner()`; negatives show an X.
+- [ ] No swipe actions, no "…" on buttons, floating bottom buttons, server-only images.
+- [ ] RED seen on CI before GREEN; CI green; decisions recorded; main fast-forwarded.
