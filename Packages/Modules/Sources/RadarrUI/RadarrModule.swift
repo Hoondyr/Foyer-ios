@@ -116,6 +116,7 @@ struct RadarrLibraryRoot: View {
     @State private var session: RadarrSession?
     @State private var error: APIError?
     @State private var gate = LoadGate<InstanceLoadKey>()
+    @State private var shownKey: InstanceLoadKey?
     @Environment(AppEnvironment.self) private var environment
 
     private var loadKey: InstanceLoadKey {
@@ -131,7 +132,9 @@ struct RadarrLibraryRoot: View {
             Group {
                 if let session {
                     MovieListScreen(session: session)
-                        .id(loadKey)
+                        // Keyed by the server on screen, not the one just picked, so the old list
+                        // stays until the new server answers instead of the whole screen blanking.
+                        .id(shownKey)
                 } else if let error {
                     ContentUnavailableView("Can't Open \(instance.name)", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -162,15 +165,18 @@ struct RadarrLibraryRoot: View {
             // Coming back to the Library runs this again with the same key: keep what's on screen.
             guard gate.start(loadKey) else { return }
             let key = loadKey
-            session = nil
+            // Keep the current list on screen while the new server connects (usually a moment),
+            // so switching servers only changes the list, not the whole screen.
             error = nil
             do throws(APIError) {
                 let connection = try await context.connections.connection(for: instance)
                 // A slow answer for a server you've since switched away from is dropped.
                 guard gate.finish(key, current: loadKey) else { return }
                 session = RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection, instance: instance)
+                shownKey = key
             } catch {
                 guard key == loadKey else { return }
+                session = nil
                 self.error = error
             }
         }

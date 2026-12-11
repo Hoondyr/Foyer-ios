@@ -23,9 +23,6 @@ extension EnvironmentValues {
 public struct LibraryScreen: View {
     private let sections: [LibrarySection]
     @AppStorage("library.section") private var saved = ""
-    /// The section just tapped, while the switch's pill slides to it.
-    @State private var pending: String?
-    @State private var switching: Task<Void, Never>?
 
     public init(sections: [LibrarySection]) {
         self.sections = sections
@@ -41,7 +38,7 @@ public struct LibraryScreen: View {
         } else {
             let current = shown
             let switcher = sections.count > 1
-                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { pending ?? current ?? "" }, set: { switchTo($0) }))
+                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { current ?? "" }, set: { switchTo($0) }))
                 : nil
             ZStack {
                 // Every section is built up front, so the first switch to one doesn't stutter
@@ -63,22 +60,12 @@ public struct LibraryScreen: View {
         }
     }
 
-    /// Each section has its own switch, so the lists can't swap while a pill is still moving:
-    /// two switches would cross-fade and the hidden one would come back stretched. The tapped
-    /// switch slides its pill first, then the section changes at once.
+    /// Switches at once, like Queue | History in Activity (the person's choice): no pill slide,
+    /// no wait. Each section has its own switch, so an animated change would cross-fade two.
     private func switchTo(_ id: String) {
-        pending = id
-        switching?.cancel()
-        switching = Task {
-            try? await Task.sleep(for: .milliseconds(200))
-            guard !Task.isCancelled else { return }
-            var instant = Transaction()
-            instant.disablesAnimations = true
-            withTransaction(instant) {
-                saved = id
-                pending = nil
-            }
-        }
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) { saved = id }
     }
 }
 
