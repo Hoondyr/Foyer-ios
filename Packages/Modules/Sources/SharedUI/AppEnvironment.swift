@@ -77,11 +77,11 @@ public final class AppEnvironment {
         registry.kinds.flatMap { kind in instances.instances(ofKind: kind.id).filter(\.isEnabled) }
     }
 
-    public func libraryTabs() -> [LibraryTab] {
+    public func librarySections() -> [LibrarySection] {
         registry.kinds.compactMap { kind in
             let enabled = instances.instances(ofKind: kind.id).filter(\.isEnabled)
             guard !enabled.isEmpty else { return nil }
-            return registry.module(for: kind.id)?.libraryTab(for: enabled, context: context)
+            return registry.module(for: kind.id)?.librarySection(for: enabled, context: context)
         }
     }
 }

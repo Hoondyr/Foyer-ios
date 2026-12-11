@@ -44,7 +44,7 @@ Rules:
 Settings → Add Server lists every registered kind, so the service can be added as soon as it is registered.
 
 **⚠ Decided in the navigation step:** what a non-library service shows. Today `ServiceModule` offers:
-- `libraryTab(for:context:)`: a tab of its own.
+- `librarySection(for:context:)`: its section in the Library tab (a title for the switch, a symbol and the list screen).
 - `calendarSource(for:context:)` and `activitySource(for:context:)`: rows in the shared Calendar and Activity screens.
 - `historySource(for:context:)`: rows in Activity's History.
 - `detailView(mediaID:instance:context:)`: an item screen opened from the calendar.

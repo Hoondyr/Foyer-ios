@@ -29,9 +29,9 @@ public struct RadarrModule: ServiceModule {
 
     public var kind: ServiceKind { Self.kind }
 
-    public func libraryTab(for instances: [ServiceInstance], context: ServiceContext) -> LibraryTab? {
+    public func librarySection(for instances: [ServiceInstance], context: ServiceContext) -> LibrarySection? {
         guard !instances.isEmpty else { return nil }
-        return LibraryTab(id: kind.id, title: "Movies", systemImage: "film", content: RadarrLibraryRoot(instances: instances, context: context))
+        return LibrarySection(id: kind.id, title: "Movies", systemImage: "film", content: RadarrLibraryRoot(instances: instances, context: context))
     }
 
     public func calendarSource(for instance: ServiceInstance, context: ServiceContext) -> (any CalendarSource)? {

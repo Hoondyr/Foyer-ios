@@ -8,7 +8,7 @@ import Testing
 private struct FakeModule: ServiceModule {
     let kind: ServiceKind
 
-    func libraryTab(for instances: [ServiceInstance], context: ServiceContext) -> LibraryTab? { nil }
+    func librarySection(for instances: [ServiceInstance], context: ServiceContext) -> LibrarySection? { nil }
     func calendarSource(for instance: ServiceInstance, context: ServiceContext) -> (any CalendarSource)? { nil }
     func activitySource(for instance: ServiceInstance, context: ServiceContext) -> (any ActivitySource)? { nil }
     func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String { "1.0" }

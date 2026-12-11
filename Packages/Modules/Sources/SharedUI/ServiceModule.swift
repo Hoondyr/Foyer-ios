@@ -12,8 +12,8 @@ public struct ServiceContext: Sendable {
     }
 }
 
-/// A tab a module adds to the app (for example "Series" or "Movies").
-public struct LibraryTab: Identifiable {
+/// A module's section in the Library tab (for example "Series" or "Movies").
+public struct LibrarySection: Identifiable {
     public let id: String
     public let title: String
     public let systemImage: String
@@ -32,7 +32,7 @@ public struct LibraryTab: Identifiable {
 @MainActor
 public protocol ServiceModule {
     var kind: ServiceKind { get }
-    func libraryTab(for instances: [ServiceInstance], context: ServiceContext) -> LibraryTab?
+    func librarySection(for instances: [ServiceInstance], context: ServiceContext) -> LibrarySection?
     func calendarSource(for instance: ServiceInstance, context: ServiceContext) -> (any CalendarSource)?
     func activitySource(for instance: ServiceInstance, context: ServiceContext) -> (any ActivitySource)?
     /// The server's history for Activity, or nil when the service has none.

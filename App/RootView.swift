@@ -8,7 +8,7 @@ struct RootView: View {
 
     var body: some View {
         TabView {
-            ForEach(environment.libraryTabs()) { tab in
+            ForEach(environment.librarySections()) { tab in
                 Tab(tab.title, systemImage: tab.systemImage) {
                     tab.content
                 }
