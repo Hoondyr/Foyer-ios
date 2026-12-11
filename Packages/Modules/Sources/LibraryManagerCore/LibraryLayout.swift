@@ -3,7 +3,10 @@ public enum LibraryLayout: String, CaseIterable, Sendable {
     case list, grid
 
     public var title: String {
-        ""
+        switch self {
+        case .list: "List"
+        case .grid: "Grid"
+        }
     }
 
     public var systemImage: String {
