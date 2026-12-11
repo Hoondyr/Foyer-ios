@@ -6,7 +6,7 @@
 The person wants more services in Foyer without the tab bar filling up with one tab per service. They open the app **to do something** (not to browse), so the design keeps doing-things fast. The services they plan, in order:
 1. **Lidarr** (music library), next.
 2. **Bazarr** (subtitles for Sonarr's and Radarr's items), next.
-3. **Beszel** (server monitoring) and **SSH**, later. These are for **glancing**.
+3. **Beszel** (server monitoring), **Portainer** (managing Docker on the server) and **SSH**, later. Beszel and SSH are mostly for **glancing**; Portainer is also for doing (starting, stopping and updating containers).
 
 Today the tab bar is Series, Movies, Calendar, Activity, Settings. That is five, and iPhone shows five before the rest go under "More". A third library would already overflow.
 
@@ -17,10 +17,11 @@ Today the tab bar is Series, Movies, Calendar, Activity, Settings. That is five,
 4. **Bazarr goes inside the shows and movies**, not into the Library switch:
    - A Subtitles section on each episode and movie.
    - A "Missing Subtitles" list next to Missing.
-5. **Beszel and SSH** come later and get their own place for glancing. Proposed: a **Servers** tab with a status card per machine. Sign-in for them (Beszel's email and password, SSH keys) is designed in that phase, not now.
+5. **Beszel, Portainer and SSH** come later and share their own place. Proposed: a **Servers** tab with a card per machine (Beszel's status), with its Docker containers (Portainer) and a terminal (SSH) a tap away.
+6. **Sign-in (the person, 2026-12-11):** Beszel and Portainer are expected to work with API keys, so they fit today's API-key model. SSH uses a **private key**, kept in the Keychain like API keys are. The Servers phase confirms each service's key support against its docs before building (Beszel's sign-in in particular must be checked).
 
 ## Goals
-- Tab bar: **Library, Calendar, Activity, Settings**. Servers is added later as the fifth.
+- Tab bar: **Library, Calendar, Activity, Settings**. Servers is added later as the fifth (Beszel, Portainer, SSH).
 - Library switch shows only services with at least one enabled server. With one service, the switch is hidden. The last chosen service is remembered.
 - Multi-server ticks per service, remembered. At least one server stays ticked. With one server, there is no tick menu (as today).
 - With more than one server ticked:
@@ -42,7 +43,7 @@ These weren't discussed. They're my calls, chosen to keep acting as quick and cl
 
 ## Non-goals (this phase)
 - Lidarr, Bazarr, Beszel and SSH themselves. Each gets its own spec and plan, following `docs/modules/adding-a-service.md`.
-- Sign-in without an API key (Servers phase).
+- SSH private-key sign-in and anything else non-API-key (Servers phase).
 - Merging duplicate items into one row.
 - Changing Calendar or Activity. They already merge every server, and Calendar's filter stays.
 
@@ -65,7 +66,8 @@ These weren't discussed. They're my calls, chosen to keep acting as quick and cl
   - a Missing Subtitles list, reached from the Library like Missing.
 
   This needs a new optional `ServiceModule` hook through which one module adds a section to another's detail screen. It is designed in the Bazarr spec. Bazarr links to a particular Sonarr and Radarr server; its server settings say which ones (default: the only one).
-- **Beszel and SSH:** modules with a Servers card instead of a Library section, via another optional hook added in that phase, with their own sign-in.
+- **Beszel, Portainer and SSH:** modules with a Servers card instead of a Library section, via another optional hook added in that phase. Portainer and Beszel use API keys. SSH adds a private key to the server form.
+  - **Known constraint for that phase:** iOS has no built-in SSH client, and the project allows no third-party Swift dependencies. A terminal therefore means writing an SSH client on top of Network.framework and CryptoKit, which is a large job. The Servers spec must size it and agree with the person before building. Options then: build SSH ourselves; allow one SSH dependency as an exception; or drop the terminal and use SSH for a few fixed commands only.
 
 ## Constraints
 - Every rule in `docs/modules/adding-a-service.md` and the roadmap spec's standing rules (no swipe actions, floating buttons, X for negatives, `FeedbackCenter`, raw-JSON writes, test first on CI).
