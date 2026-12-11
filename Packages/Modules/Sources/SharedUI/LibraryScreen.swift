@@ -24,6 +24,9 @@ public struct LibraryScreen: View {
     private let sections: [LibrarySection]
     @AppStorage("library.section") private var saved = ""
     @State private var visited: Set<String> = []
+    /// The section just tapped, while the switch's pill slides to it.
+    @State private var pending: String?
+    @State private var switching: Task<Void, Never>?
 
     public init(sections: [LibrarySection]) {
         self.sections = sections
@@ -39,13 +42,7 @@ public struct LibraryScreen: View {
         } else {
             let current = shown
             let switcher = sections.count > 1
-                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { current ?? "" }, set: { new in
-                    // Each section has its own switch, so an animated change would cross-fade two
-                    // lists with two switches moving. Switch at once instead.
-                    var instant = Transaction()
-                    instant.disablesAnimations = true
-                    withTransaction(instant) { saved = new }
-                }))
+                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { pending ?? current ?? "" }, set: { switchTo($0) }))
                 : nil
             ZStack {
                 // Only sections opened at least once are built, so a hidden service doesn't load.
@@ -62,6 +59,24 @@ public struct LibraryScreen: View {
             }
             .onAppear { if let current { visited.insert(current) } }
             .onChange(of: current) { _, new in if let new { visited.insert(new) } }
+        }
+    }
+
+    /// Each section has its own switch, so the lists can't swap while a pill is still moving:
+    /// two switches would cross-fade and the hidden one would come back stretched. The tapped
+    /// switch slides its pill first, then the section changes at once.
+    private func switchTo(_ id: String) {
+        pending = id
+        switching?.cancel()
+        switching = Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) {
+                saved = id
+                pending = nil
+            }
         }
     }
 }
