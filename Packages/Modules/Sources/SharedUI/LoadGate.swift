@@ -6,7 +6,7 @@ public struct LoadGate<Key: Equatable> {
     public init() {}
 
     public func needsLoad(_ key: Key) -> Bool {
-        true
+        key != loaded
     }
 
     public mutating func markLoaded(_ key: Key) {

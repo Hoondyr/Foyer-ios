@@ -115,6 +115,7 @@ struct SonarrLibraryRoot: View {
     @AppStorage("sonarr.selectedInstance") private var selectedID = ""
     @State private var session: SonarrSession?
     @State private var error: APIError?
+    @State private var gate = LoadGate<InstanceLoadKey>()
     @Environment(AppEnvironment.self) private var environment
 
     private var loadKey: InstanceLoadKey {
@@ -135,10 +136,14 @@ struct SonarrLibraryRoot: View {
                     ContentUnavailableView("Can't Open \(instance.name)", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .librarySwitchInset(true)
+                        // The title shows while loading too, so the first open doesn't flash without it.
+                        .navigationTitle("Series")
                 } else {
                     ProgressView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .librarySwitchInset(true)
+                        // The title shows while loading too, so the first open doesn't flash without it.
+                        .navigationTitle("Series")
                 }
             }
             .toolbar {
@@ -154,11 +159,15 @@ struct SonarrLibraryRoot: View {
             }
         }
         .task(id: loadKey) {
+            // Coming back to the Library runs this again with the same key: keep what's on screen.
+            guard gate.needsLoad(loadKey) else { return }
+            let key = loadKey
             session = nil
             error = nil
             do throws(APIError) {
                 let connection = try await context.connections.connection(for: instance)
                 session = SonarrSession(client: SonarrClient(http: context.http, connection: connection), connection: connection, instance: instance)
+                gate.markLoaded(key)
             } catch {
                 self.error = error
             }

@@ -38,7 +38,7 @@
   - Movies: poster, title on one line, one status word coloured like the list: "Downloaded" (green), "Missing" (red), "Not downloaded" (grey, unmonitored), "Not released" (grey).
   - Unmonitored items show a small `bookmark.slash` badge on the poster corner; monitored ones show nothing (the list's orange bookmark would be noise on every card).
 - **Select in the grid:** tapping a card ticks it; a tick circle sits on the poster's top-right corner.
-- **List / Grid choice:** a "Layout" picker at the top of the Sort and Filter menu, stored as `sonarr.layout` and `radarr.layout`, default List.
+- **List / Grid choice:** a "Layout" picker at the top of the Sort and Filter menu, default List. *(Changed after testing, 2026-12-11, the person)* One setting for every section, stored as `library.layout`.
 
 ## Review Focus
 1. A section whose server is unreachable or still loading must still show the switch, or you're stuck in it. (Task 2 places the switch above loading and failed states.)
@@ -156,3 +156,7 @@ Steps (visual; the CI build is the check):
 - [ ] Parity spec: step 12 status "12a done (date)"; "Decisions made while building" gets this plan's builder's calls. Navigation design: note 12a shipped. `docs/modules/adding-a-service.md` already updated in Task 1; add the layout and switch notes to `arr-shaped-services.md`.
 - [ ] Copy changed docs to `/mnt/project-files/foyer/`.
 - [ ] Final whole-branch review (opus), one fix pass, fast-forward main once CI is green, report the build to test.
+
+## After testing (2026-12-11)
+- The person asked for one List/Grid setting for all sections: `library.layout` replaces `sonarr.layout` and `radarr.layout`.
+- The person reported a flash when going to the Library: the roots' `.task(id:)` re-ran on every return to the tab, cleared the session and rebuilt the list. Fixed with `LoadGate` (SharedUI, tested): the roots skip the load when the key they loaded for hasn't changed. A failed load isn't marked, so it's retried on return. Branch `fix/library-flash`.

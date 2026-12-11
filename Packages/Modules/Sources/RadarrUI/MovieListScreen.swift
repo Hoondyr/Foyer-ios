@@ -11,7 +11,8 @@ struct MovieListScreen: View {
     @State private var model: MovieLibraryModel
     @AppStorage("radarr.filter") private var filter: MovieFilterOption = .all
     @AppStorage("radarr.sort") private var sort: MovieSortOption = .title
-    @AppStorage("radarr.layout") private var layout: LibraryLayout = .list
+    // One setting for every Library section (the person, 2026-12-11).
+    @AppStorage("library.layout") private var layout: LibraryLayout = .list
     @State private var pendingDelete: Movie?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback

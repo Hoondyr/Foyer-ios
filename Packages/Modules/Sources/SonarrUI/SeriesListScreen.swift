@@ -11,7 +11,8 @@ struct SeriesListScreen: View {
     @State private var model: SeriesLibraryModel
     @AppStorage("sonarr.filter") private var filter: SeriesFilterOption = .all
     @AppStorage("sonarr.sort") private var sort: SeriesSortOption = .title
-    @AppStorage("sonarr.layout") private var layout: LibraryLayout = .list
+    // One setting for every Library section (the person, 2026-12-11).
+    @AppStorage("library.layout") private var layout: LibraryLayout = .list
     @State private var pendingDelete: Series?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
