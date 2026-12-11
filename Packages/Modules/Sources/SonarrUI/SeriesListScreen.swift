@@ -22,6 +22,7 @@ struct SeriesListScreen: View {
     @State private var askMove = false
     @Environment(\.librarySwitch) private var librarySwitch
     @Environment(\.isLibrarySectionActive) private var isLibrarySectionActive
+    @State private var searchPresented = false
 
     init(session: SonarrSession) {
         self.session = session
@@ -44,7 +45,7 @@ struct SeriesListScreen: View {
         }
         // Loading, failed or empty: the switch sits above, so the person can always switch away.
         .librarySwitchInset(model.state.value?.isEmpty ?? true)
-        .searchable(text: $model.query, prompt: "Search Series")
+        .searchable(text: $model.query, isPresented: $searchPresented, prompt: "Search Series")
         .refreshable { await model.load() }
         .navigationTitle("Series")
         .navigationDestination(for: MissingRoute.self) { _ in
@@ -124,8 +125,14 @@ struct SeriesListScreen: View {
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
         .onDisappear { model.selection.end() }
-        // Switching to another Library section ends Select mode here too.
-        .onChange(of: isLibrarySectionActive) { _, active in if !active { model.selection.end() } }
+        // Switching to another Library section ends Select mode and closes search here too,
+        // so the keyboard doesn't keep typing into a hidden list. The search text is kept.
+        .onChange(of: isLibrarySectionActive) { _, active in
+            if !active {
+                model.selection.end()
+                searchPresented = false
+            }
+        }
         .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
             bulkSheetView(sheet)
         }

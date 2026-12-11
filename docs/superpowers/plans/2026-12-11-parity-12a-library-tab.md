@@ -134,7 +134,7 @@ Steps (visual; the CI build is the check):
 **Files:**
 - Modify: `Packages/Modules/Sources/SharedUI/PosterView.swift` (fill-width option)
 - Create: `Packages/Modules/Sources/LibraryManagerUI/PosterCard.swift` (shared card shell: poster, tick, unmonitored badge, title, status slot)
-- Create: `Sources/SonarrUI/SeriesGrid.swift`, `Sources/RadarrUI/MovieGrid.swift`
+- *(Built inline instead, 2026-12-11)* The grids are `seriesGrid` / `movieGrid` inside the list screens, with `SeriesCard` / `MovieCard` next to the rows, because they need the screen's private menu, preview and model.
 - Modify: `Sources/SonarrUI/SeriesListScreen.swift`, `Sources/RadarrUI/MovieListScreen.swift`
 
 **Interfaces:**
@@ -149,6 +149,8 @@ Steps (visual; the CI build is the check):
 - [ ] **Step 3: Grids.** `ScrollView { LibrarySwitchRow().padding(.horizontal); LazyVGrid(columns: [GridItem(.adaptive(minimum: 105), spacing: 12)], spacing: 16) { … }.padding(.horizontal) }`. Not selecting: `NavigationLink(value: SeriesRoute/MovieRoute)` around the card, `.buttonStyle(.plain)`, the shared context menu. Selecting: a `Button` that toggles selection. Same search-empty overlay as the list. `.refreshable` on the ScrollView.
 - [ ] **Step 4: Layout picker.** `@AppStorage("sonarr.layout")` / `("radarr.layout")` of `LibraryLayout`, default `.list`. A "Layout" `Picker` first in the Sort and Filter menu. The screen shows the list or the grid inside the same `LoadableView`, so search, toolbar, Missing, Select and BulkActionButtons stay shared.
 - [ ] **Step 5: Push, CI green.** Commit `feat: poster grid option for Series and Movies`.
+
+- *(Final review fix)* Switching away from a section also closes its search (`searchPresented`), so the keyboard doesn't keep typing into a hidden list. The search text is kept.
 
 ### Task 5: Docs and finish
 - [ ] Parity spec: step 12 status "12a done (date)"; "Decisions made while building" gets this plan's builder's calls. Navigation design: note 12a shipped. `docs/modules/adding-a-service.md` already updated in Task 1; add the layout and switch notes to `arr-shaped-services.md`.

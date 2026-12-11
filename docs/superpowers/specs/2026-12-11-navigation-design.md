@@ -1,6 +1,6 @@
 # Navigation for More Services: Design
 
-**Status:** **approved by the person on 2026-12-11**, with the grid option (decision 7) added at approval. This is roadmap step 12 of `2026-12-09-management-parity-design.md`.
+**Status:** **approved by the person on 2026-12-11**, with the grid option (decision 7) added at approval. This is roadmap step 12 of `2026-12-09-management-parity-design.md`. **12a (Library tab, switch, grid) built 2026-12-11**; 12b (multi-server ticks) is next.
 
 ## Intent and the why
 The person wants more services in Foyer without the tab bar filling up with one tab per service. They open the app **to do something** (not to browse), so the design keeps doing-things fast. The services they plan, in order:

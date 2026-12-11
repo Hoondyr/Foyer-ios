@@ -221,7 +221,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
     - A general module framework: how a new service module is laid out (Core / UI targets, `ServiceKind`, instances and Keychain, the provider and fallback URLs, `HTTPClient` and typed errors, raw-JSON writes, `FeedbackCenter`, list/detail/edit patterns, web UI links, test fixtures and the RED-on-CI loop). General rules to follow, not an arr template, because many future services (qBittorrent, Overseerr, Autobrr…) don't work the arr way.
     - A separate, more detailed arr-adjacent doc for services that share the *arr API shape (for example Prowlarr): what can be reused directly from LibraryManagerCore and what differs.
 
-12. **Navigation for more services** (asked for by the person). **Design approved 2026-12-11** (phases 12a: Library tab, switch and grid option; 12b: multi-server ticks): `docs/superpowers/specs/2026-12-11-navigation-design.md` (one Library tab with a per-service switch and multi-server ticks; Bazarr inside shows and movies; a later Servers tab for Beszel, Portainer and SSH). Original ask:
+12. **Navigation for more services** (asked for by the person). **Design approved 2026-12-11** (phases 12a: Library tab, switch and grid option, **built 2026-12-11** with plan `docs/superpowers/plans/2026-12-11-parity-12a-library-tab.md`; 12b: multi-server ticks, next): `docs/superpowers/specs/2026-12-11-navigation-design.md` (one Library tab with a per-service switch and multi-server ticks; Bazarr inside shows and movies; a later Servers tab for Beszel, Portainer and SSH). Original ask:
     - A unified Library screen that shows Sonarr and Radarr (and later Lidarr and others) together, with a service toggle like the Calendar's filter, so the tab bar doesn't fill up with one tab per service.
     - How the app shows services that aren't libraries at all, such as qBittorrent, and maybe SSH later: where they live in the navigation and how they're reached.
 
@@ -349,3 +349,13 @@ These record what was actually built or agreed after the design above. Where the
 - The reader is mainly a future thread building a new service (the person, 2026-12-11), so the docs are numbered rules with pointers to real files, not a tutorial, and there's no template module.
 - Where a non-library service shows up, and sign-in that isn't an API key, are left to step 12 and marked so in the docs. Today `ServiceModule` only offers library-style hooks, and `Connection`, `HTTPClient` (`X-Api-Key`), `URLProber` (`/ping`) and the server form assume an API key.
 - Shared arr endpoints hard-code `api/v3`. Prowlarr, Lidarr and Readarr use v1, so the arr guide makes the version a parameter the first step before any reuse.
+
+**Library tab and grid (12a)**
+- The plan's builder calls were approved with it (2026-12-11). Tabs are Library (`books.vertical`), Calendar, Activity, Settings.
+- The Series | Movies switch is a segmented control, the first row of the list (or the top of the grid), like Activity's switch. It shows only services with an enabled server, in registration order, and is hidden with one. The last pick is remembered (`library.section`); a gone service falls back to the first.
+- While a section is loading, can't reach its server, or is empty, the switch sits above the content so you can always switch away.
+- Each section keeps its own navigation stack alive and is only built the first time it's opened. Switching away ends Select mode in the section you leave.
+- With no services, the Library tab says "No Services. Add a server in Settings."
+- Modules add a `LibrarySection` (`librarySection(for:context:)`) instead of a tab.
+- List or Grid is a "Layout" picker at the top of Sort and Filter, remembered per service (`sonarr.layout`, `radarr.layout`), default List.
+- Grid: adaptive columns at least 105 points wide, three per row on iPhone. A card is the poster, the title on one line and one status line: a progress bar tinted like the list for series; Downloaded (green), Missing (red), Not downloaded or Not released (grey) for movies. Unmonitored items get a small `bookmark.slash` badge on the poster; Select puts a tick circle on the poster's top-right corner. Tap, long-press and Select work as in the list, with the same menus.
