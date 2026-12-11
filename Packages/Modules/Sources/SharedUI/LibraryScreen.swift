@@ -9,6 +9,9 @@ public struct LibrarySwitch {
 
     public let options: [Option]
     public let selection: Binding<String>
+    /// The section just switched away from, for a moment, so the new section's switch can
+    /// slide its pill over from there.
+    public let from: String?
 }
 
 extension EnvironmentValues {
@@ -24,8 +27,8 @@ public struct LibraryScreen: View {
     private let sections: [LibrarySection]
     @AppStorage("library.section") private var saved = ""
     @State private var visited: Set<String> = []
-    /// The section just tapped, while the switch's pill slides to it.
-    @State private var pending: String?
+    /// The section switched away from, while the new section's pill slides over.
+    @State private var from: String?
     @State private var switching: Task<Void, Never>?
 
     public init(sections: [LibrarySection]) {
@@ -42,7 +45,7 @@ public struct LibraryScreen: View {
         } else {
             let current = shown
             let switcher = sections.count > 1
-                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { pending ?? current ?? "" }, set: { switchTo($0) }))
+                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { current ?? "" }, set: { switchTo($0) }), from: from)
                 : nil
             ZStack {
                 // Only sections opened at least once are built, so a hidden service doesn't load.
@@ -62,21 +65,23 @@ public struct LibraryScreen: View {
         }
     }
 
-    /// Each section has its own switch, so the lists can't swap while a pill is still moving:
-    /// two switches would cross-fade and the hidden one would come back stretched. The tapped
-    /// switch slides its pill first, then the section changes at once.
+    /// Each section has its own switch. The list changes at once, with no animation, and the
+    /// new section's switch (in the same place on screen) slides its pill over from the section
+    /// you left, so it reads as one switch.
     private func switchTo(_ id: String) {
-        pending = id
+        guard id != shown else { return }
         switching?.cancel()
+        var instant = Transaction()
+        instant.disablesAnimations = true
+        withTransaction(instant) {
+            from = shown
+            saved = id
+        }
         switching = Task {
-            try? await Task.sleep(for: .milliseconds(150))
+            // Long enough for the slide; then a row that scrolls back into view doesn't replay it.
+            try? await Task.sleep(for: .milliseconds(600))
             guard !Task.isCancelled else { return }
-            var instant = Transaction()
-            instant.disablesAnimations = true
-            withTransaction(instant) {
-                saved = id
-                pending = nil
-            }
+            from = nil
         }
     }
 }
@@ -86,11 +91,17 @@ public struct LibrarySwitchRow: View {
     @Environment(\.librarySwitch) private var librarySwitch
     @Environment(\.isLibrarySectionActive) private var isActive
 
+    /// The pill's position while it slides over from the section you left.
+    @State private var sliding: String?
+
     public init() {}
 
     public var body: some View {
         if let librarySwitch {
-            Picker("Library", selection: librarySwitch.selection) {
+            Picker("Library", selection: Binding(get: { sliding ?? librarySwitch.selection.wrappedValue }, set: {
+                sliding = nil
+                librarySwitch.selection.wrappedValue = $0
+            })) {
                 ForEach(librarySwitch.options) { Text($0.title).tag($0.id) }
             }
             .pickerStyle(.segmented)
@@ -99,6 +110,17 @@ public struct LibrarySwitchRow: View {
             // middle of its glass animation, and it would come back still stretched. A fresh
             // switch each time the section is shown or hidden starts clean.
             .id(isActive)
+            .onAppear {
+                if isActive, let from = librarySwitch.from, from != librarySwitch.selection.wrappedValue {
+                    sliding = from
+                }
+            }
+            .task(id: isActive) {
+                // One frame at the old position, then slide to this section.
+                try? await Task.sleep(for: .milliseconds(16))
+                guard sliding != nil else { return }
+                withAnimation(.smooth(duration: 0.3)) { sliding = nil }
+            }
         }
     }
 }
