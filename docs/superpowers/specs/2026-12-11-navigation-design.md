@@ -1,6 +1,6 @@
 # Navigation for More Services: Design
 
-**Status:** agreed with the person in conversation on 2026-12-11. Reviewed by a builder check; the builder's calls below are marked. Waiting for approval of this document. This is roadmap step 12 of `2026-12-09-management-parity-design.md`.
+**Status:** **approved by the person on 2026-12-11**, with the grid option (decision 7) added at approval. This is roadmap step 12 of `2026-12-09-management-parity-design.md`.
 
 ## Intent and the why
 The person wants more services in Foyer without the tab bar filling up with one tab per service. They open the app **to do something** (not to browse), so the design keeps doing-things fast. The services they plan, in order:
@@ -19,6 +19,11 @@ Today the tab bar is Series, Movies, Calendar, Activity, Settings. That is five,
    - A "Missing Subtitles" list next to Missing.
 5. **Beszel, Portainer and SSH** come later and share their own place. Proposed: a **Servers** tab with a card per machine (Beszel's status), with its Docker containers (Portainer) and a terminal (SSH) a tap away.
 6. **Sign-in (the person, 2026-12-11):** Beszel and Portainer are expected to work with API keys, so they fit today's API-key model. SSH uses a **private key**, kept in the Keychain like API keys are. The Servers phase confirms each service's key support against its docs before building (Beszel's sign-in in particular must be checked).
+
+7. **Grid option (the person, at approval):** besides the list, each Library service can show **poster cards in a grid**, about three per row on iPhone (as many as fit), so more fits on screen. The person accepts that a card shows less than a row. It's an option next to the list, not a replacement.
+   - Builder's call: a List / Grid choice in the Sort and Filter menu, remembered for each service.
+   - Builder's call: a card shows the poster, the title on one line, and one short status line (series: episode progress bar; movie: downloaded, missing or not available yet), plus the server name when several servers are ticked.
+   - Builder's call: tapping, the long-press menu, Select mode (a tick on the poster) and the floating bulk buttons work the same as in the list.
 
 ## Goals
 - Tab bar: **Library, Calendar, Activity, Settings**. Servers is added later as the fifth (Beszel, Portainer, SSH).
@@ -79,4 +84,4 @@ These weren't discussed. They're my calls, chosen to keep acting as quick and cl
 - The exact name and shape of the section type, and whether merging lives in each service's library model or in a shared helper. A shared helper is preferred where Sonarr and Radarr would repeat the same code.
 - How the tick menu looks (a toolbar menu with toggles, like Calendar's filter, is the starting point).
 - Where the server name sits in a row (under the title, secondary style).
-- Phase split inside step 12, for example (a) sections and the Library tab, then (b) multi-server ticks, merged lists, mass edit and Missing.
+- Phase split (builder's call): **12a** Library tab with the per-service switch, plus the grid option; **12b** multi-server ticks, merged lists, cross-server mass edit and Missing.
