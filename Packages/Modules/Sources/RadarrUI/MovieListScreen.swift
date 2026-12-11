@@ -11,6 +11,7 @@ struct MovieListScreen: View {
     @State private var model: MovieLibraryModel
     @AppStorage("radarr.filter") private var filter: MovieFilterOption = .all
     @AppStorage("radarr.sort") private var sort: MovieSortOption = .title
+    @AppStorage("radarr.layout") private var layout: LibraryLayout = .list
     @State private var pendingDelete: Movie?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
@@ -19,6 +20,8 @@ struct MovieListScreen: View {
     @State private var bulkSheet: MovieBulkSheet?
     @State private var pendingRoot: String?
     @State private var askMove = false
+    @Environment(\.librarySwitch) private var librarySwitch
+    @Environment(\.isLibrarySectionActive) private var isLibrarySectionActive
 
     init(session: RadarrSession) {
         self.session = session
@@ -27,41 +30,20 @@ struct MovieListScreen: View {
 
     var body: some View {
         LoadableView(model.state, isEmpty: { $0.isEmpty }, emptyTitle: "No Movies", emptySystemImage: "film", retry: { await model.load() }) { _ in
-            List(model.visible) { movie in
-                if model.selection.isSelecting {
-                    SelectableRow(isSelected: model.selection.ids.contains(movie.id), toggle: { model.selection.toggle(movie.id) }) {
-                        MovieRow(movie: movie, connection: session.connection)
-                    }
-                } else {
-                NavigationLink(value: MovieRoute(id: movie.id)) {
-                    MovieRow(movie: movie, connection: session.connection)
-                }
-                .contextMenu {
-                    Button(movie.monitored ? "Unmonitor" : "Monitor", systemImage: movie.monitored ? "bookmark.slash" : "bookmark") {
-                        Task { await run { await model.toggleMonitored(movie.id) } }
-                    }
-                    Button("Search", systemImage: "magnifyingglass") {
-                        startSearch(movie.title) { () async throws(APIError) -> Int? in try await session.client.searchMovie(id: movie.id) }
-                    }
-                    Divider()
-                    Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = movie }
-                } preview: {
-                    MediaPreview(
-                        title: movie.title,
-                        subtitle: [movie.year.map(String.init), movie.studio].compactMap { $0 }.joined(separator: " · "),
-                        overview: movie.overview,
-                        poster: CoverImages.source(movie.images, type: .poster, connection: session.connection)
-                    )
-                }
+            Group {
+                switch layout {
+                case .list: movieList
+                case .grid: movieGrid
                 }
             }
-            .listStyle(.plain)
             .overlay {
                 if model.visible.isEmpty, !model.query.isEmpty {
                     ContentUnavailableView.search(text: model.query)
                 }
             }
         }
+        // Loading, failed or empty: the switch sits above, so the person can always switch away.
+        .librarySwitchInset(model.state.value?.isEmpty ?? true)
         .searchable(text: $model.query, prompt: "Search Movies")
         .refreshable { await model.load() }
         .navigationTitle("Movies")
@@ -106,6 +88,9 @@ struct MovieListScreen: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu("Sort and Filter", systemImage: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
+                    Picker("Layout", selection: $layout) {
+                        ForEach(LibraryLayout.allCases, id: \.self) { Label($0.title, systemImage: $0.systemImage).tag($0) }
+                    }
                     Picker("Filter", selection: $filter) {
                         ForEach(MovieFilterOption.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
@@ -130,6 +115,8 @@ struct MovieListScreen: View {
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
         .onDisappear { model.selection.end() }
+        // Switching to another Library section ends Select mode here too.
+        .onChange(of: isLibrarySectionActive) { _, active in if !active { model.selection.end() } }
         .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
             bulkSheetView(sheet)
         }
@@ -157,6 +144,75 @@ struct MovieListScreen: View {
         .task {
             if case .idle = model.state { await model.load() }
         }
+    }
+
+    private var movieList: some View {
+        List {
+            if librarySwitch != nil {
+                LibrarySwitchRow().listHeaderRow()
+            }
+            ForEach(model.visible) { movie in
+                if model.selection.isSelecting {
+                    SelectableRow(isSelected: model.selection.ids.contains(movie.id), toggle: { model.selection.toggle(movie.id) }) {
+                        MovieRow(movie: movie, connection: session.connection)
+                    }
+                } else {
+                    NavigationLink(value: MovieRoute(id: movie.id)) {
+                        MovieRow(movie: movie, connection: session.connection)
+                    }
+                    .contextMenu { menu(for: movie) } preview: { preview(for: movie) }
+                }
+            }
+        }
+        .listStyle(.plain)
+    }
+
+    private var movieGrid: some View {
+        ScrollView {
+            LibrarySwitchRow()
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            LazyVGrid(columns: posterGridColumns, spacing: 16) {
+                ForEach(model.visible) { movie in
+                    if model.selection.isSelecting {
+                        Button { model.selection.toggle(movie.id) } label: {
+                            MovieCard(movie: movie, connection: session.connection, isSelected: model.selection.ids.contains(movie.id))
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink(value: MovieRoute(id: movie.id)) {
+                            MovieCard(movie: movie, connection: session.connection, isSelected: nil)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { menu(for: movie) } preview: { preview(for: movie) }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+    }
+
+    /// The long-press menu, the same in the list and the grid.
+    @ViewBuilder
+    private func menu(for movie: Movie) -> some View {
+        Button(movie.monitored ? "Unmonitor" : "Monitor", systemImage: movie.monitored ? "bookmark.slash" : "bookmark") {
+            Task { await run { await model.toggleMonitored(movie.id) } }
+        }
+        Button("Search", systemImage: "magnifyingglass") {
+            startSearch(movie.title) { () async throws(APIError) -> Int? in try await session.client.searchMovie(id: movie.id) }
+        }
+        Divider()
+        Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = movie }
+    }
+
+    private func preview(for movie: Movie) -> some View {
+        MediaPreview(
+            title: movie.title,
+            subtitle: [movie.year.map(String.init), movie.studio].compactMap { $0 }.joined(separator: " · "),
+            overview: movie.overview,
+            poster: CoverImages.source(movie.images, type: .poster, connection: session.connection)
+        )
     }
 
     @ViewBuilder
@@ -254,19 +310,49 @@ struct MovieRow: View {
     }
 }
 
-/// "1080p · 8.4 GB", "Missing" or "Not released".
+/// "1080p · 8.4 GB", "Missing", "Not downloaded" or "Not released".
 struct MovieFileStatus: View {
     let movie: Movie
 
     var body: some View {
-        if movie.hasFile {
+        let state = MovieFileState(movie)
+        switch state {
+        case .downloaded:
             let size = movie.movieFile?.size ?? movie.sizeOnDisk ?? 0
             Text([movie.movieFile?.qualityName, size > 0 ? size.formatted(.byteCount(style: .file)) : nil].compactMap { $0 }.joined(separator: " · "))
-                .foregroundStyle(.green)
-        } else if movie.isAvailable == true {
-            Text(movie.monitored ? "Missing" : "Not downloaded").foregroundStyle(movie.monitored ? Color.red : Color.secondary)
-        } else {
-            Text("Not released").foregroundStyle(.secondary)
+                .foregroundStyle(state.color)
+        case .missing, .notDownloaded, .notReleased:
+            Text(state.cardText).foregroundStyle(state.color)
+        }
+    }
+}
+
+/// A movie as a card in the grid: poster, title and one coloured status word.
+struct MovieCard: View {
+    let movie: Movie
+    let connection: Connection
+    let isSelected: Bool?
+
+    var body: some View {
+        let state = MovieFileState(movie)
+        PosterCard(
+            poster: CoverImages.source(movie.images, type: .poster, connection: connection),
+            title: movie.title,
+            monitored: movie.monitored,
+            isSelected: isSelected
+        ) {
+            Text(state.cardText).foregroundStyle(state.color)
+        }
+    }
+}
+
+extension MovieFileState {
+    /// The same colours as the list: green on disk, red missing, grey otherwise.
+    var color: Color {
+        switch self {
+        case .downloaded: .green
+        case .missing: .red
+        case .notDownloaded, .notReleased: .secondary
         }
     }
 }

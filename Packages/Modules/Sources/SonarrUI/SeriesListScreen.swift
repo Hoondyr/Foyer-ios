@@ -11,6 +11,7 @@ struct SeriesListScreen: View {
     @State private var model: SeriesLibraryModel
     @AppStorage("sonarr.filter") private var filter: SeriesFilterOption = .all
     @AppStorage("sonarr.sort") private var sort: SeriesSortOption = .title
+    @AppStorage("sonarr.layout") private var layout: LibraryLayout = .list
     @State private var pendingDelete: Series?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
@@ -19,6 +20,8 @@ struct SeriesListScreen: View {
     @State private var bulkSheet: SeriesBulkSheet?
     @State private var pendingRoot: String?
     @State private var askMove = false
+    @Environment(\.librarySwitch) private var librarySwitch
+    @Environment(\.isLibrarySectionActive) private var isLibrarySectionActive
 
     init(session: SonarrSession) {
         self.session = session
@@ -27,41 +30,20 @@ struct SeriesListScreen: View {
 
     var body: some View {
         LoadableView(model.state, isEmpty: { $0.isEmpty }, emptyTitle: "No Series", emptySystemImage: "tv", retry: { await model.load() }) { _ in
-            List(model.visible) { series in
-                if model.selection.isSelecting {
-                    SelectableRow(isSelected: model.selection.ids.contains(series.id), toggle: { model.selection.toggle(series.id) }) {
-                        SeriesRow(series: series, connection: session.connection)
-                    }
-                } else {
-                NavigationLink(value: SeriesRoute(id: series.id)) {
-                    SeriesRow(series: series, connection: session.connection)
-                }
-                .contextMenu {
-                    Button(series.monitored ? "Unmonitor" : "Monitor", systemImage: series.monitored ? "bookmark.slash" : "bookmark") {
-                        Task { await run { await model.toggleMonitored(series.id) } }
-                    }
-                    Button("Search Monitored Episodes", systemImage: "magnifyingglass") {
-                        startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
-                    }
-                    Divider()
-                    Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = series }
-                } preview: {
-                    MediaPreview(
-                        title: series.title,
-                        subtitle: [series.year.map(String.init), series.network].compactMap { $0 }.joined(separator: " · "),
-                        overview: series.overview,
-                        poster: CoverImages.source(series.images, type: .poster, connection: session.connection)
-                    )
-                }
+            Group {
+                switch layout {
+                case .list: seriesList
+                case .grid: seriesGrid
                 }
             }
-            .listStyle(.plain)
             .overlay {
                 if model.visible.isEmpty, !model.query.isEmpty {
                     ContentUnavailableView.search(text: model.query)
                 }
             }
         }
+        // Loading, failed or empty: the switch sits above, so the person can always switch away.
+        .librarySwitchInset(model.state.value?.isEmpty ?? true)
         .searchable(text: $model.query, prompt: "Search Series")
         .refreshable { await model.load() }
         .navigationTitle("Series")
@@ -111,6 +93,9 @@ struct SeriesListScreen: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu("Sort and Filter", systemImage: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
+                    Picker("Layout", selection: $layout) {
+                        ForEach(LibraryLayout.allCases, id: \.self) { Label($0.title, systemImage: $0.systemImage).tag($0) }
+                    }
                     Picker("Filter", selection: $filter) {
                         ForEach(SeriesFilterOption.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
@@ -139,6 +124,8 @@ struct SeriesListScreen: View {
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
         .onDisappear { model.selection.end() }
+        // Switching to another Library section ends Select mode here too.
+        .onChange(of: isLibrarySectionActive) { _, active in if !active { model.selection.end() } }
         .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
             bulkSheetView(sheet)
         }
@@ -166,6 +153,75 @@ struct SeriesListScreen: View {
         .task {
             if case .idle = model.state { await model.load() }
         }
+    }
+
+    private var seriesList: some View {
+        List {
+            if librarySwitch != nil {
+                LibrarySwitchRow().listHeaderRow()
+            }
+            ForEach(model.visible) { series in
+                if model.selection.isSelecting {
+                    SelectableRow(isSelected: model.selection.ids.contains(series.id), toggle: { model.selection.toggle(series.id) }) {
+                        SeriesRow(series: series, connection: session.connection)
+                    }
+                } else {
+                    NavigationLink(value: SeriesRoute(id: series.id)) {
+                        SeriesRow(series: series, connection: session.connection)
+                    }
+                    .contextMenu { menu(for: series) } preview: { preview(for: series) }
+                }
+            }
+        }
+        .listStyle(.plain)
+    }
+
+    private var seriesGrid: some View {
+        ScrollView {
+            LibrarySwitchRow()
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            LazyVGrid(columns: posterGridColumns, spacing: 16) {
+                ForEach(model.visible) { series in
+                    if model.selection.isSelecting {
+                        Button { model.selection.toggle(series.id) } label: {
+                            SeriesCard(series: series, connection: session.connection, isSelected: model.selection.ids.contains(series.id))
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink(value: SeriesRoute(id: series.id)) {
+                            SeriesCard(series: series, connection: session.connection, isSelected: nil)
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu { menu(for: series) } preview: { preview(for: series) }
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+    }
+
+    /// The long-press menu, the same in the list and the grid.
+    @ViewBuilder
+    private func menu(for series: Series) -> some View {
+        Button(series.monitored ? "Unmonitor" : "Monitor", systemImage: series.monitored ? "bookmark.slash" : "bookmark") {
+            Task { await run { await model.toggleMonitored(series.id) } }
+        }
+        Button("Search Monitored Episodes", systemImage: "magnifyingglass") {
+            startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
+        }
+        Divider()
+        Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = series }
+    }
+
+    private func preview(for series: Series) -> some View {
+        MediaPreview(
+            title: series.title,
+            subtitle: [series.year.map(String.init), series.network].compactMap { $0 }.joined(separator: " · "),
+            overview: series.overview,
+            poster: CoverImages.source(series.images, type: .poster, connection: session.connection)
+        )
     }
 
     @ViewBuilder
@@ -234,6 +290,31 @@ struct SeriesListScreen: View {
             if error != .cancelled { feedback.fail(error) }
         } else {
             successTick += 1
+        }
+    }
+}
+
+/// A series as a card in the grid: poster, title and a progress bar tinted like the list's.
+struct SeriesCard: View {
+    let series: Series
+    let connection: Connection
+    let isSelected: Bool?
+
+    var body: some View {
+        PosterCard(
+            poster: CoverImages.source(series.images, type: .poster, connection: connection),
+            title: series.title,
+            monitored: series.monitored,
+            isSelected: isSelected
+        ) {
+            if let stats = series.statistics, stats.episodeCount > 0 {
+                ProgressView(value: Double(stats.episodeFileCount), total: Double(stats.episodeCount))
+                    .tint(SeriesProgressKind(files: stats.episodeFileCount, total: stats.episodeCount, status: series.status, monitored: series.monitored).color)
+                    .accessibilityLabel("\(stats.episodeFileCount) of \(stats.episodeCount) episodes")
+            } else {
+                // Keeps every card the same height.
+                ProgressView(value: 0).hidden()
+            }
         }
     }
 }
