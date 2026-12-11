@@ -124,3 +124,11 @@ extension FakeSonarr {
     func history(episodeID: Int) async throws(APIError) -> [SonarrHistoryRecord] { try record("history/episode/\(episodeID)"); return [] }
     func markHistoryFailed(id: Int) async throws(APIError) { try record("history/failed/\(id)") }
 }
+
+extension FakeSonarr {
+    func missing(page: Int, pageSize: Int) async throws(APIError) -> PagedRecords<Episode> {
+        try record("missing/\(page)")
+        return PagedRecords(page: page, pageSize: pageSize, totalRecords: 0, records: [])
+    }
+    func searchAllMissing() async throws(APIError) -> Int? { try record("search-all-missing"); return nil }
+}

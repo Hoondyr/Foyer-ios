@@ -215,7 +215,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 6. **Polish pass 1**, right after 2d: fix every item marked "Fix" in the deferred-issues list that exists at that point. **Done** (plan `docs/superpowers/plans/2026-12-10-polish-pass-1.md`).
 7. Phase 3a: Activity switch and History, global and per item, plus mark as failed. **Done** (plan `docs/superpowers/plans/2026-12-10-parity-3a-history.md`).
 8. ~~Phase 3b: Blocklist.~~ **Dropped by the person** on 2026-12-10; the web UI covers it.
-9. Phase 3c: Missing. **Planned, waiting for approval** (plan `docs/superpowers/plans/2026-12-11-parity-3c-missing.md`).
+9. Phase 3c: Missing, plus manual import from a folder. **Approved 2026-12-11, in progress** (plan `docs/superpowers/plans/2026-12-11-parity-3c-missing.md`).
 10. **Final polish pass**: fix the "Fix" items added since polish pass 1.
 11. **Module framework docs** (asked for by the person, written once Sonarr and Radarr are fully featured). No code, two documents that use Sonarr and Radarr as the worked example:
     - A general module framework: how a new service module is laid out (Core / UI targets, `ServiceKind`, instances and Keychain, the provider and fallback URLs, `HTTPClient` and typed errors, raw-JSON writes, `FeedbackCenter`, list/detail/edit patterns, web UI links, test fixtures and the RED-on-CI loop). General rules to follow, not an arr template, because many future services (qBittorrent, Overseerr, Autobrr…) don't work the arr way.

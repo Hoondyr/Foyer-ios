@@ -23,7 +23,7 @@ import TestSupport
 
     @Test func listsFilesForDownload() async throws {
         StubURLProtocol.route(host: host, ["GET /api/v3/manualimport": .json(try fixture("manualimport-sonarr", in: .module))])
-        let files = try await importer().files(downloadID: "QB123")
+        let files = try await importer().files(.download("QB123"))
         #expect(files.count == 2)
         let query = try #require(StubURLProtocol.requests(for: host).last?.url?.query)
         #expect(query.contains("downloadId=QB123"))
@@ -32,7 +32,7 @@ import TestSupport
 
     @Test func listFailureSurfaces() async throws {
         StubURLProtocol.route(host: host, ["GET /api/v3/manualimport": .json(Data(#"{"message":"boom"}"#.utf8), status: 500)])
-        await #expect(throws: APIError.self) { try await importer().files(downloadID: "QB123") }
+        await #expect(throws: APIError.self) { try await importer().files(.download("QB123")) }
     }
 
     @Test func reprocessPostsItems() async throws {

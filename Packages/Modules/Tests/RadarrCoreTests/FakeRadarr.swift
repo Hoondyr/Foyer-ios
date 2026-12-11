@@ -91,3 +91,11 @@ extension FakeRadarr {
     func history(movieID: Int) async throws(APIError) -> [RadarrHistoryRecord] { try record("history/movie/\(movieID)"); return [] }
     func markHistoryFailed(id: Int) async throws(APIError) { try record("history/failed/\(id)") }
 }
+
+extension FakeRadarr {
+    func missing(page: Int, pageSize: Int) async throws(APIError) -> PagedRecords<Movie> {
+        try record("missing/\(page)")
+        return PagedRecords(page: page, pageSize: pageSize, totalRecords: 0, records: [])
+    }
+    func searchAllMissing() async throws(APIError) -> Int? { try record("search-all-missing"); return nil }
+}
