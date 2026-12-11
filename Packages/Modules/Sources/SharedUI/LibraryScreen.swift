@@ -16,6 +16,8 @@ extension EnvironmentValues {
     @Entry public var librarySwitch: LibrarySwitch?
     /// False for a Library section kept alive behind the one that is showing.
     @Entry public var isLibrarySectionActive = true
+    /// Goes up each time the Library tab is tapped while shown; the shown section returns to its list.
+    @Entry public var libraryPopToRoot = 0
 }
 
 /// The Library tab: one service at a time, with a switch at the top of its list. Every opened

@@ -5,20 +5,32 @@ struct RootView: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.scenePhase) private var scenePhase
     @State private var downloading = 0
+    @State private var tab = "library"
+    /// Bumped when Library is tapped while already shown, so its section goes back to the list.
+    @State private var libraryReselects = 0
+
+    /// Notices a tap on the tab that's already shown (the setter gets the same value).
+    private var selection: Binding<String> {
+        Binding(get: { tab }, set: { new in
+            if new == tab, new == "library" { libraryReselects += 1 }
+            tab = new
+        })
+    }
 
     var body: some View {
-        TabView {
-            Tab("Library", systemImage: "books.vertical") {
+        TabView(selection: selection) {
+            Tab("Library", systemImage: "books.vertical", value: "library") {
                 LibraryScreen(sections: environment.librarySections())
+                    .environment(\.libraryPopToRoot, libraryReselects)
             }
-            Tab("Calendar", systemImage: "calendar") {
+            Tab("Calendar", systemImage: "calendar", value: "calendar") {
                 NavigationStack { CalendarScreen() }
             }
-            Tab("Activity", systemImage: "arrow.down.circle") {
+            Tab("Activity", systemImage: "arrow.down.circle", value: "activity") {
                 NavigationStack { ActivityScreen(downloadingCount: $downloading) }
             }
             .badge(downloading)
-            Tab("Settings", systemImage: "gearshape") {
+            Tab("Settings", systemImage: "gearshape", value: "settings") {
                 NavigationStack { SettingsScreen() }
             }
         }

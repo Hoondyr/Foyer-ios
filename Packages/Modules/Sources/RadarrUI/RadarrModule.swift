@@ -116,6 +116,9 @@ struct RadarrLibraryRoot: View {
     @State private var session: RadarrSession?
     @State private var error: APIError?
     @State private var gate = LoadGate<InstanceLoadKey>()
+    @State private var path = NavigationPath()
+    @Environment(\.libraryPopToRoot) private var popToRoot
+    @Environment(\.isLibrarySectionActive) private var isActive
     @State private var shownKey: InstanceLoadKey?
     @Environment(AppEnvironment.self) private var environment
 
@@ -128,7 +131,7 @@ struct RadarrLibraryRoot: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if let session {
                     MovieListScreen(session: session)
@@ -161,6 +164,8 @@ struct RadarrLibraryRoot: View {
                 }
             }
         }
+        // Tapping the Library tab again goes back to the list, as other tabs do.
+        .onChange(of: popToRoot) { if isActive { path = NavigationPath() } }
         .task(id: loadKey) {
             // Coming back to the Library runs this again with the same key: keep what's on screen.
             guard gate.start(loadKey) else { return }

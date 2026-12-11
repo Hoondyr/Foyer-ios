@@ -44,6 +44,12 @@
 
 ---
 
+### Task 0: Tapping Library pops to the list (asked for by the person at approval)
+Tapping the Library tab while on a detail screen inside the Library should go back to the Series or Movies list; today it stays put, because the Library tab holds a stack per section and the system's pop-to-root doesn't reach them.
+- `RootView` gets a tab selection; re-selecting Library (the binding's setter called with the same value) bumps a counter passed down as `EnvironmentValues.libraryPopToRoot`.
+- Each library root owns its `NavigationPath` (`NavigationStack(path:)`) and clears it when the counter changes while its section is shown.
+- Visual; checked by the CI build and the person.
+
 ### Task 1: Ticks and served items
 
 **Files:**
