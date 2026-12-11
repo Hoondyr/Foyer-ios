@@ -185,6 +185,7 @@ A segmented control under the title: **Queue | History**. It remembers the last 
 - **Radarr:** `wanted/missing?monitored=true`. Rows show the movie, year and release dates.
 - Each row has a search button, and its long-press menu has: Search, Interactive Search, Unmonitor, Open Series or Movie.
 - Toolbar "Search All" confirms first, then sends `MissingEpisodeSearch` (Radarr: `MissingMoviesSearch`), tracked in the banner.
+- *(Added by the person on 2026-12-11)* Toolbar "Manual Import", as in the web UI: pick a folder on the server (typed path, browse, favourite and recent folders kept on the phone), then Interactive Import (the existing import editor, fed from that folder) or Move Automatically (`DownloadedEpisodesScan` / `DownloadedMoviesScan` with the path).
 
 ### Structure
 - History and blocklist items are cross-service, like the queue. Their models and aggregation live in Core next to `ActivityItem`.

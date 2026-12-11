@@ -2,12 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Find and fill gaps without the web UI. A **Missing** button on the Series and Movies tabs opens the monitored episodes or movies that have no file, for the server chosen on that tab. Each row can be searched, interactively searched, unmonitored or opened, and **Search All** searches for everything missing.
+**Goal:** Find and fill gaps without the web UI.
+- A **Missing** button on the Series and Movies tabs opens the monitored episodes or movies that have no file, for the server chosen on that tab. Each row can be searched, interactively searched, unmonitored or opened, and **Search All** searches for everything missing.
+- *(Added at the person's request, 2026-12-11)* **Manual Import from a folder**, as in the web UI's Wanted → Missing: pick a folder on the server (type a path, browse, or pick a favourite or recent folder), then **Interactive Import** (the existing import editor, fed from that folder) or **Move Automatically**.
 
 **Architecture:**
 - Missing is per service, not cross-service, so it lives in the modules (no Core hook).
 - One generic paged-list model, `MissingList<Item>`, in LibraryManagerCore. It loads pages of 50, drops duplicates, guards against stale pages, and removes a row locally after it's unmonitored. Each module gives it a page loader.
 - Sonarr and Radarr each add client calls for `wanted/missing` and the "search all" command, plus a screen in their UI target.
+- Folder import reuses the existing manual import editor. Its file list now comes from an `ImportSource` (a download or a folder) instead of only a download id. Folder browsing and "Move Automatically" join the shared `ManualImporting` protocol, so one folder picker in LibraryManagerUI serves both services. Favourite and recent folders are kept on the phone, per server, as the web UI keeps them in the browser.
 
 **Tech Stack:** Swift 6, SwiftUI, iOS 27, Swift Testing, local SPM package `Packages/Modules`. No third-party dependencies.
 
@@ -26,6 +29,11 @@
 ## Server facts (checked against Sonarr develop and Radarr develop sources, 2026-12-11)
 - Sonarr `GET api/v3/wanted/missing?page=&pageSize=&sortKey=episodes.airDateUtc&sortDirection=descending&includeSeries=true&monitored=true` returns `{page, pageSize, totalRecords, records: [episode]}`. `monitored=true` means the episode and its series are both monitored. The records are episode resources with `series` included.
 - Radarr `GET api/v3/wanted/missing?page=&pageSize=&sortKey=movieMetadata.sortTitle&sortDirection=ascending&monitored=true` returns the same shape with movie resources. Sort title A to Z is the web UI's default. It includes movies that aren't released yet; `isAvailable` says which.
+- Folder import, both servers:
+  - Browse: `GET api/v3/filesystem?path=<path>&includeFiles=false&allowFoldersWithoutTrailingSlashes=true` returns `{parent, directories: [{type, name, path, …}], files: []}`. An empty path lists the server's roots (drives or mounts).
+  - Files in a folder: `GET api/v3/manualimport?folder=<path>&filterExistingFiles=true` (the same endpoint as downloads, with `folder` instead of `downloadId`).
+  - Move Automatically: `POST api/v3/command {"name": "DownloadedEpisodesScan", "path": <folder>}` (Radarr: `DownloadedMoviesScan`), as the web UI sends it.
+  - The web UI keeps recent and favourite folders in the browser, not on the server, so the app keeps its own.
 - Search all: Sonarr `POST api/v3/command {"name": "MissingEpisodeSearch", "monitored": true}`. Radarr `POST api/v3/command {"name": "MissingMoviesSearch", "filterKey": "monitored", "filterValue": "true"}` (the web UI's body; the server searches every monitored movie without a file that isn't already in the queue).
 
 ## Decisions taken in this plan (builder's calls, flagged to the person)
@@ -38,13 +46,20 @@
 - **Unmonitor removes the row** at once and lowers the count. If the server refuses, the row stays and the error shows.
 - **Search All** asks first: "Search for all missing episodes?" with "Sonarr searches your indexers for every monitored episode without a file (24). This can take a while." It's off when nothing is missing. It's followed in the banner like other searches.
 - **Pull to refresh**, and more rows load as the end scrolls into view, as in History.
+- **Manual Import** is a toolbar button on the Missing screen (`tray.and.arrow.down`), next to Search All, like the web UI. It opens a sheet:
+  - A path field (no autocorrect or capitals) with a Browse list under it. Browse starts at the typed path, or at the server's roots when it's empty. Each folder row goes into that folder; a ".." row goes up.
+  - **Favourites** and **Recent** sections when there are any. Recent holds the last 10 folders used, newest first, with when each was last used. Long-press a folder: Add to Favourites (or Remove from Favourites), Remove from Recent.
+  - Two buttons at the bottom, disabled while the path is empty: **Interactive Import** (pushes the import editor for that folder) and **Move Automatically** (asks "Import everything in this folder?" first, then follows the command in the banner as "Importing from <folder name>").
+  - Using a folder either way adds it to Recent.
+- **Changes to the manual import design:** its non-goal "Importing from an arbitrary folder" is dropped. Everything else about the editor stays.
 
 ## Review Focus
 1. **Pages shifting while you scroll.** A file arriving between page 1 and page 2 moves records up a page. Rows must not show twice. Pinned in Task 1 (`loadMoreSkipsDuplicates`).
 2. **Pull to refresh while a page is loading.** The late page must not land in the fresh list, and no load-more may start during a reload. Pinned in Task 1 (`staleLoadMoreIsDropped`, `noLoadMoreDuringReload`).
 3. **Unmonitor that fails.** The row stays and the count is unchanged. Pinned in Task 1 (`removeOnlyAfterSuccess`), with the Sonarr and Radarr screens calling `unmonitor` through the model.
 4. **A record whose series is gone** (Sonarr) or a movie without a year (Radarr) still decodes and shows. Pinned in Task 2 (`decodesEpisodeWithoutSeries`) and Task 3 (`movieWithoutYearTitle`).
-5. **Leaving the screen mid-load.** A cancelled load isn't shown as an error, and a later visit loads again. Pinned in Task 1 (`cancelledReloadRestores`).
+5. **Folder paths as people type them.** A trailing slash or not, and Windows paths (`D:\Downloads`), all reach the server unchanged, and "/data/x" and "/data/x/" count as one recent folder. Pinned in Task 4 (`recentTreatsTrailingSlashAsSame`, `folderQueryKeepsPathAsTyped`).
+6. **Leaving the screen mid-load.** A cancelled load isn't shown as an error, and a later visit loads again. Pinned in Task 1 (`cancelledReloadRestores`).
 
 ---
 
@@ -111,10 +126,38 @@ Same shape as Task 2, in RadarrCore (`RadarrClient.swift`, `FakeRadarr.swift`, f
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Push, green.** Commit `feat: Radarr missing movies and search all`.
 
-### Task 4: Missing screens and the toolbar button
+### Task 4: Manual import from a folder (core)
+
+**Files:**
+- Modify: `Packages/Modules/Sources/LibraryManagerCore/ManualImporter.swift`, `ManagerAPI.swift`, `ManualImportFile.swift` (`ImportKind.scanCommand`)
+- Create: `Packages/Modules/Sources/LibraryManagerCore/ImportFolders.swift`
+- Modify tests that call `files(downloadID:)`: `Tests/LibraryManagerCoreTests/ManualImporterTests.swift`, and any fake `ManualImporting`
+- Test: `Tests/LibraryManagerCoreTests/ImportFolderTests.swift`
+
+**Interfaces:**
+- Produces:
+  - `public enum ImportSource: Hashable, Sendable { case download(String), folder(String) }`
+  - `ManualImporting.files(_ source: ImportSource) -> [ManualImportFile]` replaces `files(downloadID:)`.
+  - `ManualImporting.folders(in path: String) -> FolderListing` and `ManualImporting.importAutomatically(folder: String) -> Int?`.
+  - `public struct FolderListing: Decodable, Sendable { parent: String?; folders: [ServerFolder] }` from the reply's `parent` and `directories`; `public struct ServerFolder: Decodable, Hashable, Sendable { name: String; path: String }`.
+  - `ManagerAPI.manualImportFiles(_ source: ImportSource)`: `downloadId=…&filterExistingFiles=false` as today, or `folder=…&filterExistingFiles=true`. `ManagerAPI.fileSystem(path:)` as in "Server facts".
+  - `ImportKind.scanCommand`: "DownloadedEpisodesScan" / "DownloadedMoviesScan".
+  - `public struct ImportFolders: Codable, Hashable, Sendable` with `recent: [RecentFolder]` (`path`, `lastUsed: Date`) and `favorites: [String]`:
+    - `mutating func used(_ path: String, at date: Date)`: moves it to the top, keeps 10. Paths that differ only by a trailing `/` or `\` are the same folder; the newest spelling is kept.
+    - `mutating func removeRecent(_ path: String)`, `mutating func toggleFavorite(_ path: String)`, `func isFavorite(_ path: String) -> Bool` (same trailing-slash rule).
+    - Saved by the UI as JSON in `UserDefaults` under `importFolders.<instance uuid>`.
+
+- [ ] **Step 1: Failing tests:** `downloadQueryUnchanged`, `folderQueryKeepsPathAsTyped` (`D:\Downloads\Show` and `/data/dl/` both sent as typed, with `filterExistingFiles=true`), `fileSystemQuery`, `decodesFolderListing` (and a root reply with no `parent`), `importAutomaticallyBody` (both kinds, exact name and `path`), `recentMovesToTopAndKeepsTen`, `recentTreatsTrailingSlashAsSame`, `removeRecent`, `toggleFavorite`.
+- [ ] **Step 2: Push, RED.** Commit `test: manual import from a folder (RED)`.
+- [ ] **Step 3: Implement**, and update `ManualImportScreen` and the Activity callers to pass `.download(id)` so everything still builds.
+- [ ] **Step 4: Push, green.** Commit `feat: manual import sources, folder browsing, automatic import, recent folders`.
+
+### Task 5: Missing screens, folder picker and the toolbar buttons
 
 **Files:**
 - Create: `Packages/Modules/Sources/SonarrUI/MissingEpisodesScreen.swift`, `Packages/Modules/Sources/RadarrUI/MissingMoviesScreen.swift`
+- Create: `Packages/Modules/Sources/LibraryManagerUI/ImportFolderSheet.swift` (the folder picker, shared)
+- Modify: `LibraryManagerUI/ManualImportScreen.swift` (takes `source: ImportSource`; title is the folder's last path part for a folder)
 - Modify: `SonarrUI/SeriesListScreen.swift`, `RadarrUI/MovieListScreen.swift` (leading toolbar button and a `navigationDestination` for a `MissingRoute`)
 
 **Interfaces:**
@@ -129,11 +172,12 @@ Same shape as Task 2, in RadarrCore (`RadarrClient.swift`, `FakeRadarr.swift`, f
 - Spinner row at the end while `hasMore`, `.task(id: "\(pageLoads)-\(rows.count)")` calling `loadMore()`. A `loadMoreError` shows a small "Couldn't load more" row with Retry.
 - Pull to refresh calls `reload()`.
 - In the library screens, a leading `ToolbarItem` "Missing" with `exclamationmark.magnifyingglass` pushes `MissingRoute()`. It isn't shown in Select mode.
+- Toolbar "Manual Import" on both Missing screens opens `ImportFolderSheet` (behaviour in "Decisions"), built with the screen's `manualImporter()` and instance id. After an import the Missing list reloads.
 
 - [ ] **Step 1: Implement both screens and the buttons.**
-- [ ] **Step 2: Push and confirm the CI build and tests pass.** Commit `feat: Missing screens for series and movies`.
+- [ ] **Step 2: Push and confirm the CI build and tests pass.** Commit `feat: Missing screens, folder manual import`.
 
-### Task 5: Review, docs and handoff
+### Task 6: Review, docs and handoff
 - [ ] **Step 1:** Final whole-branch review (superpowers:requesting-code-review). Fix what matters with tests. Add the rest to `/mnt/project-files/foyer/deferred-issues.md` under "Phase 3c: missing".
-- [ ] **Step 2:** Spec: Delivery step 9 **Done**, and a "Missing (3c)" block in "Decisions made while building". Tick this plan. Copy both to `/mnt/project-files/foyer/`.
+- [ ] **Step 2:** Spec: Delivery step 9 **Done**, and a "Missing (3c)" block (the manual import design's non-goal is already updated) in "Decisions made while building". Tick this plan. Copy both to `/mnt/project-files/foyer/`.
 - [ ] **Step 3:** Fast-forward `main` once CI is green (no manual run) and report the build to test.

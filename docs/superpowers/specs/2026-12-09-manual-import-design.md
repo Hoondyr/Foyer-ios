@@ -22,7 +22,7 @@ Today the only fix is the web UI. The person wants to fix this from the phone wi
 - Import the selected files with a chosen mode (Auto, Move, Copy). Follow the import command in the feedback banner. Refresh Activity when it finishes.
 
 ## Non-goals
-- Importing from an arbitrary folder. The web UI's "Wanted → Manual Import" folder browser is left out, so this only works from an Activity item.
+- ~~Importing from an arbitrary folder.~~ *Changed by the person on 2026-12-11: folder import is added in Phase 3c (Missing), from a Manual Import button on the Missing screen, with a folder picker, Interactive Import and Move Automatically. See `docs/superpowers/plans/2026-12-11-parity-3c-missing.md`.*
 - Deleting files from disk.
 - Editing custom formats or indexer flags. These are passed through unchanged.
 
