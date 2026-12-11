@@ -15,6 +15,7 @@ public struct ManualImportScreen: View {
     let source: ImportSource
     let makeImporter: @Sendable () async throws(APIError) -> any ManualImporting
     let onImported: @MainActor () -> Void
+    let onStarted: @MainActor () -> Void
 
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
@@ -29,12 +30,14 @@ public struct ManualImportScreen: View {
     public init(
         title: String,
         source: ImportSource,
+        onStarted: @escaping @MainActor () -> Void = {},
         onImported: @escaping @MainActor () -> Void,
         makeImporter: @escaping @Sendable () async throws(APIError) -> any ManualImporting
     ) {
         self.title = title
         self.source = source
         self.onImported = onImported
+        self.onStarted = onStarted
         self.makeImporter = makeImporter
     }
 
@@ -307,6 +310,7 @@ public struct ManualImportScreen: View {
             feedback.fail(error)
             return
         }
+        onStarted()
         dismiss()
         let feedback = feedback
         let onImported = onImported

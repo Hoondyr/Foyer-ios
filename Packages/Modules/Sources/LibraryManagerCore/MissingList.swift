@@ -13,6 +13,8 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID: Sen
     public var loadMoreError: APIError?
     /// Counts finished load-mores, so a list can ask again when a page added no rows.
     public private(set) var pageLoads = 0
+    /// Counts finished reloads, so a list asks for the next page again after one.
+    public private(set) var reloads = 0
 
     @ObservationIgnored private let pageSize: Int
     @ObservationIgnored private let loader: @Sendable (_ page: Int, _ pageSize: Int) async throws(APIError) -> PagedRecords<Item>
@@ -20,6 +22,8 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID: Sen
     @ObservationIgnored private var lastPageEmpty = false
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var isReloading = false
+    /// Rows dropped here since the last page; each moves later server records up one place.
+    @ObservationIgnored private var removedSincePage = 0
 
     public init(pageSize: Int = 50, load: @escaping @Sendable (_ page: Int, _ pageSize: Int) async throws(APIError) -> PagedRecords<Item>) {
         self.pageSize = pageSize
@@ -51,8 +55,10 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID: Sen
             state = .loaded(page.records)
             totalRecords = page.totalRecords
             nextPage = 2
+            removedSincePage = 0
             lastPageEmpty = page.records.isEmpty
             loadMoreError = nil
+            reloads += 1
         case let .failure(error):
             state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }
@@ -61,7 +67,10 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID: Sen
     public func loadMore() async {
         guard !isLoadingMore, !isReloading, hasMore else { return }
         let current = generation
-        let page = nextPage
+        // After rows were removed, step back so records that moved up a page aren't skipped.
+        // Rows seen twice are dropped below.
+        let stepBack = (removedSincePage + pageSize - 1) / pageSize
+        let page = max(1, nextPage - stepBack)
         isLoadingMore = true
         loadMoreError = nil
         let result: Result<PagedRecords<Item>, APIError>
@@ -72,9 +81,10 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID: Sen
         }
         guard current == generation else { return }
         isLoadingMore = false
-        pageLoads += 1
         switch result {
         case let .success(reply):
+            pageLoads += 1
+            removedSincePage = 0
             let rows = state.value ?? []
             let known = Set(rows.map(\.id))
             state = .loaded(rows + reply.records.filter { !known.contains($0.id) })
@@ -84,6 +94,7 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID: Sen
         case .failure(.cancelled):
             break
         case let .failure(error):
+            pageLoads += 1
             loadMoreError = error
         }
     }
@@ -95,5 +106,6 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID: Sen
         rows.remove(at: index)
         state = .loaded(rows)
         totalRecords = max(0, totalRecords - 1)
+        removedSincePage += 1
     }
 }

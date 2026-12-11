@@ -27,8 +27,8 @@ public struct MissingPagingRow<Item: Identifiable & Sendable>: View where Item.I
             ProgressView()
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
-                // Runs again after each page, in case the end is still on screen.
-                .task(id: "\(list.pageLoads)-\(list.state.value?.count ?? 0)") { await list.loadMore() }
+                // Runs again after each page and each reload, in case the end is still on screen.
+                .task(id: "\(list.reloads)-\(list.pageLoads)-\(list.state.value?.count ?? 0)") { await list.loadMore() }
         }
     }
 }

@@ -21,6 +21,7 @@ public struct ImportFolderSheet: View {
     @State private var listing: Loadable<FolderListing> = .idle
     @State private var interactiveFolder: InteractiveFolder?
     @State private var confirmAutomatic = false
+    @State private var importStarted = false
 
     private struct InteractiveFolder: Identifiable {
         let path: String
@@ -79,11 +80,12 @@ public struct ImportFolderSheet: View {
             .safeAreaInset(edge: .bottom) { bottomButtons }
         }
         .task(id: browsePath) { await browse() }
-        .sheet(item: $interactiveFolder) { folder in
-            ManualImportScreen(title: Self.folderName(folder.path), source: .folder(folder.path), onImported: {
-                onImported()
-                dismiss()
-            }, makeImporter: makeImporter)
+        // Closes along with the import editor once an import starts; the banner follows it from there.
+        .sheet(item: $interactiveFolder, onDismiss: { if importStarted { dismiss() } }) { folder in
+            ManualImportScreen(
+                title: Self.folderName(folder.path), source: .folder(folder.path),
+                onStarted: { importStarted = true }, onImported: onImported, makeImporter: makeImporter
+            )
         }
         .confirmationDialog("Import everything in this folder?", isPresented: $confirmAutomatic, titleVisibility: .visible) {
             Button("Move Automatically") { startAutomaticImport() }
