@@ -2,7 +2,7 @@ import Core
 import Foundation
 
 /// A paged list as the servers send it (history, wanted/missing…).
-public struct PagedRecords<Record: Decodable & Sendable>: Decodable, Sendable {
+public struct PagedRecords<Record: Sendable>: Sendable {
     public var page: Int
     public var pageSize: Int
     public var totalRecords: Int
@@ -14,7 +14,10 @@ public struct PagedRecords<Record: Decodable & Sendable>: Decodable, Sendable {
         self.totalRecords = totalRecords
         self.records = records
     }
+}
 
+// Decodable only when the rows are, so a list can be paged over rows built in code too.
+extension PagedRecords: Decodable where Record: Decodable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         page = try container.decodeIfPresent(Int.self, forKey: .page) ?? 1
