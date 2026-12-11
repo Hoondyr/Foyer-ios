@@ -24,8 +24,14 @@ struct MissingEpisodesScreen: View {
     /// Set from the long-press menu, where a navigation link can't push.
     @State private var opened: MissingSeriesRoute?
 
-    init(session: SonarrSession) {
+    /// Passed on from the library list, so a change made from Missing shows there too.
+    let onChange: (Series) -> Void
+    let onDelete: () -> Void
+
+    init(session: SonarrSession, onChange: @escaping (Series) -> Void, onDelete: @escaping () -> Void) {
         self.session = session
+        self.onChange = onChange
+        self.onDelete = onDelete
         let client = session.client
         _list = State(initialValue: MissingList { page, size async throws(APIError) in try await client.missing(page: page, pageSize: size) })
     }
@@ -73,7 +79,10 @@ struct MissingEpisodesScreen: View {
     }
 
     private func seriesScreen(_ route: MissingSeriesRoute) -> some View {
-        SeriesDetailScreen(seriesID: route.id, session: session, onChange: { _ in }, onDelete: { Task { await list.reload() } })
+        SeriesDetailScreen(seriesID: route.id, session: session, onChange: onChange, onDelete: {
+            onDelete()
+            Task { await list.reload() }
+        })
     }
 
     /// Rows link to their series; an episode whose series is gone has nothing to open.

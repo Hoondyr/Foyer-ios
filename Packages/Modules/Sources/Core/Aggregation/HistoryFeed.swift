@@ -37,6 +37,7 @@ public final class HistoryFeed {
         if let loadedFilter, loadedFilter != filter {
             merge = HistoryMerge()
             items = []
+            failures = []
             hasMore = false
             hasLoaded = false
         }

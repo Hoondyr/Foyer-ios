@@ -206,7 +206,7 @@ The person dropped this on 2026-12-09. Naming, media management and root folders
 - Fields that differ by version are read leniently, and absent ones are hidden.
 
 ## Delivery
-Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-11 (Phase 3c, Missing, is done; next up is the next phase in this list):
+Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-11 (the final polish pass is done; next up is step 11, the module framework docs):
 1. Phase 1: fallback URLs. **Done.**
 2. Phase 2a: file cards, Files screen and section, file details, delete. **Done.**
 3. Phase 2b: edit file, rename, refresh & scan. **Done.**
@@ -216,7 +216,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 7. Phase 3a: Activity switch and History, global and per item, plus mark as failed. **Done** (plan `docs/superpowers/plans/2026-12-10-parity-3a-history.md`).
 8. ~~Phase 3b: Blocklist.~~ **Dropped by the person** on 2026-12-10; the web UI covers it.
 9. Phase 3c: Missing, plus manual import from a folder. **Done 2026-12-11** (plan `docs/superpowers/plans/2026-12-11-parity-3c-missing.md`).
-10. **Final polish pass**: fix the "Fix" items added since polish pass 1. **Approved 2026-12-11, in progress** (plan `docs/superpowers/plans/2026-12-11-final-polish-pass.md`).
+10. **Final polish pass**: fix the "Fix" items added since polish pass 1. **Done 2026-12-11** (plan `docs/superpowers/plans/2026-12-11-final-polish-pass.md`).
 11. **Module framework docs** (asked for by the person, written once Sonarr and Radarr are fully featured). No code, two documents that use Sonarr and Radarr as the worked example:
     - A general module framework: how a new service module is laid out (Core / UI targets, `ServiceKind`, instances and Keychain, the provider and fallback URLs, `HTTPClient` and typed errors, raw-JSON writes, `FeedbackCenter`, list/detail/edit patterns, web UI links, test fixtures and the RED-on-CI loop). General rules to follow, not an arr template, because many future services (qBittorrent, Overseerr, Autobrr…) don't work the arr way.
     - A separate, more detailed arr-adjacent doc for services that share the *arr API shape (for example Prowlarr): what can be reused directly from LibraryManagerCore and what differs.
@@ -337,3 +337,10 @@ These record what was actually built or agreed after the design above. Where the
 - Activity's Queue | History switch is the first row of the list rather than a pinned bar, so pull to refresh no longer makes the screen jump (reported by the person, 2026-12-11).
 - *(After testing, 2026-12-11)* A search that grabs nothing ("No suitable release found") shows the red X like other negative outcomes, not the green tick. Standing rule from the person: anything negative gets an X.
 - *(After testing)* The folder sheet's Interactive Import and Move Automatically buttons are equal width with no icons, so each stays on one line.
+
+**Final polish pass**
+- Empty lists sit in a scroll view, so every screen that uses the shared loading view (and an item's History screen) can be pulled to refresh when empty.
+- Switching the history filter clears the old rows and the old error banner and shows loading until the new rows arrive. Reloading with the same filter keeps the rows on screen.
+- Mark as Failed is only ever sent for grabs, from Activity and from detail screens.
+- A series or movie opened from Missing has its own route. A delete reloads Missing, and a change or delete also reaches the Series or Movies list behind it. Episodes whose series is gone have no link.
+- The single-episode search banner from Missing names the series ("Severance S02E05").

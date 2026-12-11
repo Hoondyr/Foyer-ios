@@ -21,8 +21,9 @@ public struct ItemHistoryScreen: View {
                 HistoryRowButton(item: item, scope: scope, select: { selected = $0 }, markFailed: { pendingFailure = $0 })
             }
             .listStyle(.plain)
-            .refreshable { await model.load() }
         }
+        // Outside the list so an empty history can be pulled to refresh too.
+        .refreshable { await model.load() }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task {

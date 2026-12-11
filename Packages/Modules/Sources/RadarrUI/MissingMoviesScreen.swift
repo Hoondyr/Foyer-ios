@@ -24,8 +24,14 @@ struct MissingMoviesScreen: View {
     /// Set from the long-press menu, where a navigation link can't push.
     @State private var opened: MissingMovieRoute?
 
-    init(session: RadarrSession) {
+    /// Passed on from the library list, so a change made from Missing shows there too.
+    let onChange: (Movie) -> Void
+    let onDelete: () -> Void
+
+    init(session: RadarrSession, onChange: @escaping (Movie) -> Void, onDelete: @escaping () -> Void) {
         self.session = session
+        self.onChange = onChange
+        self.onDelete = onDelete
         let client = session.client
         _list = State(initialValue: MissingList { page, size async throws(APIError) in try await client.missing(page: page, pageSize: size) })
     }
@@ -73,7 +79,10 @@ struct MissingMoviesScreen: View {
     }
 
     private func movieScreen(_ route: MissingMovieRoute) -> some View {
-        MovieDetailScreen(movieID: route.id, session: session, onChange: { _ in }, onDelete: { Task { await list.reload() } })
+        MovieDetailScreen(movieID: route.id, session: session, onChange: onChange, onDelete: {
+            onDelete()
+            Task { await list.reload() }
+        })
     }
 
     private func row(_ movie: Movie) -> some View {
