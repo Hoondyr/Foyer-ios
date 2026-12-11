@@ -13,6 +13,9 @@ public struct MissingMerge<Item: Identifiable & Sendable> where Item.ID == Int {
         /// Rows dropped since the last page; each moves later server records up one place.
         var removedSincePage = 0
         var pageSize = 50
+        /// The last record of the last page: where this server's next page starts. Unlike the
+        /// last row on screen, it doesn't move when rows are unmonitored.
+        var boundary: Item?
 
         var isFinished: Bool { stopped || rows.count >= total }
     }
@@ -33,6 +36,7 @@ public struct MissingMerge<Item: Identifiable & Sendable> where Item.ID == Int {
         lanes[index].loadedPage = page.page
         lanes[index].pageSize = max(1, pageSize)
         lanes[index].removedSincePage = 0
+        if let last = page.records.last { lanes[index].boundary = last }
         if page.records.isEmpty { lanes[index].stopped = true }
     }
 
@@ -59,14 +63,31 @@ public struct MissingMerge<Item: Identifiable & Sendable> where Item.ID == Int {
         return max(1, lane.loadedPage + 1 - stepBack)
     }
 
-    /// The last row of the earliest server that still has pages; rows after it wait.
-    private var cutoff: Item? {
-        lanes.filter { !$0.isFinished }.compactMap(\.rows.last).min(by: order)
+    /// One complete order: the service's order, then server name, then server id, so ties
+    /// across servers always fall the same way.
+    private func before(_ lhs: Item, _ left: ServerTag, _ rhs: Item, _ right: ServerTag) -> Bool {
+        if order(lhs, rhs) { return true }
+        if order(rhs, lhs) { return false }
+        switch left.name.localizedStandardCompare(right.name) {
+        case .orderedAscending: return true
+        case .orderedDescending: return false
+        case .orderedSame: return left.id.uuidString < right.id.uuidString
+        }
+    }
+
+    /// The earliest boundary among servers that still have pages; rows after it wait.
+    private var cutoff: (item: Item, server: ServerTag)? {
+        var best: (item: Item, server: ServerTag)?
+        for lane in lanes where !lane.isFinished {
+            guard let boundary = lane.boundary else { continue }
+            if let current = best, !before(boundary, lane.server, current.item, current.server) { continue }
+            best = (boundary, lane.server)
+        }
+        return best
     }
 
     /// Every server's rows merged in order (each server's own order kept), up to the cutoff.
     public var visible: [Served<Item>] {
-        if lanes.contains(where: { !$0.isFinished && $0.rows.isEmpty }) { return [] }
         let cut = cutoff
         var heads = Array(repeating: 0, count: lanes.count)
         var merged: [Served<Item>] = []
@@ -74,16 +95,13 @@ public struct MissingMerge<Item: Identifiable & Sendable> where Item.ID == Int {
             var best: Int?
             for (index, lane) in lanes.enumerated() where heads[index] < lane.rows.count {
                 guard let current = best else { best = index; continue }
-                let candidate = lane.rows[heads[index]]
-                let leader = lanes[current].rows[heads[current]]
-                if order(candidate, leader)
-                    || (!order(leader, candidate) && lane.server.name.localizedStandardCompare(lanes[current].server.name) == .orderedAscending) {
+                if before(lane.rows[heads[index]], lane.server, lanes[current].rows[heads[current]], lanes[current].server) {
                     best = index
                 }
             }
             guard let index = best else { break }
             let row = lanes[index].rows[heads[index]]
-            if let cut, order(cut, row) { break }
+            if let cut, before(cut.item, cut.server, row, lanes[index].server) { break }
             merged.append(Served(server: lanes[index].server, item: row))
             heads[index] += 1
         }
@@ -92,13 +110,10 @@ public struct MissingMerge<Item: Identifiable & Sendable> where Item.ID == Int {
 
     public var hasMore: Bool { lanes.contains { !$0.isFinished } }
 
-    /// The servers whose next page could show more rows: the ones holding the cutoff.
+    /// The server whose next page could show more rows: the one holding the cutoff.
     public var lanesToLoad: [UUID] {
-        guard let cut = cutoff else { return lanes.filter { !$0.isFinished }.map(\.server.id) }
-        return lanes.filter { lane in
-            guard !lane.isFinished, let last = lane.rows.last else { return !lane.isFinished }
-            return !order(cut, last) && !order(last, cut)
-        }.map(\.server.id)
+        if let cut = cutoff { return [cut.server.id] }
+        return lanes.filter { !$0.isFinished }.map(\.server.id)
     }
 
     public var totalRecords: Int { lanes.reduce(0) { $0 + $1.total } }
