@@ -58,3 +58,12 @@ import Testing
         #expect(body == .object(["name": .string("MissingMoviesSearch"), "filterKey": .string("monitored"), "filterValue": .string("true")]))
     }
 }
+
+@Suite struct MovieMissingOrderTests {
+    @Test func sortTitleAToZ() {
+        let alien = Movie(id: 1, title: "Alien")
+        let dune = Movie(id: 2, title: "The Dune", sortTitle: "dune")
+        #expect(Movie.missingOrder(alien, dune))
+        #expect(!Movie.missingOrder(dune, alien))
+    }
+}

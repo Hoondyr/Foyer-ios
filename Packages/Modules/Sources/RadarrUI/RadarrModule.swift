@@ -97,49 +97,68 @@ struct RadarrDetailLoader: View {
     }
 }
 
-struct RadarrSession {
+/// A resolved Radarr instance: its client plus the connection (for authenticated images).
+struct RadarrSession: Identifiable {
     let client: RadarrClient
     let connection: Connection
     /// The server this session talks to, for history items.
     let instance: ServiceInstance
+
+    var id: UUID { instance.id }
+    var tag: ServerTag { ServerTag(id: instance.id, name: instance.name) }
 }
 
+/// A movie on one server.
 struct MovieRoute: Hashable {
+    let server: UUID
     let id: Int
 }
 
+/// The Movies section: connects to every ticked server, then shows their libraries as one list.
 struct RadarrLibraryRoot: View {
     let instances: [ServiceInstance]
     let context: ServiceContext
 
-    @AppStorage("radarr.selectedInstance") private var selectedID = ""
-    @State private var session: RadarrSession?
+    /// The single server picked before ticks existed; read once to carry the choice over.
+    @AppStorage("radarr.selectedInstance") private var legacyID = ""
+    @AppStorage("radarr.tickedInstances") private var tickedRaw = ""
+    @State private var sessions: [RadarrSession] = []
+    @State private var connectFailures: [ServerFailure] = []
     @State private var error: APIError?
-    @State private var gate = LoadGate<InstanceLoadKey>()
+    @State private var gate = LoadGate<[InstanceLoadKey]>()
     @State private var path = NavigationPath()
     @Environment(\.libraryPopToRoot) private var popToRoot
     @Environment(\.isLibrarySectionActive) private var isActive
-    @State private var shownKey: InstanceLoadKey?
+    @State private var shownKey: [InstanceLoadKey]?
     @Environment(AppEnvironment.self) private var environment
 
-    private var loadKey: InstanceLoadKey {
-        InstanceLoadKey(instance: instance, revision: environment.instances.revision, route: environment.routeRevision(for: instance.id))
+    private var tickedIDs: [UUID] {
+        ServerTicks.resolve(saved: tickedRaw, legacy: legacyID, available: instances.map(\.id))
     }
 
-    private var instance: ServiceInstance {
-        instances.first { $0.id.uuidString == selectedID } ?? instances[0]
+    private var ticked: [ServiceInstance] {
+        let ids = tickedIDs
+        return instances.filter { ids.contains($0.id) }
+    }
+
+    private var loadKey: [InstanceLoadKey] {
+        ticked.map { InstanceLoadKey(instance: $0, revision: environment.instances.revision, route: environment.routeRevision(for: $0.id)) }
+    }
+
+    private var errorTitle: String {
+        ticked.count == 1 ? "Can't Open \(ticked[0].name)" : "Can't Open Servers"
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             Group {
-                if let session {
-                    MovieListScreen(session: session)
-                        // Keyed by the server on screen, not the one just picked, so the old list
-                        // stays until the new server answers instead of the whole screen blanking.
+                if !sessions.isEmpty {
+                    MovieListScreen(sessions: sessions, connectFailures: connectFailures)
+                        // Keyed by the servers on screen, not the ones just ticked, so the old list
+                        // stays until the new servers answer instead of the whole screen blanking.
                         .id(shownKey)
                 } else if let error {
-                    ContentUnavailableView("Can't Open \(instance.name)", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
+                    ContentUnavailableView(errorTitle, systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .librarySwitchInset(true)
                         // The title shows while loading too, so the first open doesn't flash without it.
@@ -155,11 +174,7 @@ struct RadarrLibraryRoot: View {
             .toolbar {
                 if instances.count > 1 {
                     ToolbarItem(placement: .topBarLeading) {
-                        Menu(instance.name, systemImage: "server.rack") {
-                            Picker("Server", selection: $selectedID) {
-                                ForEach(instances) { Text($0.name).tag($0.id.uuidString) }
-                            }
-                        }
+                        ServerTickMenu(instances: instances, ticked: tickedIDs) { tickedRaw = ServerTicks.encode($0) }
                     }
                 }
             }
@@ -170,20 +185,32 @@ struct RadarrLibraryRoot: View {
             // Coming back to the Library runs this again with the same key: keep what's on screen.
             guard gate.start(loadKey) else { return }
             let key = loadKey
-            // Keep the current list on screen while the new server connects (usually a moment),
-            // so switching servers only changes the list, not the whole screen.
-            error = nil
-            do throws(APIError) {
-                let connection = try await context.connections.connection(for: instance)
-                // A slow answer for a server you've since switched away from is dropped.
-                guard gate.finish(key, current: loadKey) else { return }
-                session = RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection, instance: instance)
-                shownKey = key
-            } catch {
-                guard key == loadKey else { return }
-                session = nil
-                self.error = error
+            // Keep the current list on screen while the new servers connect (usually a moment),
+            // so ticking a server only changes the list, not the whole screen.
+            let results = await TickedConnections.connect(ticked, context: context)
+            // A slow answer for servers you've since changed is dropped.
+            guard key == loadKey else { return }
+            var opened: [RadarrSession] = []
+            var failed: [ServerFailure] = []
+            for (instance, result) in results {
+                switch result {
+                case let .success(connection):
+                    opened.append(RadarrSession(client: RadarrClient(http: context.http, connection: connection), connection: connection, instance: instance))
+                case let .failure(error):
+                    failed.append(ServerFailure(server: ServerTag(id: instance.id, name: instance.name), error: error))
+                }
             }
+            guard !opened.isEmpty else {
+                // Nothing to show; not marked as loaded, so coming back tries again.
+                sessions = []
+                error = failed.first?.error
+                return
+            }
+            guard gate.finish(key, current: loadKey) else { return }
+            sessions = opened
+            connectFailures = failed
+            error = nil
+            shownKey = key
         }
     }
 }

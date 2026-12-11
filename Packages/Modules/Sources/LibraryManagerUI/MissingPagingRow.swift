@@ -5,7 +5,7 @@ import SwiftUI
 
 /// The last row of a Missing list: a spinner that loads the next page as it scrolls into
 /// view, or a Retry when that page failed.
-public struct MissingPagingRow<Item: Identifiable & Sendable>: View where Item.ID: Sendable {
+public struct MissingPagingRow<Item: Identifiable & Sendable>: View where Item.ID == Int {
     let list: MissingList<Item>
 
     public init(list: MissingList<Item>) {

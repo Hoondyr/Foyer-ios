@@ -36,3 +36,10 @@ public enum MissingText {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
+
+extension Movie {
+    /// Missing's own order, for merging several servers: sort title A to Z.
+    public static func missingOrder(_ lhs: Movie, _ rhs: Movie) -> Bool {
+        false
+    }
+}

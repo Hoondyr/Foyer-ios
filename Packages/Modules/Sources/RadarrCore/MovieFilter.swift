@@ -1,4 +1,5 @@
 import Foundation
+import LibraryManagerCore
 
 public enum MovieFilterOption: String, CaseIterable, Sendable {
     case all, monitored, unmonitored, downloaded, missing, unreleased
@@ -49,14 +50,32 @@ public enum MovieFilter {
                 guard !needle.isEmpty else { return true }
                 return movie.title.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
-            .sorted { lhs, rhs in
-                switch sort {
-                case .title: byTitle(lhs, rhs)
-                case .dateAdded: ordered(lhs.added, rhs.added) ?? byTitle(lhs, rhs)
-                case .releaseDate: ordered(lhs.primaryReleaseDate, rhs.primaryReleaseDate) ?? byTitle(lhs, rhs)
-                case .sizeOnDisk: ordered(lhs.sizeOnDisk, rhs.sizeOnDisk) ?? byTitle(lhs, rhs)
-                }
+            .sorted { before($0, $1, sort: sort) }
+    }
+
+    /// The same for rows from several servers. The same movie on two servers sorts by server name next.
+    public static func apply(_ movies: [Served<Movie>], query: String, filter: MovieFilterOption, sort: MovieSortOption, now: Date = .now) -> [Served<Movie>] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return movies
+            .filter { row in
+                guard matches(row.item, filter, now: now) else { return false }
+                guard !needle.isEmpty else { return true }
+                return row.item.title.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
+            .sorted { lhs, rhs in
+                if before(lhs.item, rhs.item, sort: sort) { return true }
+                if before(rhs.item, lhs.item, sort: sort) { return false }
+                return lhs.server.name.localizedStandardCompare(rhs.server.name) == .orderedAscending
+            }
+    }
+
+    static func before(_ lhs: Movie, _ rhs: Movie, sort: MovieSortOption) -> Bool {
+        switch sort {
+        case .title: byTitle(lhs, rhs)
+        case .dateAdded: ordered(lhs.added, rhs.added) ?? byTitle(lhs, rhs)
+        case .releaseDate: ordered(lhs.primaryReleaseDate, rhs.primaryReleaseDate) ?? byTitle(lhs, rhs)
+        case .sizeOnDisk: ordered(lhs.sizeOnDisk, rhs.sizeOnDisk) ?? byTitle(lhs, rhs)
+        }
     }
 
     static func matches(_ movie: Movie, _ filter: MovieFilterOption, now: Date) -> Bool {

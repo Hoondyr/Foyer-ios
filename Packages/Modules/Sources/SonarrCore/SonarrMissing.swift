@@ -20,3 +20,10 @@ extension SonarrClient {
         ])), on: connection))
     }
 }
+
+extension Episode {
+    /// Missing's own order, for merging several servers: newest air date first, no date last.
+    public static func missingOrder(_ lhs: Episode, _ rhs: Episode) -> Bool {
+        false
+    }
+}

@@ -6,17 +6,19 @@ import SharedUI
 import SwiftUI
 
 struct MovieListScreen: View {
-    let session: RadarrSession
+    let sessions: [RadarrSession]
+    /// Ticked servers that couldn't be connected to.
+    let connectFailures: [ServerFailure]
 
     @State private var model: MovieLibraryModel
     @AppStorage("radarr.filter") private var filter: MovieFilterOption = .all
     @AppStorage("radarr.sort") private var sort: MovieSortOption = .title
     // One setting for every Library section (the person, 2026-12-11).
     @AppStorage("library.layout") private var layout: LibraryLayout = .list
-    @State private var pendingDelete: Movie?
+    @State private var pendingDelete: Served<Movie>?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
-    @State private var showAdd = false
+    @State private var addTarget: RadarrSession?
     @State private var justAdded: MovieRoute?
     @State private var bulkSheet: MovieBulkSheet?
     @State private var pendingRoot: String?
@@ -25,9 +27,26 @@ struct MovieListScreen: View {
     @Environment(\.isLibrarySectionActive) private var isLibrarySectionActive
     @State private var searchPresented = false
 
-    init(session: RadarrSession) {
-        self.session = session
-        _model = State(initialValue: MovieLibraryModel(client: session.client))
+    init(sessions: [RadarrSession], connectFailures: [ServerFailure] = []) {
+        self.sessions = sessions
+        self.connectFailures = connectFailures
+        _model = State(initialValue: MovieLibraryModel(servers: sessions.map { ServerClient<any RadarrServicing>(tag: $0.tag, client: $0.client) }))
+    }
+
+    private func session(for server: UUID) -> RadarrSession? {
+        sessions.first { $0.id == server }
+    }
+
+    /// Server names show on rows and cards only when several servers are ticked.
+    private var showsServer: Bool { sessions.count > 1 }
+
+    private var failures: [ServerFailure] { connectFailures + model.failures }
+
+    /// The one server the picks are on, for profile, folder and tags. nil with several.
+    private var selectedSession: RadarrSession? {
+        let servers = model.selectedServers
+        guard servers.count == 1, let server = servers.first else { return nil }
+        return session(for: server)
     }
 
     /// No rows yet and the first load is running.
@@ -73,19 +92,19 @@ struct MovieListScreen: View {
         .refreshable { await model.load() }
         .navigationTitle("Movies")
         .navigationDestination(for: MissingRoute.self) { _ in
-            MissingMoviesScreen(session: session, onChange: { model.replace($0) }, onDelete: { Task { await model.load() } })
+            MissingMoviesScreen(sessions: sessions, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
         }
         .navigationDestination(for: MovieRoute.self) { route in
-            MovieDetailScreen(movieID: route.id, session: session, onChange: { model.replace($0) }, onDelete: { Task { await model.load() } })
+            detail(route)
         }
         .navigationDestination(item: $justAdded) { route in
-            MovieDetailScreen(movieID: route.id, session: session, onChange: { model.replace($0) }, onDelete: { Task { await model.load() } })
+            detail(route)
         }
-        .sheet(isPresented: $showAdd) {
-            AddMovieScreen(session: session) { movie in
+        .sheet(item: $addTarget) { target in
+            AddMovieScreen(session: target) { movie in
                 Task {
                     await model.load()
-                    justAdded = MovieRoute(id: movie.id)
+                    justAdded = MovieRoute(server: target.id, id: movie.id)
                 }
             }
         }
@@ -132,9 +151,11 @@ struct MovieListScreen: View {
                 BulkActionButtons(count: model.selection.ids.count, isRunning: model.isBulkRunning, delete: { bulkSheet = .delete }) {
                     Button("Monitor", systemImage: "bookmark") { applyEdit(MovieBulkEdit(monitored: true)) }
                     Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(MovieBulkEdit(monitored: false)) }
-                    Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
-                    Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
-                    Button("Tags", systemImage: "tag") { bulkSheet = .tags }
+                    BulkServerSection(isOneServer: selectedSession != nil) {
+                        Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
+                        Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
+                        Button("Tags", systemImage: "tag") { bulkSheet = .tags }
+                    }
                     Button("Minimum Availability", systemImage: "calendar") { bulkSheet = .availability }
                 }
             }
@@ -158,13 +179,13 @@ struct MovieListScreen: View {
             Button("Cancel", role: .cancel) { pendingRoot = nil }
         }
         .confirmationDialog(
-            "Delete \(pendingDelete?.title ?? "movie")?",
+            "Delete \(pendingDelete?.item.title ?? "movie")?",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
             titleVisibility: .visible,
             presenting: pendingDelete
-        ) { movie in
-            Button("Delete", role: .destructive) { Task { await run { await model.delete(movie.id, deleteFiles: false) } } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(movie.id, deleteFiles: true) } } }
+        ) { served in
+            Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
+            Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .onAppear {
@@ -183,16 +204,19 @@ struct MovieListScreen: View {
             if librarySwitch != nil {
                 LibrarySwitchRow().listHeaderRow()
             }
-            ForEach(model.visible) { movie in
+            if !failures.isEmpty {
+                ServerFailuresBanner(failures: failures).listHeaderRow()
+            }
+            ForEach(model.visible) { served in
                 if model.selection.isSelecting {
-                    SelectableRow(isSelected: model.selection.ids.contains(movie.id), toggle: { model.selection.toggle(movie.id) }) {
-                        MovieRow(movie: movie, connection: session.connection)
+                    SelectableRow(isSelected: model.selection.ids.contains(served.id), toggle: { model.selection.toggle(served.id) }) {
+                        row(served)
                     }
                 } else {
-                    NavigationLink(value: MovieRoute(id: movie.id)) {
-                        MovieRow(movie: movie, connection: session.connection)
+                    NavigationLink(value: MovieRoute(server: served.server.id, id: served.item.id)) {
+                        row(served)
                     }
-                    .contextMenu { menu(for: movie) } preview: { preview(for: movie) }
+                    .contextMenu { menu(for: served) } preview: { preview(for: served) }
                 }
             }
         }
@@ -204,19 +228,24 @@ struct MovieListScreen: View {
             LibrarySwitchRow()
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
+            if !failures.isEmpty {
+                ServerFailuresBanner(failures: failures)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
             LazyVGrid(columns: posterGridColumns, spacing: 16) {
-                ForEach(model.visible) { movie in
+                ForEach(model.visible) { served in
                     if model.selection.isSelecting {
-                        Button { model.selection.toggle(movie.id) } label: {
-                            MovieCard(movie: movie, connection: session.connection, isSelected: model.selection.ids.contains(movie.id))
+                        Button { model.selection.toggle(served.id) } label: {
+                            card(served, isSelected: model.selection.ids.contains(served.id))
                         }
                         .buttonStyle(.plain)
                     } else {
-                        NavigationLink(value: MovieRoute(id: movie.id)) {
-                            MovieCard(movie: movie, connection: session.connection, isSelected: nil)
+                        NavigationLink(value: MovieRoute(server: served.server.id, id: served.item.id)) {
+                            card(served, isSelected: nil)
                         }
                         .buttonStyle(.plain)
-                        .contextMenu { menu(for: movie) } preview: { preview(for: movie) }
+                        .contextMenu { menu(for: served) } preview: { preview(for: served) }
                     }
                 }
             }
@@ -225,81 +254,94 @@ struct MovieListScreen: View {
         }
     }
 
-    /// The long-press menu, the same in the list and the grid.
     @ViewBuilder
-    private func menu(for movie: Movie) -> some View {
-        Button(movie.monitored ? "Unmonitor" : "Monitor", systemImage: movie.monitored ? "bookmark.slash" : "bookmark") {
-            Task { await run { await model.toggleMonitored(movie.id) } }
+    private func detail(_ route: MovieRoute) -> some View {
+        if let target = session(for: route.server) {
+            MovieDetailScreen(movieID: route.id, session: target, onChange: { model.replace($0, on: route.server) }, onDelete: { Task { await model.load() } })
         }
-        Button("Search", systemImage: "magnifyingglass") {
-            startSearch(movie.title) { () async throws(APIError) -> Int? in try await session.client.searchMovie(id: movie.id) }
-        }
-        Divider()
-        Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = movie }
     }
 
-    private func preview(for movie: Movie) -> some View {
-        MediaPreview(
+    private func row(_ served: Served<Movie>) -> some View {
+        MovieRow(movie: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil)
+    }
+
+    private func card(_ served: Served<Movie>, isSelected: Bool?) -> some View {
+        MovieCard(movie: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil)
+    }
+
+    /// The long-press menu, the same in the list and the grid.
+    @ViewBuilder
+    private func menu(for served: Served<Movie>) -> some View {
+        let movie = served.item
+        Button(movie.monitored ? "Unmonitor" : "Monitor", systemImage: movie.monitored ? "bookmark.slash" : "bookmark") {
+            Task { await run { await model.toggleMonitored(served.id) } }
+        }
+        if let client = session(for: served.server.id)?.client {
+            Button("Search", systemImage: "magnifyingglass") {
+                startSearch(movie.title, client: client) { () async throws(APIError) -> Int? in try await client.searchMovie(id: movie.id) }
+            }
+        }
+        Divider()
+        Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = served }
+    }
+
+    private func preview(for served: Served<Movie>) -> some View {
+        let movie = served.item
+        return MediaPreview(
             title: movie.title,
-            subtitle: [movie.year.map(String.init), movie.studio].compactMap { $0 }.joined(separator: " · "),
+            subtitle: [movie.year.map(String.init), movie.studio, showsServer ? served.server.name : nil].compactMap { $0 }.joined(separator: " · "),
             overview: movie.overview,
-            poster: CoverImages.source(movie.images, type: .poster, connection: session.connection)
+            poster: session(for: served.server.id).flatMap { CoverImages.source(movie.images, type: .poster, connection: $0.connection) }
         )
     }
 
     @ViewBuilder
     private func bulkSheetView(_ sheet: MovieBulkSheet) -> some View {
-        let client = session.client
         switch sheet {
         case .profile:
-            BulkChoiceSheet(title: "Quality Profile", load: { () async throws(APIError) -> [QualityProfile] in try await client.qualityProfiles() }, label: \.name) {
-                applyEdit(MovieBulkEdit(qualityProfileID: $0.id))
+            if let client = selectedSession?.client {
+                BulkChoiceSheet(title: "Quality Profile", load: { () async throws(APIError) -> [QualityProfile] in try await client.qualityProfiles() }, label: \.name) {
+                    applyEdit(MovieBulkEdit(qualityProfileID: $0.id))
+                }
             }
         case .rootFolder:
-            BulkChoiceSheet(title: "Root Folder", load: { () async throws(APIError) -> [String] in try await client.rootFolders().map(\.path) }, label: { $0 }) {
-                pendingRoot = $0
+            if let client = selectedSession?.client {
+                BulkChoiceSheet(title: "Root Folder", load: { () async throws(APIError) -> [String] in try await client.rootFolders().map(\.path) }, label: { $0 }) {
+                    pendingRoot = $0
+                }
             }
         case .availability:
             BulkChoiceSheet(title: "Minimum Availability", options: MinimumAvailability.allCases, label: \.label) {
                 applyEdit(MovieBulkEdit(minimumAvailability: $0))
             }
         case .tags:
-            BulkTagsSheet(source: client) { tags, mode in applyEdit(MovieBulkEdit(tags: tags, applyTags: mode)) }
+            if let client = selectedSession?.client {
+                BulkTagsSheet(source: client) { tags, mode in applyEdit(MovieBulkEdit(tags: tags, applyTags: mode)) }
+            }
         case .delete:
-            BulkDeleteSheet(titles: model.selectedMovies.map(\.title), noun: "movie", nounPlural: "movies") { files, exclude in
-                let count = model.selection.ids.count
+            BulkDeleteSheet(titles: model.selectedMovies.map(\.item.title), noun: "movie", nounPlural: "movies") { files, exclude in
                 model.lastActionError = nil
-                if await model.bulkDelete(deleteFiles: files, addImportExclusion: exclude) {
-                    feedback.succeed(count == 1 ? "Deleted 1 movie" : "Deleted \(count) movies")
-                    return true
-                }
-                if let error = model.lastActionError {
-                    model.lastActionError = nil
-                    if error != .cancelled { feedback.fail(error) }
-                }
-                return false
+                guard let outcome = await model.bulkDelete(deleteFiles: files, addImportExclusion: exclude) else { return false }
+                model.lastActionError = nil
+                feedback.report(outcome, verb: "Deleted", singular: "movie", plural: "movies")
+                return !outcome.isFailure
             }
         }
     }
 
     /// Applies one change to every selected movie and reports it in the banner.
     private func applyEdit(_ edit: MovieBulkEdit) {
-        let count = model.selection.ids.count
         Task {
             feedback.tap()
             model.lastActionError = nil
-            if await model.bulkEdit(edit) {
-                feedback.succeed(count == 1 ? "Updated 1 movie" : "Updated \(count) movies")
-            } else if let error = model.lastActionError {
-                model.lastActionError = nil
-                if error != .cancelled { feedback.fail(error) }
-            }
+            guard let outcome = await model.bulkEdit(edit) else { return }
+            model.lastActionError = nil
+            feedback.report(outcome, verb: "Updated", singular: "movie", plural: "movies")
         }
     }
 
     /// Starts a server search and follows it in the feedback banner.
-    private func startSearch(_ label: String, _ start: @escaping () async throws(APIError) -> Int?) {
-        let client = session.client
+    private func startSearch(_ label: String, client: RadarrClient, _ start: @escaping () async throws(APIError) -> Int?) {
         Task {
             await feedback.search(label, start: start, status: { id async throws(APIError) in try await client.commandStatus(id: id) })
         }
@@ -320,11 +362,13 @@ struct MovieListScreen: View {
 
 struct MovieRow: View {
     let movie: Movie
-    let connection: Connection
+    let connection: Connection?
+    /// Shown when several servers are ticked.
+    var serverName: String?
 
     var body: some View {
         HStack(spacing: 12) {
-            PosterView(source: CoverImages.source(movie.images, type: .poster, connection: connection), width: 50)
+            PosterView(source: connection.flatMap { CoverImages.source(movie.images, type: .poster, connection: $0) }, width: 50)
             VStack(alignment: .leading, spacing: 4) {
                 Text(movie.title).font(.headline).lineLimit(2)
                 Text([movie.year.map(String.init), movie.runtime.flatMap { $0 > 0 ? "\($0) min" : nil }].compactMap { $0 }.joined(separator: " · "))
@@ -332,6 +376,9 @@ struct MovieRow: View {
                     .foregroundStyle(.secondary)
                 MovieFileStatus(movie: movie)
                     .font(.caption)
+                if let serverName {
+                    ServerNameLabel(name: serverName)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: movie.monitored ? "bookmark.fill" : "bookmark.slash")
@@ -362,17 +409,22 @@ struct MovieFileStatus: View {
 /// A movie as a card in the grid: poster, title and one coloured status word.
 struct MovieCard: View {
     let movie: Movie
-    let connection: Connection
+    let connection: Connection?
     let isSelected: Bool?
+    /// Shown when several servers are ticked.
+    var serverName: String?
 
     var body: some View {
         let state = MovieFileState(movie)
         PosterCard(
-            poster: CoverImages.source(movie.images, type: .poster, connection: connection),
+            poster: connection.flatMap { CoverImages.source(movie.images, type: .poster, connection: $0) },
             title: movie.title,
             monitored: movie.monitored,
             isSelected: isSelected
         ) {
+            if let serverName {
+                ServerNameLabel(name: serverName)
+            }
             Text(state.cardText).foregroundStyle(state.color)
         }
     }

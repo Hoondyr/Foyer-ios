@@ -70,24 +70,24 @@ import Testing
         let model = await loaded()
         model.query = "alp"
         model.selectAllVisible()
-        #expect(model.selection.ids == [1, 3])
+        #expect(model.selection.ids == [sid(1), sid(3)])
         model.query = ""
-        #expect(model.selectedSeries.map(\.id) == [1, 3])
+        #expect(model.selectedSeries.map(\.item.id) == [1, 3])
     }
 
     @Test func reloadPrunesSelection() async {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [1, 2])
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(1), sid(2)])
         await fake.set(series: [Series(id: 2, title: "Beta")])
         await model.load()
-        #expect(model.selection.ids == [2])
+        #expect(model.selection.ids == [sid(2)])
         #expect(model.selection.isSelecting)
     }
 
     @Test func editSuccessEndsSelectionAndReloads() async throws {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [2, 1])
-        #expect(await model.bulkEdit(SeriesBulkEdit(monitored: true)))
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(2), sid(1)])
+        #expect(await model.bulkEdit(SeriesBulkEdit(monitored: true)) == BulkOutcome(succeeded: 2))
         let calls = await fake.calls
         let index = try #require(calls.firstIndex(of: "edit-series/[1, 2]"))
         #expect(calls[index...].contains("series"))
@@ -96,18 +96,18 @@ import Testing
 
     @Test func editFailureKeepsSelection() async throws {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [1])
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(1)])
         await fake.set(failure: .notFound)
-        #expect(!(await model.bulkEdit(SeriesBulkEdit(monitored: true))))
+        #expect(await model.bulkEdit(SeriesBulkEdit(monitored: true))?.isFailure == true)
         #expect(model.lastActionError == .notFound)
-        #expect(model.selection.ids == [1])
+        #expect(model.selection.ids == [sid(1)])
         #expect(model.selection.isSelecting)
     }
 
     @Test func deleteSendsFlagsAndReloads() async throws {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [3])
-        #expect(await model.bulkDelete(deleteFiles: true, addImportListExclusion: false))
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(3)])
+        #expect(await model.bulkDelete(deleteFiles: true, addImportListExclusion: false) == BulkOutcome(succeeded: 1))
         let calls = await fake.calls
         let index = try #require(calls.firstIndex(of: "delete-series/[3]/true/false"))
         #expect(calls[index...].contains("series"))
@@ -115,30 +115,30 @@ import Testing
 
     @Test func emptySelectionSendsNothing() async {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true)
-        #expect(await model.bulkEdit(SeriesBulkEdit(monitored: true)))
-        #expect(await model.bulkDelete(deleteFiles: false, addImportListExclusion: false))
+        model.selection = ItemSelection(isSelecting: true)
+        #expect(await model.bulkEdit(SeriesBulkEdit(monitored: true)) == BulkOutcome(succeeded: 0))
+        #expect(await model.bulkDelete(deleteFiles: false, addImportListExclusion: false) == BulkOutcome(succeeded: 0))
         let calls = await fake.calls
         #expect(!calls.contains { $0.hasPrefix("edit-series") || $0.hasPrefix("delete-series") })
     }
 
     @Test func secondBulkWhileRunningSendsNothing() async {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [1])
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(1)])
         await fake.set(holdBulk: true)
         let first = Task { await model.bulkEdit(SeriesBulkEdit(monitored: true)) }
         while !(await fake.hasHeldBulk) { await Task.yield() }
         #expect(model.isBulkRunning)
-        #expect(!(await model.bulkEdit(SeriesBulkEdit(monitored: false))))
+        #expect(await model.bulkEdit(SeriesBulkEdit(monitored: false)) == nil)
         await fake.releaseBulk()
-        #expect(await first.value)
+        #expect(await first.value?.isFailure == false)
         #expect(!model.isBulkRunning)
         #expect((await fake.calls).filter { $0.hasPrefix("edit-series") }.count == 1)
     }
 
     @Test func editFailureReloads() async throws {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [1])
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(1)])
         await fake.set(failure: .notFound)
         _ = await model.bulkEdit(SeriesBulkEdit(monitored: true))
         let calls = await fake.calls
@@ -149,9 +149,9 @@ import Testing
 
     @Test func selectAllKeepsHiddenPick() async {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [2])
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(2)])
         model.query = "alp"
         model.selectAllVisible()
-        #expect(model.selection.ids == [1, 2, 3])
+        #expect(model.selection.ids == [sid(1), sid(2), sid(3)])
     }
 }

@@ -28,6 +28,8 @@ actor MissingScript {
     }
 }
 
+let missingServer = ServerTag(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000AA")!, name: "Server")
+
 func rows(_ ids: [Int], total: Int, page: Int = 1) -> PagedRecords<Row> {
     PagedRecords(page: page, pageSize: 2, totalRecords: total, records: ids.map(Row.init))
 }
@@ -42,7 +44,7 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
 @MainActor
 @Suite struct MissingListTests {
     func list(_ script: MissingScript) -> MissingList<Row> {
-        MissingList(pageSize: 2) { (page: Int, size: Int) async throws(APIError) -> PagedRecords<Row> in
+        MissingList(servers: [missingServer], pageSize: 2, order: { $0.id < $1.id }) { (_: UUID, page: Int, size: Int) async throws(APIError) -> PagedRecords<Row> in
             try await script.page(page, size)
         }
     }
@@ -54,7 +56,7 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
     @Test func reloadLoadsFirstPage() async {
         let missing = list(fivePages())
         await missing.reload()
-        #expect(missing.state.value?.map(\.id) == [1, 2])
+        #expect(missing.state.value?.map(\.item.id) == [1, 2])
         #expect(missing.totalRecords == 5)
         #expect(missing.hasMore)
     }
@@ -65,7 +67,7 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         await missing.reload()
         await missing.loadMore()
         #expect(await script.asked == [1, 2])
-        #expect(missing.state.value?.map(\.id) == [1, 2, 3, 4])
+        #expect(missing.state.value?.map(\.item.id) == [1, 2, 3, 4])
         #expect(missing.pageLoads == 1)
     }
 
@@ -74,7 +76,7 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         let missing = list(script)
         await missing.reload()
         await missing.loadMore()
-        #expect(missing.state.value?.map(\.id) == [1, 2, 3])
+        #expect(missing.state.value?.map(\.item.id) == [1, 2, 3])
     }
 
     @Test func emptyPageEndsPaging() async {
@@ -97,7 +99,7 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         await missing.reload()
         await script.set(failure: .unauthorized)
         await missing.loadMore()
-        #expect(missing.state.value?.map(\.id) == [1, 2])
+        #expect(missing.state.value?.map(\.item.id) == [1, 2])
         #expect(missing.loadMoreError == .unauthorized)
         #expect(missing.hasMore)
         #expect(!missing.isLoadingMore)
@@ -114,7 +116,7 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
             return
         }
         #expect(error == .notFound)
-        #expect(previous?.map(\.id) == [1, 2])
+        #expect(previous?.map(\.item.id) == [1, 2])
     }
 
     @Test func cancelledReloadRestores() async {
@@ -141,7 +143,7 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         await script.release()
         await paging.value
         await reloading.value
-        #expect(missing.state.value?.map(\.id) == [9])
+        #expect(missing.state.value?.map(\.item.id) == [9])
         #expect(!missing.isLoadingMore)
     }
 
@@ -162,12 +164,12 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         let missing = list(fivePages())
         await missing.reload()
         await #expect(throws: APIError.notFound) {
-            try await missing.unmonitor(1) { () async throws(APIError) in throw .notFound }
+            try await missing.unmonitor(ServedID(server: missingServer.id, item: 1)) { () async throws(APIError) in throw .notFound }
         }
-        #expect(missing.state.value?.map(\.id) == [1, 2])
+        #expect(missing.state.value?.map(\.item.id) == [1, 2])
         #expect(missing.totalRecords == 5)
-        try? await missing.unmonitor(1) { () async throws(APIError) in }
-        #expect(missing.state.value?.map(\.id) == [2])
+        try? await missing.unmonitor(ServedID(server: missingServer.id, item: 1)) { () async throws(APIError) in }
+        #expect(missing.state.value?.map(\.item.id) == [2])
         #expect(missing.totalRecords == 4)
     }
 
@@ -178,13 +180,13 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         let missing = list(script)
         await missing.reload()
         await missing.loadMore()
-        try? await missing.unmonitor(2) { () async throws(APIError) in }
+        try? await missing.unmonitor(ServedID(server: missingServer.id, item: 2)) { () async throws(APIError) in }
         await script.set(pages: [1: rows([1, 3], total: 5), 2: rows([4, 5], total: 5, page: 2), 3: rows([6], total: 5, page: 3)])
         await missing.loadMore()
         #expect(await script.asked == [1, 2, 2])
-        #expect(missing.state.value?.map(\.id) == [1, 3, 4, 5])
+        #expect(missing.state.value?.map(\.item.id) == [1, 3, 4, 5])
         await missing.loadMore()
-        #expect(missing.state.value?.map(\.id) == [1, 3, 4, 5, 6])
+        #expect(missing.state.value?.map(\.item.id) == [1, 3, 4, 5, 6])
         #expect(!missing.hasMore)
     }
 
@@ -195,5 +197,50 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         await script.set(failure: .cancelled)
         await missing.loadMore()
         #expect(missing.pageLoads == 0)
+    }
+}
+
+/// Missing from two ticked servers.
+@MainActor
+@Suite struct MissingListMultiServerTests {
+    let a = ServerTag(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000A1")!, name: "A")
+    let b = ServerTag(id: UUID(uuidString: "00000000-0000-0000-0000-0000000000B1")!, name: "B")
+
+    func list(_ scripts: [UUID: MissingScript]) -> MissingList<Row> {
+        MissingList(servers: [a, b], pageSize: 2, order: { $0.id < $1.id }) { (server: UUID, page: Int, size: Int) async throws(APIError) -> PagedRecords<Row> in
+            try await scripts[server]!.page(page, size)
+        }
+    }
+
+    @Test func reloadMergesBothServers() async {
+        let missing = list([
+            a.id: MissingScript([1: rows([1, 4], total: 2)]),
+            b.id: MissingScript([1: rows([2, 3], total: 2)]),
+        ])
+        await missing.reload()
+        #expect(missing.state.value?.map(\.item.id) == [1, 2, 3, 4])
+        #expect(missing.totalRecords == 4)
+        #expect(!missing.hasMore)
+    }
+
+    @Test func oneServerFailingShowsTheOther() async {
+        let failing = MissingScript([:])
+        await failing.set(failure: .unreachable)
+        let missing = list([a.id: MissingScript([1: rows([1], total: 1)]), b.id: failing])
+        await missing.reload()
+        #expect(missing.state.value?.map(\.item.id) == [1])
+        #expect(missing.failures == [ServerFailure(server: b, error: .unreachable)])
+    }
+
+    @Test func loadMoreAsksOnlyTheServerHoldingTheCutoff() async {
+        let first = MissingScript([1: rows([1, 2], total: 4), 2: rows([5, 6], total: 4, page: 2)])
+        let second = MissingScript([1: rows([3, 4], total: 4), 2: rows([7, 8], total: 4, page: 2)])
+        let missing = list([a.id: first, b.id: second])
+        await missing.reload()
+        #expect(missing.state.value?.map(\.item.id) == [1, 2])
+        await missing.loadMore()
+        #expect(await first.asked == [1, 2])
+        #expect(await second.asked == [1])
+        #expect(missing.state.value?.map(\.item.id) == [1, 2, 3, 4])
     }
 }

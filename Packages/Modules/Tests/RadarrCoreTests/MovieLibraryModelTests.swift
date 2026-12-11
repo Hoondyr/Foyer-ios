@@ -17,22 +17,22 @@ import Testing
     @Test func toggleMonitoredRevertsOnError() async {
         let model = await loadedModel()
         await fake.set(failure: .unauthorized)
-        await model.toggleMonitored(1)
-        #expect(model.visible.first { $0.id == 1 }?.monitored == true)
+        await model.toggleMonitored(sid(1))
+        #expect(model.visible.first { $0.item.id == 1 }?.item.monitored == true)
         #expect(model.lastActionError == .unauthorized)
     }
 
     @Test func toggleMonitoredSucceeds() async {
         let model = await loadedModel()
-        await model.toggleMonitored(1)
-        #expect(model.visible.first { $0.id == 1 }?.monitored == false)
+        await model.toggleMonitored(sid(1))
+        #expect(model.visible.first { $0.item.id == 1 }?.item.monitored == false)
         #expect(await fake.calls.contains("monitor/1/false"))
     }
 
     @Test func deleteRemovesFromList() async {
         let model = await loadedModel()
-        await model.delete(2, deleteFiles: false)
-        #expect(model.visible.map(\.id) == [1])
+        await model.delete(sid(2), deleteFiles: false)
+        #expect(model.visible.map(\.item.id) == [1])
     }
 
     @Test func detailToggleAndSearch() async {

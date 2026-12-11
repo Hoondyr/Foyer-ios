@@ -9,36 +9,50 @@ struct MissingRoute: Hashable {}
 
 /// A series opened from Missing, so deleting it there reloads Missing.
 struct MissingSeriesRoute: Hashable {
+    let server: UUID
     let id: Int
 }
 
-/// Wanted → Missing: monitored episodes without a file, newest air date first.
+/// Wanted → Missing: monitored episodes without a file, newest air date first, from every
+/// ticked server.
 struct MissingEpisodesScreen: View {
-    let session: SonarrSession
+    let sessions: [SonarrSession]
 
     @Environment(FeedbackCenter.self) private var feedback
     @State private var list: MissingList<Episode>
     @State private var releaseSearch: ReleaseSearchRequest?
     @State private var confirmSearchAll = false
-    @State private var showImport = false
+    @State private var importTarget: SonarrSession?
     /// Set from the long-press menu, where a navigation link can't push.
     @State private var opened: MissingSeriesRoute?
 
     /// Passed on from the library list, so a change made from Missing shows there too.
-    let onChange: (Series) -> Void
+    let onChange: (Series, UUID) -> Void
     let onDelete: () -> Void
 
-    init(session: SonarrSession, onChange: @escaping (Series) -> Void, onDelete: @escaping () -> Void) {
-        self.session = session
+    init(sessions: [SonarrSession], onChange: @escaping (Series, UUID) -> Void, onDelete: @escaping () -> Void) {
+        self.sessions = sessions
         self.onChange = onChange
         self.onDelete = onDelete
-        let client = session.client
-        _list = State(initialValue: MissingList { page, size async throws(APIError) in try await client.missing(page: page, pageSize: size) })
+        let clients = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0.client) })
+        _list = State(initialValue: MissingList(servers: sessions.map(\.tag), order: Episode.missingOrder) { server, page, size async throws(APIError) in
+            guard let client = clients[server] else { throw .notFound }
+            return try await client.missing(page: page, pageSize: size)
+        })
     }
+
+    private func session(for server: UUID) -> SonarrSession? {
+        sessions.first { $0.id == server }
+    }
+
+    private var showsServer: Bool { sessions.count > 1 }
 
     var body: some View {
         LoadableView(list.state, isEmpty: { $0.isEmpty }, emptyTitle: "Nothing Missing", emptySystemImage: "checkmark.circle", retry: { await list.reload() }) { episodes in
             List {
+                if !list.failures.isEmpty {
+                    ServerFailuresBanner(failures: list.failures)
+                }
                 ForEach(episodes) { episode in
                     row(episode)
                 }
@@ -52,7 +66,15 @@ struct MissingEpisodesScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Manual Import", systemImage: "tray.and.arrow.down") { showImport = true }
+                if sessions.count > 1 {
+                    Menu("Manual Import", systemImage: "tray.and.arrow.down") {
+                        ForEach(sessions) { target in
+                            Button(target.instance.name) { importTarget = target }
+                        }
+                    }
+                } else {
+                    Button("Manual Import", systemImage: "tray.and.arrow.down") { importTarget = sessions.first }
+                }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Search All", systemImage: "magnifyingglass") { confirmSearchAll = true }
@@ -62,14 +84,16 @@ struct MissingEpisodesScreen: View {
         .confirmationDialog("Search for all missing episodes?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
             Button("Search All") { searchAll() }
         } message: {
-            Text("Sonarr searches your indexers for every monitored episode without a file (\(list.totalRecords)). This can take a while.")
+            Text(showsServer
+                ? "Each Sonarr server searches its indexers for every monitored episode without a file (\(list.totalRecords) in all). This can take a while."
+                : "Sonarr searches your indexers for every monitored episode without a file (\(list.totalRecords)). This can take a while.")
         }
         .navigationDestination(for: MissingSeriesRoute.self) { seriesScreen($0) }
         .navigationDestination(item: $opened) { seriesScreen($0) }
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
-        .sheet(isPresented: $showImport) {
-            let client = session.client
-            ImportFolderSheet(serviceName: "Sonarr", instanceID: session.instance.id, onImported: { Task { await list.reload() } }) {
+        .sheet(item: $importTarget) { target in
+            let client = target.client
+            ImportFolderSheet(serviceName: target.instance.name, instanceID: target.instance.id, onImported: { Task { await list.reload() } }) {
                 () async throws(APIError) -> any ManualImporting in client.manualImporter()
             }
         }
@@ -78,27 +102,33 @@ struct MissingEpisodesScreen: View {
         }
     }
 
+    @ViewBuilder
     private func seriesScreen(_ route: MissingSeriesRoute) -> some View {
-        SeriesDetailScreen(seriesID: route.id, session: session, onChange: onChange, onDelete: {
-            onDelete()
-            Task { await list.reload() }
-        })
-    }
-
-    /// Rows link to their series; an episode whose series is gone has nothing to open.
-    @ViewBuilder private func row(_ episode: Episode) -> some View {
-        if episode.series != nil {
-            NavigationLink(value: MissingSeriesRoute(id: episode.seriesId)) { rowContent(episode) }
-                .contextMenu { menu(episode) }
-        } else {
-            rowContent(episode)
-                .contextMenu { menu(episode) }
+        if let target = session(for: route.server) {
+            SeriesDetailScreen(seriesID: route.id, session: target, onChange: { onChange($0, route.server) }, onDelete: {
+                onDelete()
+                Task { await list.reload() }
+            })
         }
     }
 
-    private func rowContent(_ episode: Episode) -> some View {
-        HStack(spacing: 12) {
-            PosterView(source: episode.series.flatMap { CoverImages.source($0.images, type: .poster, connection: session.connection) }, width: 44)
+    /// Rows link to their series; an episode whose series is gone has nothing to open.
+    @ViewBuilder private func row(_ served: Served<Episode>) -> some View {
+        let episode = served.item
+        if episode.series != nil {
+            NavigationLink(value: MissingSeriesRoute(server: served.server.id, id: episode.seriesId)) { rowContent(served) }
+                .contextMenu { menu(served) }
+        } else {
+            rowContent(served)
+                .contextMenu { menu(served) }
+        }
+    }
+
+    private func rowContent(_ served: Served<Episode>) -> some View {
+        let episode = served.item
+        let connection = session(for: served.server.id)?.connection
+        return HStack(spacing: 12) {
+            PosterView(source: episode.series.flatMap { series in connection.flatMap { CoverImages.source(series.images, type: .poster, connection: $0) } }, width: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(episode.series?.title ?? "Unknown Series").font(.headline).lineLimit(1)
                 Text(episodeLabel(season: episode.seasonNumber, episode: episode.episodeNumber, title: episode.title))
@@ -110,24 +140,28 @@ struct MissingEpisodesScreen: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                if showsServer {
+                    ServerNameLabel(name: served.server.name)
+                }
             }
             Spacer(minLength: 0)
-            Button("Search", systemImage: "magnifyingglass") { search(episode) }
+            Button("Search", systemImage: "magnifyingglass") { search(served) }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
         }
     }
 
-    @ViewBuilder private func menu(_ episode: Episode) -> some View {
-        Button("Search", systemImage: "magnifyingglass") { search(episode) }
-        if let series = episode.series {
+    @ViewBuilder private func menu(_ served: Served<Episode>) -> some View {
+        let episode = served.item
+        Button("Search", systemImage: "magnifyingglass") { search(served) }
+        if let series = episode.series, let client = session(for: served.server.id)?.client {
             Button("Interactive Search", systemImage: "list.bullet.rectangle") {
-                releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: session.client, series: series, episode: episode))
+                releaseSearch = ReleaseSearchRequest(EpisodeReleaseSearch(client: client, series: series, episode: episode))
             }
         }
-        Button("Unmonitor", systemImage: "bookmark.slash") { unmonitor(episode) }
+        Button("Unmonitor", systemImage: "bookmark.slash") { unmonitor(served) }
         if episode.series != nil {
-            Button("Open Series", systemImage: "tv") { opened = MissingSeriesRoute(id: episode.seriesId) }
+            Button("Open Series", systemImage: "tv") { opened = MissingSeriesRoute(server: served.server.id, id: episode.seriesId) }
         }
     }
 
@@ -135,8 +169,9 @@ struct MissingEpisodesScreen: View {
         String(format: "S%02dE%02d", episode.seasonNumber, episode.episodeNumber)
     }
 
-    private func search(_ episode: Episode) {
-        let client = session.client
+    private func search(_ served: Served<Episode>) {
+        guard let client = session(for: served.server.id)?.client else { return }
+        let episode = served.item
         Task {
             await feedback.search(searchLabel(episode), start: { () async throws(APIError) -> Int? in try await client.searchEpisodes(ids: [episode.id]) },
                                   status: { id async throws(APIError) in try await client.commandStatus(id: id) })
@@ -149,19 +184,31 @@ struct MissingEpisodesScreen: View {
     }
 
     private func searchAll() {
-        let client = session.client
+        if sessions.count == 1, let client = sessions.first?.client {
+            Task {
+                await feedback.search("missing episodes", start: { () async throws(APIError) -> Int? in try await client.searchAllMissing() },
+                                      status: { id async throws(APIError) in try await client.commandStatus(id: id) })
+            }
+            return
+        }
+        // Several servers: start each one's search and say which started.
+        let servers = sessions.map { ServerClient(tag: $0.tag, client: $0.client) }
         Task {
-            await feedback.search("missing episodes", start: { () async throws(APIError) -> Int? in try await client.searchAllMissing() },
-                                  status: { id async throws(APIError) in try await client.commandStatus(id: id) })
+            feedback.tap()
+            let outcome = await MultiServerLoad.each(servers, ids: Set(servers.map { ServedID(server: $0.tag.id, item: 0) })) { client, _ async throws(APIError) in
+                _ = try await client.searchAllMissing()
+            }
+            feedback.report(outcome, verb: "Started search on", singular: "server", plural: "servers")
         }
     }
 
-    private func unmonitor(_ episode: Episode) {
-        let client = session.client
+    private func unmonitor(_ served: Served<Episode>) {
+        guard let client = session(for: served.server.id)?.client else { return }
+        let episode = served.item
         let list = list
         Task {
             await feedback.run("Unmonitoring \(code(episode))…", success: "Unmonitored \(code(episode))") { () async throws(APIError) in
-                try await list.unmonitor(episode.id) { () async throws(APIError) in try await client.setEpisodesMonitored(ids: [episode.id], false) }
+                try await list.unmonitor(served.id) { () async throws(APIError) in try await client.setEpisodesMonitored(ids: [episode.id], false) }
             }
         }
     }

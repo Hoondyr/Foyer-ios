@@ -18,7 +18,7 @@ import Testing
 
     @Test func loadPublishesSeries() async {
         let model = await loadedModel()
-        #expect(model.visible.map(\.id) == [1, 2])
+        #expect(model.visible.map(\.item.id) == [1, 2])
     }
 
     @Test func loadKeepsPreviousValueOnFailure() async {
@@ -27,40 +27,40 @@ import Testing
         await model.load()
         guard case let .failed(error, previous) = model.state else { Issue.record("expected failure"); return }
         #expect(error == .timedOut)
-        #expect(previous?.map(\.id) == [1, 2])
-        #expect(model.visible.map(\.id) == [1, 2])
+        #expect(previous?.map(\.item.id) == [1, 2])
+        #expect(model.visible.map(\.item.id) == [1, 2])
     }
 
     @Test func toggleMonitoredIsOptimistic() async {
         let model = await loadedModel()
         await fake.set(holdMonitorCalls: true)
-        let task = Task { await model.toggleMonitored(1) }
+        let task = Task { await model.toggleMonitored(sid(1)) }
         while await !fake.hasHeldMonitorCall { await Task.yield() }
-        #expect(model.visible.first { $0.id == 1 }?.monitored == false)
+        #expect(model.visible.first { $0.item.id == 1 }?.item.monitored == false)
         await fake.releaseMonitorCall()
         await task.value
-        #expect(model.visible.first { $0.id == 1 }?.monitored == false)
+        #expect(model.visible.first { $0.item.id == 1 }?.item.monitored == false)
         #expect(await fake.calls.contains("monitor-series/1/false"))
     }
 
     @Test func toggleMonitoredRevertsOnError() async {
         let model = await loadedModel()
         await fake.set(failure: .unauthorized)
-        await model.toggleMonitored(1)
-        #expect(model.visible.first { $0.id == 1 }?.monitored == true)
+        await model.toggleMonitored(sid(1))
+        #expect(model.visible.first { $0.item.id == 1 }?.item.monitored == true)
         #expect(model.lastActionError == .unauthorized)
     }
 
     @Test func deleteRemovesFromList() async {
         let model = await loadedModel()
-        await model.delete(1, deleteFiles: true)
-        #expect(model.visible.map(\.id) == [2])
+        await model.delete(sid(1), deleteFiles: true)
+        #expect(model.visible.map(\.item.id) == [2])
         #expect(await fake.calls.contains("delete/1/true"))
     }
 
     @Test func searchCallsCommand() async {
         let model = await loadedModel()
-        await model.search(2)
+        await model.search(sid(2))
         #expect(await fake.calls.contains("search-series/2"))
         #expect(model.lastActionError == nil)
     }
@@ -68,6 +68,6 @@ import Testing
     @Test func visibleAppliesQueryAndFilter() async {
         let model = await loadedModel()
         model.query = "b"
-        #expect(model.visible.map(\.id) == [2])
+        #expect(model.visible.map(\.item.id) == [2])
     }
 }

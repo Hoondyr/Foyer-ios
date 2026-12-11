@@ -6,17 +6,19 @@ import SonarrCore
 import SwiftUI
 
 struct SeriesListScreen: View {
-    let session: SonarrSession
+    let sessions: [SonarrSession]
+    /// Ticked servers that couldn't be connected to.
+    let connectFailures: [ServerFailure]
 
     @State private var model: SeriesLibraryModel
     @AppStorage("sonarr.filter") private var filter: SeriesFilterOption = .all
     @AppStorage("sonarr.sort") private var sort: SeriesSortOption = .title
     // One setting for every Library section (the person, 2026-12-11).
     @AppStorage("library.layout") private var layout: LibraryLayout = .list
-    @State private var pendingDelete: Series?
+    @State private var pendingDelete: Served<Series>?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
-    @State private var showAdd = false
+    @State private var addTarget: SonarrSession?
     @State private var justAdded: SeriesRoute?
     @State private var bulkSheet: SeriesBulkSheet?
     @State private var pendingRoot: String?
@@ -25,9 +27,26 @@ struct SeriesListScreen: View {
     @Environment(\.isLibrarySectionActive) private var isLibrarySectionActive
     @State private var searchPresented = false
 
-    init(session: SonarrSession) {
-        self.session = session
-        _model = State(initialValue: SeriesLibraryModel(client: session.client))
+    init(sessions: [SonarrSession], connectFailures: [ServerFailure] = []) {
+        self.sessions = sessions
+        self.connectFailures = connectFailures
+        _model = State(initialValue: SeriesLibraryModel(servers: sessions.map { ServerClient<any SonarrServicing>(tag: $0.tag, client: $0.client) }))
+    }
+
+    private func session(for server: UUID) -> SonarrSession? {
+        sessions.first { $0.id == server }
+    }
+
+    /// Server names show on rows and cards only when several servers are ticked.
+    private var showsServer: Bool { sessions.count > 1 }
+
+    private var failures: [ServerFailure] { connectFailures + model.failures }
+
+    /// The one server the picks are on, for profile, folder and tags. nil with several.
+    private var selectedSession: SonarrSession? {
+        let servers = model.selectedServers
+        guard servers.count == 1, let server = servers.first else { return nil }
+        return session(for: server)
     }
 
     /// No rows yet and the first load is running.
@@ -73,24 +92,19 @@ struct SeriesListScreen: View {
         .refreshable { await model.load() }
         .navigationTitle("Series")
         .navigationDestination(for: MissingRoute.self) { _ in
-            MissingEpisodesScreen(session: session, onChange: { model.replace($0) }, onDelete: { Task { await model.load() } })
+            MissingEpisodesScreen(sessions: sessions, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
         }
         .navigationDestination(for: SeriesRoute.self) { route in
-            SeriesDetailScreen(
-                seriesID: route.id,
-                session: session,
-                onChange: { model.replace($0) },
-                onDelete: { Task { await model.load() } }
-            )
+            detail(route)
         }
         .navigationDestination(item: $justAdded) { route in
-            SeriesDetailScreen(seriesID: route.id, session: session, onChange: { model.replace($0) }, onDelete: { Task { await model.load() } })
+            detail(route)
         }
-        .sheet(isPresented: $showAdd) {
-            AddSeriesScreen(session: session) { series in
+        .sheet(item: $addTarget) { target in
+            AddSeriesScreen(session: target) { series in
                 Task {
                     await model.load()
-                    justAdded = SeriesRoute(id: series.id)
+                    justAdded = SeriesRoute(server: target.id, id: series.id)
                 }
             }
         }
@@ -110,7 +124,16 @@ struct SeriesListScreen: View {
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Series", systemImage: "plus") { showAdd = true }
+                if sessions.count > 1 {
+                    // With several servers ticked, + asks which one to add to.
+                    Menu("Add Series", systemImage: "plus") {
+                        ForEach(sessions) { target in
+                            Button(target.instance.name) { addTarget = target }
+                        }
+                    }
+                } else {
+                    Button("Add Series", systemImage: "plus") { addTarget = sessions.first }
+                }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Select", systemImage: "checkmark.circle") { withAnimation { model.selection.isSelecting = true } }
@@ -137,9 +160,11 @@ struct SeriesListScreen: View {
                 BulkActionButtons(count: model.selection.ids.count, isRunning: model.isBulkRunning, delete: { bulkSheet = .delete }) {
                     Button("Monitor", systemImage: "bookmark") { applyEdit(SeriesBulkEdit(monitored: true)) }
                     Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(SeriesBulkEdit(monitored: false)) }
-                    Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
-                    Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
-                    Button("Tags", systemImage: "tag") { bulkSheet = .tags }
+                    BulkServerSection(isOneServer: selectedSession != nil) {
+                        Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
+                        Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
+                        Button("Tags", systemImage: "tag") { bulkSheet = .tags }
+                    }
                     Button("Series Type", systemImage: "list.number") { bulkSheet = .seriesType }
                     Menu("Season Folders", systemImage: "folder.badge.gearshape") {
                         Button("On") { applyEdit(SeriesBulkEdit(seasonFolder: true)) }
@@ -167,13 +192,13 @@ struct SeriesListScreen: View {
             Button("Cancel", role: .cancel) { pendingRoot = nil }
         }
         .confirmationDialog(
-            "Delete \(pendingDelete?.title ?? "series")?",
+            "Delete \(pendingDelete?.item.title ?? "series")?",
             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
             titleVisibility: .visible,
             presenting: pendingDelete
-        ) { series in
-            Button("Delete", role: .destructive) { Task { await run { await model.delete(series.id, deleteFiles: false) } } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(series.id, deleteFiles: true) } } }
+        ) { served in
+            Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
+            Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .onAppear {
@@ -192,16 +217,19 @@ struct SeriesListScreen: View {
             if librarySwitch != nil {
                 LibrarySwitchRow().listHeaderRow()
             }
-            ForEach(model.visible) { series in
+            if !failures.isEmpty {
+                ServerFailuresBanner(failures: failures).listHeaderRow()
+            }
+            ForEach(model.visible) { served in
                 if model.selection.isSelecting {
-                    SelectableRow(isSelected: model.selection.ids.contains(series.id), toggle: { model.selection.toggle(series.id) }) {
-                        SeriesRow(series: series, connection: session.connection)
+                    SelectableRow(isSelected: model.selection.ids.contains(served.id), toggle: { model.selection.toggle(served.id) }) {
+                        row(served)
                     }
                 } else {
-                    NavigationLink(value: SeriesRoute(id: series.id)) {
-                        SeriesRow(series: series, connection: session.connection)
+                    NavigationLink(value: SeriesRoute(server: served.server.id, id: served.item.id)) {
+                        row(served)
                     }
-                    .contextMenu { menu(for: series) } preview: { preview(for: series) }
+                    .contextMenu { menu(for: served) } preview: { preview(for: served) }
                 }
             }
         }
@@ -213,19 +241,24 @@ struct SeriesListScreen: View {
             LibrarySwitchRow()
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)
+            if !failures.isEmpty {
+                ServerFailuresBanner(failures: failures)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+            }
             LazyVGrid(columns: posterGridColumns, spacing: 16) {
-                ForEach(model.visible) { series in
+                ForEach(model.visible) { served in
                     if model.selection.isSelecting {
-                        Button { model.selection.toggle(series.id) } label: {
-                            SeriesCard(series: series, connection: session.connection, isSelected: model.selection.ids.contains(series.id))
+                        Button { model.selection.toggle(served.id) } label: {
+                            card(served, isSelected: model.selection.ids.contains(served.id))
                         }
                         .buttonStyle(.plain)
                     } else {
-                        NavigationLink(value: SeriesRoute(id: series.id)) {
-                            SeriesCard(series: series, connection: session.connection, isSelected: nil)
+                        NavigationLink(value: SeriesRoute(server: served.server.id, id: served.item.id)) {
+                            card(served, isSelected: nil)
                         }
                         .buttonStyle(.plain)
-                        .contextMenu { menu(for: series) } preview: { preview(for: series) }
+                        .contextMenu { menu(for: served) } preview: { preview(for: served) }
                     }
                 }
             }
@@ -234,79 +267,97 @@ struct SeriesListScreen: View {
         }
     }
 
-    /// The long-press menu, the same in the list and the grid.
     @ViewBuilder
-    private func menu(for series: Series) -> some View {
-        Button(series.monitored ? "Unmonitor" : "Monitor", systemImage: series.monitored ? "bookmark.slash" : "bookmark") {
-            Task { await run { await model.toggleMonitored(series.id) } }
+    private func detail(_ route: SeriesRoute) -> some View {
+        if let target = session(for: route.server) {
+            SeriesDetailScreen(
+                seriesID: route.id,
+                session: target,
+                onChange: { model.replace($0, on: route.server) },
+                onDelete: { Task { await model.load() } }
+            )
         }
-        Button("Search Monitored Episodes", systemImage: "magnifyingglass") {
-            startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
-        }
-        Divider()
-        Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = series }
     }
 
-    private func preview(for series: Series) -> some View {
-        MediaPreview(
+    private func row(_ served: Served<Series>) -> some View {
+        SeriesRow(series: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil)
+    }
+
+    private func card(_ served: Served<Series>, isSelected: Bool?) -> some View {
+        SeriesCard(series: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil)
+    }
+
+    /// The long-press menu, the same in the list and the grid.
+    @ViewBuilder
+    private func menu(for served: Served<Series>) -> some View {
+        let series = served.item
+        Button(series.monitored ? "Unmonitor" : "Monitor", systemImage: series.monitored ? "bookmark.slash" : "bookmark") {
+            Task { await run { await model.toggleMonitored(served.id) } }
+        }
+        if let client = session(for: served.server.id)?.client {
+            Button("Search Monitored Episodes", systemImage: "magnifyingglass") {
+                startSearch(series.title, client: client) { () async throws(APIError) -> Int? in try await client.searchSeries(id: series.id) }
+            }
+        }
+        Divider()
+        Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = served }
+    }
+
+    private func preview(for served: Served<Series>) -> some View {
+        let series = served.item
+        return MediaPreview(
             title: series.title,
-            subtitle: [series.year.map(String.init), series.network].compactMap { $0 }.joined(separator: " · "),
+            subtitle: [series.year.map(String.init), series.network, showsServer ? served.server.name : nil].compactMap { $0 }.joined(separator: " · "),
             overview: series.overview,
-            poster: CoverImages.source(series.images, type: .poster, connection: session.connection)
+            poster: session(for: served.server.id).flatMap { CoverImages.source(series.images, type: .poster, connection: $0.connection) }
         )
     }
 
     @ViewBuilder
     private func bulkSheetView(_ sheet: SeriesBulkSheet) -> some View {
-        let client = session.client
         switch sheet {
         case .profile:
-            BulkChoiceSheet(title: "Quality Profile", load: { () async throws(APIError) -> [QualityProfile] in try await client.qualityProfiles() }, label: \.name) {
-                applyEdit(SeriesBulkEdit(qualityProfileID: $0.id))
+            if let client = selectedSession?.client {
+                BulkChoiceSheet(title: "Quality Profile", load: { () async throws(APIError) -> [QualityProfile] in try await client.qualityProfiles() }, label: \.name) {
+                    applyEdit(SeriesBulkEdit(qualityProfileID: $0.id))
+                }
             }
         case .rootFolder:
-            BulkChoiceSheet(title: "Root Folder", load: { () async throws(APIError) -> [String] in try await client.rootFolders().map(\.path) }, label: { $0 }) {
-                pendingRoot = $0
+            if let client = selectedSession?.client {
+                BulkChoiceSheet(title: "Root Folder", load: { () async throws(APIError) -> [String] in try await client.rootFolders().map(\.path) }, label: { $0 }) {
+                    pendingRoot = $0
+                }
             }
         case .seriesType:
             BulkChoiceSheet(title: "Series Type", options: SeriesType.allCases, label: \.title) { applyEdit(SeriesBulkEdit(seriesType: $0)) }
         case .tags:
-            BulkTagsSheet(source: client) { tags, mode in applyEdit(SeriesBulkEdit(tags: tags, applyTags: mode)) }
+            if let client = selectedSession?.client {
+                BulkTagsSheet(source: client) { tags, mode in applyEdit(SeriesBulkEdit(tags: tags, applyTags: mode)) }
+            }
         case .delete:
-            BulkDeleteSheet(titles: model.selectedSeries.map(\.title), noun: "series", nounPlural: "series") { files, exclude in
-                let count = model.selection.ids.count
+            BulkDeleteSheet(titles: model.selectedSeries.map(\.item.title), noun: "series", nounPlural: "series") { files, exclude in
                 model.lastActionError = nil
-                if await model.bulkDelete(deleteFiles: files, addImportListExclusion: exclude) {
-                    feedback.succeed("Deleted \(count) series")
-                    return true
-                }
-                if let error = model.lastActionError {
-                    model.lastActionError = nil
-                    if error != .cancelled { feedback.fail(error) }
-                }
-                return false
+                guard let outcome = await model.bulkDelete(deleteFiles: files, addImportListExclusion: exclude) else { return false }
+                model.lastActionError = nil
+                feedback.report(outcome, verb: "Deleted", singular: "series", plural: "series")
+                return !outcome.isFailure
             }
         }
     }
 
     /// Applies one change to every selected series and reports it in the banner.
     private func applyEdit(_ edit: SeriesBulkEdit) {
-        let count = model.selection.ids.count
         Task {
             feedback.tap()
             model.lastActionError = nil
-            if await model.bulkEdit(edit) {
-                feedback.succeed("Updated \(count) series")
-            } else if let error = model.lastActionError {
-                model.lastActionError = nil
-                if error != .cancelled { feedback.fail(error) }
-            }
+            guard let outcome = await model.bulkEdit(edit) else { return }
+            model.lastActionError = nil
+            feedback.report(outcome, verb: "Updated", singular: "series", plural: "series")
         }
     }
 
     /// Starts a server search and follows it in the feedback banner.
-    private func startSearch(_ label: String, _ start: @escaping () async throws(APIError) -> Int?) {
-        let client = session.client
+    private func startSearch(_ label: String, client: SonarrClient, _ start: @escaping () async throws(APIError) -> Int?) {
         Task {
             await feedback.search(label, start: start, status: { id async throws(APIError) in try await client.commandStatus(id: id) })
         }
@@ -329,16 +380,21 @@ struct SeriesListScreen: View {
 /// A series as a card in the grid: poster, title and a progress bar tinted like the list's.
 struct SeriesCard: View {
     let series: Series
-    let connection: Connection
+    let connection: Connection?
     let isSelected: Bool?
+    /// Shown when several servers are ticked.
+    var serverName: String?
 
     var body: some View {
         PosterCard(
-            poster: CoverImages.source(series.images, type: .poster, connection: connection),
+            poster: connection.flatMap { CoverImages.source(series.images, type: .poster, connection: $0) },
             title: series.title,
             monitored: series.monitored,
             isSelected: isSelected
         ) {
+            if let serverName {
+                ServerNameLabel(name: serverName)
+            }
             if let stats = series.statistics, stats.episodeCount > 0 {
                 ProgressView(value: Double(stats.episodeFileCount), total: Double(stats.episodeCount))
                     .tint(SeriesProgressKind(files: stats.episodeFileCount, total: stats.episodeCount, status: series.status, monitored: series.monitored).color)
@@ -353,7 +409,9 @@ struct SeriesCard: View {
 
 struct SeriesRow: View {
     let series: Series
-    let connection: Connection
+    let connection: Connection?
+    /// Shown when several servers are ticked.
+    var serverName: String?
 
     private var progress: (files: Int, total: Int)? {
         guard let stats = series.statistics, stats.episodeCount > 0 else { return nil }
@@ -362,7 +420,7 @@ struct SeriesRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            PosterView(source: CoverImages.source(series.images, type: .poster, connection: connection), width: 50)
+            PosterView(source: connection.flatMap { CoverImages.source(series.images, type: .poster, connection: $0) }, width: 50)
             VStack(alignment: .leading, spacing: 4) {
                 Text(series.title)
                     .font(.headline)
@@ -371,6 +429,9 @@ struct SeriesRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                if let serverName {
+                    ServerNameLabel(name: serverName)
+                }
                 if let progress {
                     HStack(spacing: 8) {
                         ProgressView(value: Double(progress.files), total: Double(progress.total))

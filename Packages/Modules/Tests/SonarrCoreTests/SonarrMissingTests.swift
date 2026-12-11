@@ -49,3 +49,15 @@ import Testing
         #expect(body == .object(["name": .string("MissingEpisodeSearch"), "monitored": .bool(true)]))
     }
 }
+
+@Suite struct EpisodeMissingOrderTests {
+    @Test func newerAiredFirstAndUndatedLast() {
+        let old = Episode(id: 1, seriesId: 1, seasonNumber: 1, episodeNumber: 1, airDateUtc: Date(timeIntervalSince1970: 0))
+        let new = Episode(id: 2, seriesId: 1, seasonNumber: 1, episodeNumber: 2, airDateUtc: Date(timeIntervalSince1970: 100))
+        let undated = Episode(id: 3, seriesId: 1, seasonNumber: 1, episodeNumber: 3)
+        #expect(Episode.missingOrder(new, old))
+        #expect(!Episode.missingOrder(old, new))
+        #expect(Episode.missingOrder(old, undated))
+        #expect(!Episode.missingOrder(undated, old))
+    }
+}

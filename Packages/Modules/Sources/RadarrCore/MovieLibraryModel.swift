@@ -6,36 +6,83 @@ import Observation
 @MainActor
 @Observable
 public final class MovieLibraryModel {
-    public private(set) var state: Loadable<[Movie]> = .idle
+    public private(set) var state: Loadable<[Served<Movie>]> = .idle
+    /// Ticked servers that didn't answer on the last load, while others did.
+    public private(set) var failures: [ServerFailure] = []
     public var query = ""
     public var filter: MovieFilterOption = .all
     public var sort: MovieSortOption = .title
     public var lastActionError: APIError?
     /// Select mode for the mass editor.
-    public var selection = FileSelection()
+    public var selection = ItemSelection<ServedID>()
     /// True while a mass edit or delete is being sent and the list reloads.
     public private(set) var isBulkRunning = false
 
-    @ObservationIgnored public let client: any RadarrServicing
+    @ObservationIgnored public let servers: [ServerClient<any RadarrServicing>]
     @ObservationIgnored private let writes = SerialQueue()
 
-    public init(client: any RadarrServicing) {
-        self.client = client
+    public init(servers: [ServerClient<any RadarrServicing>]) {
+        self.servers = servers
     }
 
-    public var visible: [Movie] {
+    public var visible: [Served<Movie>] {
         MovieFilter.apply(state.value ?? [], query: query, filter: filter, sort: sort)
+    }
+
+    public func client(for server: UUID) -> (any RadarrServicing)? {
+        servers.first { $0.tag.id == server }?.client
     }
 
     public func load() async {
         let previous = state.value
         state = .loading(previous: previous)
-        do {
-            let loaded = try await client.movies()
-            state = .loaded(loaded)
-            selection.prune(to: Set(loaded.map(\.id)))
+        do throws(APIError) {
+            let result = try await MultiServerLoad.all(servers) { (client: any RadarrServicing) async throws(APIError) -> [Movie] in
+                try await client.movies()
+            }
+            if result.items.isEmpty, let first = result.failures.first, result.failures.count == servers.count {
+                failures = []
+                state = .failed(first.error, previous: previous)
+                return
+            }
+            failures = result.failures
+            state = .loaded(result.items)
+            selection.prune(to: Set(result.items.map(\.id)))
         } catch {
             state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
+        }
+    }
+
+    public func toggleMonitored(_ id: ServedID) async {
+        await writes.run { await self.performToggleMonitored(id) }
+    }
+
+    private func performToggleMonitored(_ id: ServedID) async {
+        guard let current = state.value?.first(where: { $0.id == id }), let client = client(for: id.server) else { return }
+        let target = !current.item.monitored
+        update(id) { $0.monitored = target }
+        do {
+            try await client.setMovieMonitored(id: id.item, target)
+        } catch {
+            update(id) { $0.monitored = current.item.monitored }
+            lastActionError = error
+        }
+    }
+
+    public func search(_ id: ServedID) async {
+        do {
+            try await client(for: id.server)?.searchMovie(id: id.item)
+        } catch {
+            lastActionError = error
+        }
+    }
+
+    public func delete(_ id: ServedID, deleteFiles: Bool) async {
+        do {
+            try await client(for: id.server)?.deleteMovie(id: id.item, deleteFiles: deleteFiles)
+            if let list = state.value { state = .loaded(list.filter { $0.id != id }) }
+        } catch {
+            lastActionError = error
         }
     }
 
@@ -45,80 +92,54 @@ public final class MovieLibraryModel {
     }
 
     /// The selected movies: the shown ones in list order, then any hidden by search or filter.
-    public var selectedMovies: [Movie] {
+    public var selectedMovies: [Served<Movie>] {
         let shown = visible.filter { selection.ids.contains($0.id) }
         let shownIDs = Set(shown.map(\.id))
         let hidden = (state.value ?? []).filter { selection.ids.contains($0.id) && !shownIDs.contains($0.id) }
         return shown + hidden
     }
 
-    /// Applies one change to every selected movie. Success ends Select mode; either way the list reloads.
-    public func bulkEdit(_ edit: MovieBulkEdit) async -> Bool {
-        await bulk { (ids: [Int]) async throws(APIError) in try await self.client.editMovies(ids: ids, edit) }
+    /// The servers the selection is on. Profile, folder and tags need exactly one.
+    public var selectedServers: Set<UUID> { Set(selection.ids.map(\.server)) }
+
+    /// Applies one change to every selected movie, one request per server. Select mode ends
+    /// when every server succeeded; either way the list reloads.
+    public func bulkEdit(_ edit: MovieBulkEdit) async -> BulkOutcome? {
+        await bulk { (client: any RadarrServicing, ids: [Int]) async throws(APIError) in try await client.editMovies(ids: ids, edit) }
     }
 
     /// Removes every selected movie from the library.
-    public func bulkDelete(deleteFiles: Bool, addImportExclusion: Bool) async -> Bool {
-        await bulk { (ids: [Int]) async throws(APIError) in
-            try await self.client.deleteMovies(ids: ids, deleteFiles: deleteFiles, addImportExclusion: addImportExclusion)
+    public func bulkDelete(deleteFiles: Bool, addImportExclusion: Bool) async -> BulkOutcome? {
+        await bulk { (client: any RadarrServicing, ids: [Int]) async throws(APIError) in
+            try await client.deleteMovies(ids: ids, deleteFiles: deleteFiles, addImportExclusion: addImportExclusion)
         }
     }
 
-    private func bulk(_ call: (_ ids: [Int]) async throws(APIError) -> Void) async -> Bool {
+    /// nil when another mass change is still running.
+    private func bulk(_ call: @escaping @Sendable (any RadarrServicing, [Int]) async throws(APIError) -> Void) async -> BulkOutcome? {
         // One mass change at a time: a second one could land first and undo the first.
-        guard !isBulkRunning else { return false }
-        let ids = selection.ids.sorted()
-        guard !ids.isEmpty else { return true }
+        guard !isBulkRunning else { return nil }
+        guard !selection.ids.isEmpty else { return BulkOutcome() }
         isBulkRunning = true
         defer { isBulkRunning = false }
-        do throws(APIError) {
-            try await call(ids)
-        } catch {
-            lastActionError = error
-            await load()
-            return false
+        let outcome = await MultiServerLoad.each(servers, ids: selection.ids, call)
+        if let failure = outcome.failures.first {
+            lastActionError = failure.error
+        } else {
+            selection.end()
         }
-        selection.end()
         await load()
-        return true
+        return outcome
     }
 
-    public func toggleMonitored(_ id: Int) async {
-        await writes.run { await self.performToggleMonitored(id) }
+    /// Replaces one movie after an edit elsewhere (for example the detail screen).
+    public func replace(_ movie: Movie, on server: UUID) {
+        update(ServedID(server: server, item: movie.id)) { $0 = movie }
     }
 
-    private func performToggleMonitored(_ id: Int) async {
-        guard let current = state.value?.first(where: { $0.id == id }) else { return }
-        let target = !current.monitored
-        update(id) { $0.monitored = target }
-        do {
-            try await client.setMovieMonitored(id: id, target)
-        } catch {
-            update(id) { $0.monitored = current.monitored }
-            lastActionError = error
-        }
-    }
-
-    public func search(_ id: Int) async {
-        do { try await client.searchMovie(id: id) } catch { lastActionError = error }
-    }
-
-    public func delete(_ id: Int, deleteFiles: Bool) async {
-        do {
-            try await client.deleteMovie(id: id, deleteFiles: deleteFiles)
-            if let list = state.value { state = .loaded(list.filter { $0.id != id }) }
-        } catch {
-            lastActionError = error
-        }
-    }
-
-    public func replace(_ movie: Movie) {
-        update(movie.id) { $0 = movie }
-    }
-
-    private func update(_ id: Int, _ change: (inout Movie) -> Void) {
+    private func update(_ id: ServedID, _ change: (inout Movie) -> Void) {
         guard var list = state.value, let index = list.firstIndex(where: { $0.id == id }) else { return }
-        change(&list[index])
+        change(&list[index].item)
         switch state {
         case let .failed(error, _): state = .failed(error, previous: list)
         case .loading: state = .loading(previous: list)

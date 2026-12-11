@@ -22,6 +22,6 @@ import Testing
         await fake.set(failure: .cancelled)
         await model.load()
         guard case let .loaded(list) = model.state else { Issue.record("expected loaded, got \(model.state)"); return }
-        #expect(list.map(\.id) == [1])
+        #expect(list.map(\.item.id) == [1])
     }
 }

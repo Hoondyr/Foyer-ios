@@ -52,8 +52,8 @@ import Testing
 
     @Test func editSuccessEndsSelectionAndReloads() async throws {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [8, 7])
-        #expect(await model.bulkEdit(MovieBulkEdit(monitored: false)))
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(8), sid(7)])
+        #expect(await model.bulkEdit(MovieBulkEdit(monitored: false)) == BulkOutcome(succeeded: 2))
         let calls = await fake.calls
         let index = try #require(calls.firstIndex(of: "edit-movies/[7, 8]"))
         #expect(calls[index...].contains("movies"))
@@ -62,17 +62,17 @@ import Testing
 
     @Test func editFailureKeepsSelection() async {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [7])
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(7)])
         await fake.set(failure: .notFound)
-        #expect(!(await model.bulkEdit(MovieBulkEdit(monitored: false))))
+        #expect(await model.bulkEdit(MovieBulkEdit(monitored: false))?.isFailure == true)
         #expect(model.lastActionError == .notFound)
-        #expect(model.selection.ids == [7])
+        #expect(model.selection.ids == [sid(7)])
     }
 
     @Test func deleteSendsFlags() async throws {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [8])
-        #expect(await model.bulkDelete(deleteFiles: false, addImportExclusion: true))
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(8)])
+        #expect(await model.bulkDelete(deleteFiles: false, addImportExclusion: true) == BulkOutcome(succeeded: 1))
         #expect((await fake.calls).contains("delete-movies/[8]/false/true"))
     }
 
@@ -80,7 +80,7 @@ import Testing
         let model = await loaded()
         model.query = "dun"
         model.selectAllVisible()
-        #expect(model.selectedMovies.map(\.id) == [7])
+        #expect(model.selectedMovies.map(\.item.id) == [7])
         await fake.set(movies: [Movie(id: 8, title: "Alien")])
         await model.load()
         #expect(model.selection.ids.isEmpty)
@@ -88,21 +88,21 @@ import Testing
 
     @Test func secondBulkWhileRunningSendsNothing() async {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [7])
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(7)])
         await fake.set(holdBulk: true)
         let first = Task { await model.bulkEdit(MovieBulkEdit(monitored: true)) }
         while !(await fake.hasHeldBulk) { await Task.yield() }
         #expect(model.isBulkRunning)
-        #expect(!(await model.bulkEdit(MovieBulkEdit(monitored: false))))
+        #expect(await model.bulkEdit(MovieBulkEdit(monitored: false)) == nil)
         await fake.releaseBulk()
-        #expect(await first.value)
+        #expect(await first.value?.isFailure == false)
         #expect(!model.isBulkRunning)
         #expect((await fake.calls).filter { $0.hasPrefix("edit-movies") }.count == 1)
     }
 
     @Test func editFailureReloads() async throws {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [7])
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(7)])
         await fake.set(failure: .notFound)
         _ = await model.bulkEdit(MovieBulkEdit(monitored: true))
         let calls = await fake.calls
@@ -113,9 +113,9 @@ import Testing
 
     @Test func selectAllKeepsHiddenPick() async {
         let model = await loaded()
-        model.selection = FileSelection(isSelecting: true, ids: [8])
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(8)])
         model.query = "dun"
         model.selectAllVisible()
-        #expect(model.selection.ids == [7, 8])
+        #expect(model.selection.ids == [sid(7), sid(8)])
     }
 }
