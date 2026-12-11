@@ -350,6 +350,9 @@ These record what was actually built or agreed after the design above. Where the
 - Where a non-library service shows up, and sign-in that isn't an API key, are left to step 12 and marked so in the docs. Today `ServiceModule` only offers library-style hooks, and `Connection`, `HTTPClient` (`X-Api-Key`), `URLProber` (`/ping`) and the server form assume an API key.
 - Shared arr endpoints hard-code `api/v3`. Prowlarr, Lidarr and Readarr use v1, so the arr guide makes the version a parameter the first step before any reuse.
 
+**Detail screen top bar**
+- *(The person, 2026-12-11)* Series and movie detail screens show no name in the top bar, at the top or when scrolled. The header already shows the full name, and the bar's buttons left too little room, so names were cut off or missing. A mockup of a fading title (centred, or beside the back button on up to 2 lines with fewer buttons) was shown; the person chose no title at all. The title stays set (hidden by an empty `.principal` toolbar item) so the back button's long-press history still names the screen. Branch `fix/detail-title`.
+
 **Library tab and grid (12a)**
 - The plan's builder calls were approved with it (2026-12-11). Tabs are Library (`books.vertical`), Calendar, Activity, Settings.
 - The Series | Movies switch is a segmented control, the first row of the list (or the top of the grid), like Activity's switch. It shows only services with an enabled server, in registration order, and is hidden with one. The last pick is remembered (`library.section`); a gone service falls back to the first.

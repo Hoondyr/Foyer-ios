@@ -122,6 +122,9 @@ struct MovieDetailScreen: View {
         .navigationTitle(model.movie.value?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // The header shows the full name, so the bar shows none (decided 2026-12-11).
+            // The title stays set for the back button's history menu.
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) }
             if let movie = model.movie.value {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button(movie.monitored ? "Unmonitor" : "Monitor", systemImage: movie.monitored ? "bookmark.fill" : "bookmark") {

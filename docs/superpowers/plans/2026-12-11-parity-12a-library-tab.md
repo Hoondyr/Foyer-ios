@@ -165,3 +165,4 @@ Steps (visual; the CI build is the check):
 - The person wants the glass pill slide back (it felt nice). `LibraryScreen` now keeps a `pending` selection: the tapped switch shows it and slides its pill, then after 350 ms the section changes in a no-animation transaction. A newer tap cancels the older one. Branch `fix/library-switch-slide`.
 - 350 ms felt a bit slow to the person, so the section now changes after 200 ms. Branch `fix/library-switch-faster`.
 - The person picked 0.15 s. Branch `fix/library-switch-015`.
+- Detail screens: the person asked to drop the name from the top bar (cut off or missing because of the toolbar buttons; the header shows it in full). `SeriesDetailScreen` and `MovieDetailScreen` add an empty `.principal` toolbar item, which hides the title but keeps it for the back button's history menu. Visual only, checked by the CI build. Branch `fix/detail-title`.
