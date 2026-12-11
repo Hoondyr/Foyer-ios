@@ -40,6 +40,6 @@ public enum MissingText {
 extension Movie {
     /// Missing's own order, for merging several servers: sort title A to Z.
     public static func missingOrder(_ lhs: Movie, _ rhs: Movie) -> Bool {
-        false
+        (lhs.sortTitle ?? lhs.title).localizedStandardCompare(rhs.sortTitle ?? rhs.title) == .orderedAscending
     }
 }

@@ -10,7 +10,7 @@ public enum MultiServerLoad {
         _ call: @escaping @Sendable (Client) async throws(APIError) -> [Item]
     ) async throws(APIError) -> (items: [Served<Item>], failures: [ServerFailure]) where Item.ID == Int {
         let results = await withTaskGroup(of: (Int, Result<[Item], APIError>).self) { group in
-            for (index, server) in servers.prefix(1).enumerated() { // RED stub: first server only
+            for (index, server) in servers.enumerated() {
                 group.addTask {
                     do throws(APIError) {
                         return (index, .success(try await call(server.client)))
@@ -44,7 +44,7 @@ public enum MultiServerLoad {
         ids: Set<ServedID>,
         _ call: @escaping @Sendable (Client, [Int]) async throws(APIError) -> Void
     ) async -> BulkOutcome {
-        let groups: [(ServerClient<Client>, [Int])] = servers.prefix(1).compactMap { server in // RED stub
+        let groups: [(ServerClient<Client>, [Int])] = servers.compactMap { server in
             let picked = ids.filter { $0.server == server.tag.id }.map(\.item).sorted()
             return picked.isEmpty ? nil : (server, picked)
         }

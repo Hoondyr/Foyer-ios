@@ -24,6 +24,10 @@ extension SonarrClient {
 extension Episode {
     /// Missing's own order, for merging several servers: newest air date first, no date last.
     public static func missingOrder(_ lhs: Episode, _ rhs: Episode) -> Bool {
-        false
+        switch (lhs.airDateUtc, rhs.airDateUtc) {
+        case let (left?, right?): left > right
+        case (.some, nil): true
+        default: false
+        }
     }
 }

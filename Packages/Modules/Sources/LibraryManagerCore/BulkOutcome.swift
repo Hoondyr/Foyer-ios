@@ -15,6 +15,9 @@ public struct BulkOutcome: Sendable, Equatable {
 
     /// "Updated 12 series", or "Updated 10 series. Failed on Sonarr 4K: <reason>".
     public func message(verb: String, singular: String, plural: String) -> String {
-        "" // RED stub
+        let done = "\(verb) \(succeeded) \(succeeded == 1 ? singular : plural)"
+        guard !failures.isEmpty else { return done }
+        let failed = failures.map { "Failed on \($0.server.name): \($0.error.userMessage)" }.joined(separator: ". ")
+        return succeeded > 0 ? "\(done). \(failed)" : failed
     }
 }
