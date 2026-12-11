@@ -81,6 +81,15 @@ import Testing
         #expect(words.result(.stillRunning) == R(text: "Still refreshing Dune on the server", isFailure: false))
     }
 
+    @Test func automaticImportWordsForEachOutcome() {
+        let words = CommandFeedback.automaticImport("Downloads")
+        #expect(words.working == "Importing from Downloads…")
+        #expect(words.result(nil) == R(text: "Import started for Downloads", isFailure: false))
+        #expect(words.result(.finished(message: nil)) == R(text: "Imported from Downloads", isFailure: false))
+        #expect(words.result(.failed("boom")) == R(text: "Import failed: boom", isFailure: true))
+        #expect(words.result(.stillRunning) == R(text: "Still importing from Downloads on the server", isFailure: false))
+    }
+
     @Test func searchWordsUnchanged() {
         let words = CommandFeedback.search("Dune")
         #expect(words.working == SearchFeedback.working(for: "Dune"))

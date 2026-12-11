@@ -53,7 +53,7 @@ public struct SonarrModule: ServiceModule {
         onImported: @escaping @MainActor () -> Void
     ) -> AnyView? {
         guard let downloadID = item.downloadID else { return nil }
-        return AnyView(ManualImportScreen(title: item.title, downloadID: downloadID, onImported: onImported) {
+        return AnyView(ManualImportScreen(title: item.title, source: .download(downloadID), onImported: onImported) {
             () async throws(APIError) -> any ManualImporting in
             let connection = try await context.connections.connection(for: instance)
             return SonarrClient(http: context.http, connection: connection).manualImporter()

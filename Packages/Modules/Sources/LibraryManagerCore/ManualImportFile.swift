@@ -12,6 +12,14 @@ public enum ImportKind: Sendable {
         case .movie: "movieId"
         }
     }
+
+    /// The command that imports a folder on its own ("Move Automatically").
+    public var scanCommand: String {
+        switch self {
+        case .series: "DownloadedEpisodesScan"
+        case .movie: "DownloadedMoviesScan"
+        }
+    }
 }
 
 /// How the server moves files into the library.

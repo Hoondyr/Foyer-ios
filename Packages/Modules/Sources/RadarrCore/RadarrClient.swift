@@ -39,6 +39,10 @@ public protocol RadarrServicing: QualityLanguageSource, TagSource {
     func history(movieID: Int) async throws(APIError) -> [RadarrHistoryRecord]
     /// POST history/failed/{id}.
     func markHistoryFailed(id: Int) async throws(APIError)
+    /// One page of Wanted → Missing.
+    func missing(page: Int, pageSize: Int) async throws(APIError) -> PagedRecords<Movie>
+    /// MissingMoviesSearch for everything missing.
+    @discardableResult func searchAllMissing() async throws(APIError) -> Int?
 }
 
 public struct RadarrClient: RadarrServicing {

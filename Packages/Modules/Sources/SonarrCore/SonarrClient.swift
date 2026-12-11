@@ -46,6 +46,10 @@ public protocol SonarrServicing: QualityLanguageSource, TagSource {
     func history(episodeID: Int) async throws(APIError) -> [SonarrHistoryRecord]
     /// POST history/failed/{id}.
     func markHistoryFailed(id: Int) async throws(APIError)
+    /// One page of Wanted → Missing.
+    func missing(page: Int, pageSize: Int) async throws(APIError) -> PagedRecords<Episode>
+    /// MissingEpisodeSearch for everything missing.
+    @discardableResult func searchAllMissing() async throws(APIError) -> Int?
 }
 
 public struct SonarrClient: SonarrServicing {

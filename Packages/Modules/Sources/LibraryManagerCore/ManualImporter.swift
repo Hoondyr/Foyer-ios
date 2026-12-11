@@ -23,7 +23,11 @@ public protocol QualityLanguageSource: Sendable {
 /// What the manual import screens need from a server.
 public protocol ManualImporting: QualityLanguageSource {
     var kind: ImportKind { get }
-    func files(downloadID: String) async throws(APIError) -> [ManualImportFile]
+    func files(_ source: ImportSource) async throws(APIError) -> [ManualImportFile]
+    /// The folders inside `path` on the server; an empty path lists its roots.
+    func folders(in path: String) async throws(APIError) -> FolderListing
+    /// Lets the server import everything in a folder on its own ("Move Automatically").
+    func importAutomatically(folder: String) async throws(APIError) -> Int?
     func reprocess(_ files: [ManualImportFile]) async throws(APIError) -> [ManualImportFile]
     /// Starts the ManualImport command and returns its id, if the server sent one.
     func startImport(_ files: [ManualImportFile], mode: ImportMode) async throws(APIError) -> Int?
@@ -58,8 +62,18 @@ public struct ManagerManualImporter: ManualImporting {
         try await http.send(endpoint, on: connection)
     }
 
-    public func files(downloadID: String) async throws(APIError) -> [ManualImportFile] {
-        try await send(ManagerAPI.manualImportFiles(downloadID: downloadID))
+    public func files(_ source: ImportSource) async throws(APIError) -> [ManualImportFile] {
+        try await send(ManagerAPI.manualImportFiles(source))
+    }
+
+    public func folders(in path: String) async throws(APIError) -> FolderListing {
+        try await send(ManagerAPI.fileSystem(path: path))
+    }
+
+    public func importAutomatically(folder: String) async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object([
+            "name": .string(kind.scanCommand), "path": .string(folder),
+        ]))))
     }
 
     public func reprocess(_ files: [ManualImportFile]) async throws(APIError) -> [ManualImportFile] {

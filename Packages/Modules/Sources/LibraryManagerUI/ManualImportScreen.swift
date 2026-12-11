@@ -12,7 +12,7 @@ public struct ManualImportScreen: View {
     }
 
     let title: String
-    let downloadID: String
+    let source: ImportSource
     let makeImporter: @Sendable () async throws(APIError) -> any ManualImporting
     let onImported: @MainActor () -> Void
 
@@ -28,12 +28,12 @@ public struct ManualImportScreen: View {
 
     public init(
         title: String,
-        downloadID: String,
+        source: ImportSource,
         onImported: @escaping @MainActor () -> Void,
         makeImporter: @escaping @Sendable () async throws(APIError) -> any ManualImporting
     ) {
         self.title = title
-        self.downloadID = downloadID
+        self.source = source
         self.onImported = onImported
         self.makeImporter = makeImporter
     }
@@ -263,7 +263,7 @@ public struct ManualImportScreen: View {
                 self.importer = importer
             }
             if data == nil { data = ImportPickerData(importer: importer) }
-            let files = try await importer.files(downloadID: downloadID)
+            let files = try await importer.files(source)
             state = .loaded(ManualImportModel(kind: importer.kind, files: files))
         } catch {
             state = .failed(error, previous: state.value)

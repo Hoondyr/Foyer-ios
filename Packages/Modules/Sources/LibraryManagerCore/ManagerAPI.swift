@@ -60,13 +60,26 @@ public enum ManagerAPI {
     }
 
     /// GET api/v3/manualimport: the files the server finds for a download.
-    public static func manualImportFiles(downloadID: String) -> Endpoint<[ManualImportFile]> {
-        var endpoint = Endpoint<[ManualImportFile]>.json(.get, "api/v3/manualimport", query: [
-            URLQueryItem(name: "downloadId", value: downloadID),
-            URLQueryItem(name: "filterExistingFiles", value: "false"),
-        ])
+    public static func manualImportFiles(_ source: ImportSource) -> Endpoint<[ManualImportFile]> {
+        let query: [URLQueryItem] = switch source {
+        case let .download(id):
+            [URLQueryItem(name: "downloadId", value: id), URLQueryItem(name: "filterExistingFiles", value: "false")]
+        case let .folder(path):
+            // A folder may hold files already in the library; the web UI hides those too.
+            [URLQueryItem(name: "folder", value: path), URLQueryItem(name: "filterExistingFiles", value: "true")]
+        }
+        var endpoint = Endpoint<[ManualImportFile]>.json(.get, "api/v3/manualimport", query: query)
         endpoint.timeout = 120
         return endpoint
+    }
+
+    /// GET api/v3/filesystem: the folders inside `path` on the server.
+    public static func fileSystem(path: String) -> Endpoint<FolderListing> {
+        .json(.get, "api/v3/filesystem", query: [
+            URLQueryItem(name: "path", value: path),
+            URLQueryItem(name: "includeFiles", value: "false"),
+            URLQueryItem(name: "allowFoldersWithoutTrailingSlashes", value: "true"),
+        ])
     }
 
     /// POST api/v3/manualimport: re-checks edited files and returns them with fresh rejections.
