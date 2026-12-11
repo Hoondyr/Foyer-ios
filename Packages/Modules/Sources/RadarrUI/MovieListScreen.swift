@@ -124,7 +124,16 @@ struct MovieListScreen: View {
                 }
             }
             ToolbarItem(placement: .primaryAction) {
-                Button("Add Movie", systemImage: "plus") { showAdd = true }
+                if sessions.count > 1 {
+                    // With several servers ticked, + asks which one to add to.
+                    Menu("Add Movie", systemImage: "plus") {
+                        ForEach(sessions) { target in
+                            Button(target.instance.name) { addTarget = target }
+                        }
+                    }
+                } else {
+                    Button("Add Movie", systemImage: "plus") { addTarget = sessions.first }
+                }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Select", systemImage: "checkmark.circle") { withAnimation { model.selection.isSelecting = true } }
