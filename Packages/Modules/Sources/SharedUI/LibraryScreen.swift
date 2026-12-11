@@ -69,6 +69,7 @@ public struct LibraryScreen: View {
 /// The segmented Library switch, or nothing when there is no switch to show.
 public struct LibrarySwitchRow: View {
     @Environment(\.librarySwitch) private var librarySwitch
+    @Environment(\.isLibrarySectionActive) private var isActive
 
     public init() {}
 
@@ -79,6 +80,10 @@ public struct LibrarySwitchRow: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            // Each section has its own switch. The tap that switches away hides this one in the
+            // middle of its glass animation, and it would come back still stretched. A fresh
+            // switch each time the section is shown or hidden starts clean.
+            .id(isActive)
         }
     }
 }
