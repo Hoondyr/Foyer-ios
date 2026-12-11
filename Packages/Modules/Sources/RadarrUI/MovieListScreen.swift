@@ -30,22 +30,44 @@ struct MovieListScreen: View {
         _model = State(initialValue: MovieLibraryModel(client: session.client))
     }
 
+    /// No rows yet and the first load is running.
+    private var isFirstLoad: Bool {
+        switch model.state {
+        case .idle, .loading(.none): true
+        default: false
+        }
+    }
+
     var body: some View {
-        LoadableView(model.state, isEmpty: { $0.isEmpty }, emptyTitle: "No Movies", emptySystemImage: "film", retry: { await model.load() }) { _ in
-            Group {
-                switch layout {
-                case .list: movieList
-                case .grid: movieGrid
+        Group {
+            if isFirstLoad {
+                // The first load shows the list itself (just the switch row) with a spinner, so
+                // the switch, Select and search don't move or flicker when the rows arrive.
+                Group {
+                    switch layout {
+                    case .list: movieList
+                    case .grid: movieGrid
+                    }
+                }
+                .overlay { ProgressView() }
+            } else {
+            LoadableView(model.state, isEmpty: { $0.isEmpty }, emptyTitle: "No Movies", emptySystemImage: "film", retry: { await model.load() }) { _ in
+                Group {
+                    switch layout {
+                    case .list: movieList
+                    case .grid: movieGrid
+                    }
+                }
+                .overlay {
+                    if model.visible.isEmpty, !model.query.isEmpty {
+                        ContentUnavailableView.search(text: model.query)
+                    }
                 }
             }
-            .overlay {
-                if model.visible.isEmpty, !model.query.isEmpty {
-                    ContentUnavailableView.search(text: model.query)
-                }
             }
         }
-        // Loading, failed or empty: the switch sits above, so the person can always switch away.
-        .librarySwitchInset(model.state.value?.isEmpty ?? true)
+        // Failed or empty: the switch sits above, so the person can always switch away.
+        .librarySwitchInset(!isFirstLoad && (model.state.value?.isEmpty ?? true))
         // Always shown, so Series and Movies line up and the switch sits in the same place.
         .searchable(text: $model.query, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Movies")
         .refreshable { await model.load() }
@@ -87,7 +109,8 @@ struct MovieListScreen: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button("Select", systemImage: "checkmark.circle") { withAnimation { model.selection.isSelecting = true } }
-                    .disabled(model.visible.isEmpty)
+                    // Not while the first load runs, so it doesn't flicker when the rows arrive.
+                    .disabled(!isFirstLoad && model.visible.isEmpty)
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu("Sort and Filter", systemImage: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") {
