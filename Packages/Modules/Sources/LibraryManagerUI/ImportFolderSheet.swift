@@ -182,18 +182,24 @@ public struct ImportFolderSheet: View {
 
     private var trimmedPath: String { path.trimmingCharacters(in: .whitespaces) }
 
+    /// Two equal buttons on one line each; icons left out so the words fit side by side.
     private var bottomButtons: some View {
         HStack(spacing: 12) {
-            Button("Interactive Import", systemImage: "checklist") {
+            Button {
                 remember(trimmedPath)
                 interactiveFolder = InteractiveFolder(path: trimmedPath)
+            } label: {
+                Text("Interactive Import").bottomButtonLabel()
             }
             .buttonStyle(.glass)
-            Button("Move Automatically", systemImage: "tray.and.arrow.down") { confirmAutomatic = true }
-                .buttonStyle(.glassProminent)
+            Button { confirmAutomatic = true } label: {
+                Text("Move Automatically").bottomButtonLabel()
+            }
+            .buttonStyle(.glassProminent)
         }
         .controlSize(.large)
         .disabled(trimmedPath.isEmpty)
+        .padding(.horizontal)
         .padding(.bottom, 8)
     }
 
@@ -242,5 +248,13 @@ public struct ImportFolderSheet: View {
     static func folderName(_ folder: String) -> String {
         let parts = folder.split(whereSeparator: { $0 == "/" || $0 == "\\" })
         return parts.last.map(String.init) ?? folder
+    }
+}
+
+private extension Text {
+    func bottomButtonLabel() -> some View {
+        lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity)
     }
 }

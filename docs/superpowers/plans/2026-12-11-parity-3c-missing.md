@@ -190,3 +190,7 @@ Same shape as Task 2, in RadarrCore (`RadarrClient.swift`, `FakeRadarr.swift`, f
 - Browse follows the typed path when Return is pressed, not on every keystroke.
 - Final review: no critical issues. Fixed with tests seen failing first: rows skipped on the next page after Unmonitor (`loadMoreAfterUnmonitorRefetchesShiftedPage`) and a cancelled load-more counted as a page (`cancelledLoadMoreIsNotAFinishedPage`). Also fixed: the folder sheet closing minutes after an Interactive Import, and the paging spinner not restarting after a reload. Minor findings are issues 37–43 in `deferred-issues.md`.
 - Side fix: the Activity pull-to-refresh jump (see Decisions above).
+
+## Fixes after testing (2026-12-11, branch `fix/polish-missing`)
+- "No suitable release found" now reads as a failure (red X); the person's rule is that negative outcomes get an X. Test `nothingGrabbed` updated first and seen failing.
+- The folder sheet's two bottom buttons are equal width, text only, one line each.

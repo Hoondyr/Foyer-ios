@@ -22,7 +22,7 @@ public enum SearchFeedback {
         case let .finished(message):
             switch message.flatMap(grabbedCount) {
             case nil: return Result(text: "Search finished for \(label)", isFailure: false)
-            case 0: return Result(text: "No suitable release found for \(label)", isFailure: false)
+            case 0: return Result(text: "No suitable release found for \(label)", isFailure: true)
             case 1: return Result(text: "Found and grabbed a release for \(label)", isFailure: false)
             case let count?: return Result(text: "Found and grabbed \(count) releases for \(label)", isFailure: false)
             }
