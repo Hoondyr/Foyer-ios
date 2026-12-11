@@ -23,7 +23,6 @@ extension EnvironmentValues {
 public struct LibraryScreen: View {
     private let sections: [LibrarySection]
     @AppStorage("library.section") private var saved = ""
-    @State private var visited: Set<String> = []
     /// The section just tapped, while the switch's pill slides to it.
     @State private var pending: String?
     @State private var switching: Task<Void, Never>?
@@ -45,8 +44,9 @@ public struct LibraryScreen: View {
                 ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { pending ?? current ?? "" }, set: { switchTo($0) }))
                 : nil
             ZStack {
-                // Only sections opened at least once are built, so a hidden service doesn't load.
-                ForEach(sections.filter { visited.contains($0.id) || $0.id == current }) { section in
+                // Every section is built up front, so the first switch to one doesn't stutter
+                // while it builds and loads.
+                ForEach(sections) { section in
                     let isShown = section.id == current
                     section.content
                         .opacity(isShown ? 1 : 0)
@@ -57,8 +57,6 @@ public struct LibraryScreen: View {
                         .environment(\.librarySwitch, switcher)
                 }
             }
-            .onAppear { if let current { visited.insert(current) } }
-            .onChange(of: current) { _, new in if let new { visited.insert(new) } }
         }
     }
 
@@ -69,7 +67,7 @@ public struct LibraryScreen: View {
         pending = id
         switching?.cancel()
         switching = Task {
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(for: .milliseconds(200))
             guard !Task.isCancelled else { return }
             var instant = Transaction()
             instant.disablesAnimations = true
