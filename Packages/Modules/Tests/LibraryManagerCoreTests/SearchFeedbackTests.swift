@@ -26,7 +26,8 @@ import Testing
 
     @Test func nothingGrabbed() {
         let outcome = CommandOutcome.finished(message: "Completed search for 8 episodes. 0 reports downloaded.")
-        #expect(SearchFeedback.result(outcome, for: "Season 2") == .init(text: "No suitable release found for Season 2", isFailure: false))
+        // Nothing grabbed reads as a failure: the banner shows an X, as for other negative outcomes.
+        #expect(SearchFeedback.result(outcome, for: "Season 2") == .init(text: "No suitable release found for Season 2", isFailure: true))
     }
 
     @Test func unknownMessageFallsBack() {
