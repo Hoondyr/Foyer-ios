@@ -206,7 +206,7 @@ The person dropped this on 2026-12-09. Naming, media management and root folders
 - Fields that differ by version are read leniently, and absent ones are hidden.
 
 ## Delivery
-Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-10 (next up: Phase 3c, Missing):
+Each phase gets its own plan and merges to main when its CI is green, so the person can test along the way. Status on 2026-12-11 (Phase 3c, Missing, is done; next up is the next phase in this list):
 1. Phase 1: fallback URLs. **Done.**
 2. Phase 2a: file cards, Files screen and section, file details, delete. **Done.**
 3. Phase 2b: edit file, rename, refresh & scan. **Done.**
@@ -215,7 +215,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 6. **Polish pass 1**, right after 2d: fix every item marked "Fix" in the deferred-issues list that exists at that point. **Done** (plan `docs/superpowers/plans/2026-12-10-polish-pass-1.md`).
 7. Phase 3a: Activity switch and History, global and per item, plus mark as failed. **Done** (plan `docs/superpowers/plans/2026-12-10-parity-3a-history.md`).
 8. ~~Phase 3b: Blocklist.~~ **Dropped by the person** on 2026-12-10; the web UI covers it.
-9. Phase 3c: Missing, plus manual import from a folder. **Approved 2026-12-11, in progress** (plan `docs/superpowers/plans/2026-12-11-parity-3c-missing.md`).
+9. Phase 3c: Missing, plus manual import from a folder. **Done 2026-12-11** (plan `docs/superpowers/plans/2026-12-11-parity-3c-missing.md`).
 10. **Final polish pass**: fix the "Fix" items added since polish pass 1.
 11. **Module framework docs** (asked for by the person, written once Sonarr and Radarr are fully featured). No code, two documents that use Sonarr and Radarr as the worked example:
     - A general module framework: how a new service module is laid out (Core / UI targets, `ServiceKind`, instances and Keychain, the provider and fallback URLs, `HTTPClient` and typed errors, raw-JSON writes, `FeedbackCenter`, list/detail/edit patterns, web UI links, test fixtures and the RED-on-CI loop). General rules to follow, not an arr template, because many future services (qBittorrent, Overseerr, Autobrr…) don't work the arr way.
@@ -329,3 +329,9 @@ These record what was actually built or agreed after the design above. Where the
 - *(Reported 2026-12-11, fixed in the 3c branch)* Pull to refresh on Activity made the screen jump: the Queue | History switch sat in a pinned top bar while the large title stretched down under it. The switch is now the first row of each list, so it moves with the title like the other screens.
 - Series and movie screens end with a History section (latest 5, Show All). Episode rows have History in their long-press menu, opening a sheet.
 - The plan's builder calls were approved with the plan: the switch and the event filter are remembered; the queue only refreshes while Queue is shown; colours copy the web UI (grey, red for Download Failed); "File Missing" for files deleted because they were missing from disk; Mark as Failed on Grabbed events wherever history shows.
+
+**Missing (3c)**
+- The plan's builder calls were approved with it (2026-12-11): a leading Missing button (`exclamationmark.magnifyingglass`) on the Series and Movies screens, hidden in Select mode; rows with a small poster that open the series or movie, a search button on each row, and a long-press menu with Search, Interactive Search, Unmonitor and Open; the count as the subtitle; Search All asks first and is off at 0.
+- Missing pages 50 at a time like History. After Unmonitor removes a row, the next page is fetched one page back so a record that moved up isn't skipped; rows seen twice are dropped.
+- Manual Import from any folder on the server (the person asked for it, 2026-12-11) is a toolbar button on both Missing screens. It opens a folder sheet: a path field (browsing follows it when you press Return), a Browse list with "..", and Favourites and Recent (10) kept on the phone for each server. Interactive Import opens the import editor as a sheet over it, and both close when the import starts; Move Automatically asks first, closes the sheet and follows the command in the banner.
+- Activity's Queue | History switch is the first row of the list rather than a pinned bar, so pull to refresh no longer makes the screen jump (reported by the person, 2026-12-11).

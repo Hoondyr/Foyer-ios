@@ -81,7 +81,7 @@
     - `func loadMore() async`: the next page. Nothing while a reload or another load-more runs, or when `!hasMore`. Skips rows whose `id` is already there. A failure sets `loadMoreError` and keeps the rows. A cancelled load changes nothing.
     - `func unmonitor(_ id: Item.ID, using call: () async throws(APIError) -> Void) async throws(APIError)`: runs `call`; only on success removes the row and lowers `totalRecords` by one.
 
-- [ ] **Step 1: Write the failing tests** with a scripted loader actor (pages by number, a failure switch, a hold switch, recorded page numbers), using a small `struct Row: Identifiable, Sendable { let id: Int }`:
+- [x] **Step 1: Write the failing tests** with a scripted loader actor (pages by number, a failure switch, a hold switch, recorded page numbers), using a small `struct Row: Identifiable, Sendable { let id: Int }`:
   - `reloadLoadsFirstPage`: rows of page 1, `totalRecords` from the reply, `hasMore` true when 2 of 5 are loaded.
   - `loadMoreAppendsNextPage`: page 2 is asked for and appended; `pageLoads == 1`.
   - `loadMoreSkipsDuplicates`: page 2 repeats the last row of page 1; it shows once.
@@ -92,9 +92,9 @@
   - `staleLoadMoreIsDropped`: hold page 2, reload with new pages, release: rows are only the reload's.
   - `noLoadMoreDuringReload`: hold page 1 of a second reload; `loadMore()` asks for nothing.
   - `removeOnlyAfterSuccess`: a throwing call keeps the row and the count; a succeeding one removes it and lowers `totalRecords`.
-- [ ] **Step 2: Push and confirm the tests fail on CI** (type missing). Commit `test: paged Missing list model (RED)`.
-- [ ] **Step 3: Implement `MissingList`.**
-- [ ] **Step 4: Push and confirm CI passes.** Commit `feat: paged Missing list model`.
+- [x] **Step 2: Push and confirm the tests fail on CI** (type missing). Commit `test: paged Missing list model (RED)`.
+- [x] **Step 3: Implement `MissingList`.**
+- [x] **Step 4: Push and confirm CI passes.** Commit `feat: paged Missing list model`.
 
 ### Task 2: Sonarr missing episodes
 
@@ -109,10 +109,10 @@
   - `func missing(page: Int, pageSize: Int) async throws(APIError) -> PagedRecords<Episode>` (query in "Server facts").
   - `@discardableResult func searchAllMissing() async throws(APIError) -> Int?`: the `MissingEpisodeSearch` command; returns its id.
 
-- [ ] **Step 1: Failing tests:** `missingQuery` (exact query items for page 2, size 50), `decodesMissingPage` (total, series title on the first record, `S01E05` code via `episodeLabel`), `decodesEpisodeWithoutSeries` (`series == nil`), `searchAllMissingBody` (`{"name": "MissingEpisodeSearch", "monitored": true}`, returns the reply's id).
-- [ ] **Step 2: Push, RED.** Commit `test: Sonarr missing episodes (RED)`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push, green.** Commit `feat: Sonarr missing episodes and search all`.
+- [x] **Step 1: Failing tests:** `missingQuery` (exact query items for page 2, size 50), `decodesMissingPage` (total, series title on the first record, `S01E05` code via `episodeLabel`), `decodesEpisodeWithoutSeries` (`series == nil`), `searchAllMissingBody` (`{"name": "MissingEpisodeSearch", "monitored": true}`, returns the reply's id).
+- [x] **Step 2: Push, RED.** Commit `test: Sonarr missing episodes (RED)`.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Push, green.** Commit `feat: Sonarr missing episodes and search all`.
 
 ### Task 3: Radarr missing movies
 
@@ -122,10 +122,10 @@ Same shape as Task 2, in RadarrCore (`RadarrClient.swift`, `FakeRadarr.swift`, f
 - `RadarrServicing.missing(page: Int, pageSize: Int) -> PagedRecords<Movie>`, `RadarrServicing.searchAllMissing() -> Int?` (`MissingMoviesSearch` body from "Server facts").
 - `public enum MissingText` in RadarrCore with `static func title(_ movie: Movie) -> String` ("Dune (2021)", the title alone for no year or 0) and `static func releases(_ movie: Movie) -> String?` ("In Cinemas 12 Mar 2026 · Digital 3 Apr 2026", only the dates that are set, in the order In Cinemas, Digital, Physical; nil for none). Dates use `.formatted(date: .abbreviated, time: .omitted)`.
 
-- [ ] **Step 1: Failing tests:** `missingQuery`, `decodesMissingPage` (`isAvailable` false on the second), `movieWithoutYearTitle`, `releasesListsOnlySetDates` (exact string with `.formatted(date: .abbreviated, time: .omitted)` values), `noReleasesIsNil`, `searchAllMissingBody`.
-- [ ] **Step 2: Push, RED.** Commit `test: Radarr missing movies (RED)`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Push, green.** Commit `feat: Radarr missing movies and search all`.
+- [x] **Step 1: Failing tests:** `missingQuery`, `decodesMissingPage` (`isAvailable` false on the second), `movieWithoutYearTitle`, `releasesListsOnlySetDates` (exact string with `.formatted(date: .abbreviated, time: .omitted)` values), `noReleasesIsNil`, `searchAllMissingBody`.
+- [x] **Step 2: Push, RED.** Commit `test: Radarr missing movies (RED)`.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Push, green.** Commit `feat: Radarr missing movies and search all`.
 
 ### Task 4: Manual import from a folder (core)
 
@@ -148,10 +148,10 @@ Same shape as Task 2, in RadarrCore (`RadarrClient.swift`, `FakeRadarr.swift`, f
     - `mutating func removeRecent(_ path: String)`, `mutating func toggleFavorite(_ path: String)`, `func isFavorite(_ path: String) -> Bool` (same trailing-slash rule).
     - Saved by the UI as JSON in `UserDefaults` under `importFolders.<instance uuid>`.
 
-- [ ] **Step 1: Failing tests:** `downloadQueryUnchanged`, `folderQueryKeepsPathAsTyped` (`D:\Downloads\Show` and `/data/dl/` both sent as typed, with `filterExistingFiles=true`), `fileSystemQuery`, `decodesFolderListing` (and a root reply with no `parent`), `importAutomaticallyBody` (both kinds, exact name and `path`), `recentMovesToTopAndKeepsTen`, `recentTreatsTrailingSlashAsSame`, `removeRecent`, `toggleFavorite`.
-- [ ] **Step 2: Push, RED.** Commit `test: manual import from a folder (RED)`.
-- [ ] **Step 3: Implement**, and update `ManualImportScreen` and the Activity callers to pass `.download(id)` so everything still builds.
-- [ ] **Step 4: Push, green.** Commit `feat: manual import sources, folder browsing, automatic import, recent folders`.
+- [x] **Step 1: Failing tests:** `downloadQueryUnchanged`, `folderQueryKeepsPathAsTyped` (`D:\Downloads\Show` and `/data/dl/` both sent as typed, with `filterExistingFiles=true`), `fileSystemQuery`, `decodesFolderListing` (and a root reply with no `parent`), `importAutomaticallyBody` (both kinds, exact name and `path`), `recentMovesToTopAndKeepsTen`, `recentTreatsTrailingSlashAsSame`, `removeRecent`, `toggleFavorite`.
+- [x] **Step 2: Push, RED.** Commit `test: manual import from a folder (RED)`.
+- [x] **Step 3: Implement**, and update `ManualImportScreen` and the Activity callers to pass `.download(id)` so everything still builds.
+- [x] **Step 4: Push, green.** Commit `feat: manual import sources, folder browsing, automatic import, recent folders`.
 
 ### Task 5: Missing screens, folder picker and the toolbar buttons
 
@@ -175,10 +175,18 @@ Same shape as Task 2, in RadarrCore (`RadarrClient.swift`, `FakeRadarr.swift`, f
 - In the library screens, a leading `ToolbarItem` "Missing" with `exclamationmark.magnifyingglass` pushes `MissingRoute()`. It isn't shown in Select mode.
 - Toolbar "Manual Import" on both Missing screens opens `ImportFolderSheet` (behaviour in "Decisions"), built with the screen's `manualImporter()` and instance id. After an import the Missing list reloads.
 
-- [ ] **Step 1: Implement both screens and the buttons.**
-- [ ] **Step 2: Push and confirm the CI build and tests pass.** Commit `feat: Missing screens, folder manual import`.
+- [x] **Step 1: Implement both screens and the buttons.**
+- [x] **Step 2: Push and confirm the CI build and tests pass.** Commit `feat: Missing screens, folder manual import`.
 
 ### Task 6: Review, docs and handoff
-- [ ] **Step 1:** Final whole-branch review (superpowers:requesting-code-review). Fix what matters with tests. Add the rest to `/mnt/project-files/foyer/deferred-issues.md` under "Phase 3c: missing".
-- [ ] **Step 2:** Spec: Delivery step 9 **Done**, and a "Missing (3c)" block (the manual import design's non-goal is already updated) in "Decisions made while building". Tick this plan. Copy both to `/mnt/project-files/foyer/`.
-- [ ] **Step 3:** Fast-forward `main` once CI is green (no manual run) and report the build to test.
+- [x] **Step 1:** Final whole-branch review (superpowers:requesting-code-review). Fix what matters with tests. Add the rest to `/mnt/project-files/foyer/deferred-issues.md` under "Phase 3c: missing".
+- [x] **Step 2:** Spec: Delivery step 9 **Done**, and a "Missing (3c)" block (the manual import design's non-goal is already updated) in "Decisions made while building". Tick this plan. Copy both to `/mnt/project-files/foyer/`.
+- [x] **Step 3:** Fast-forward `main` once CI is green (no manual run) and report the build to test.
+
+## Built (2026-12-11)
+- All six tasks done on `feat/missing`. RED for Tasks 1–4 was pushed as one batch and seen failing on CI; a later build error (PagedRecords required Decodable rows) was fixed by making its Decodable conformance conditional.
+- `CommandFeedback.automaticImport` was added with its test for the Move Automatically banner.
+- Interactive Import from a folder is a sheet over the folder sheet (ManualImportScreen has its own navigation stack), not a push. `ManualImportScreen` gained an `onStarted` callback so the folder sheet closes as soon as the import starts.
+- Browse follows the typed path when Return is pressed, not on every keystroke.
+- Final review: no critical issues. Fixed with tests seen failing first: rows skipped on the next page after Unmonitor (`loadMoreAfterUnmonitorRefetchesShiftedPage`) and a cancelled load-more counted as a page (`cancelledLoadMoreIsNotAFinishedPage`). Also fixed: the folder sheet closing minutes after an Interactive Import, and the paging spinner not restarting after a reload. Minor findings are issues 37–43 in `deferred-issues.md`.
+- Side fix: the Activity pull-to-refresh jump (see Decisions above).
