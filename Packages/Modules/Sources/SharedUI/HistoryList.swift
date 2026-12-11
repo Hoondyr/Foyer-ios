@@ -2,13 +2,15 @@ import Core
 import SwiftUI
 
 /// Every server's history, newest first, loading more as the end scrolls into view.
-struct HistoryList: View {
+struct HistoryList<Header: View>: View {
     let feed: HistoryFeed
+    @ViewBuilder let header: Header
     @State private var selected: HistoryItem?
     @State private var pendingFailure: HistoryItem?
 
     var body: some View {
         List {
+            header
             if !feed.failures.isEmpty {
                 FailureBanner(failures: feed.failures)
                     .listRowInsets(EdgeInsets())
@@ -30,6 +32,8 @@ struct HistoryList: View {
                 ProgressView()
             } else if feed.items.isEmpty, !feed.hasMore {
                 ContentUnavailableView("No History", systemImage: "clock.arrow.circlepath")
+                // Lets taps reach the switch at the top of the list.
+                .allowsHitTesting(false)
             }
         }
         .refreshable { await feed.reload() }

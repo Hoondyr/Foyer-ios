@@ -32,26 +32,21 @@ public struct ActivityScreen: View {
     }
 
     public var body: some View {
+        // The switch is the first row of each list, so it moves with the large title
+        // when pulling to refresh instead of staying pinned while the title slides under it.
         Group {
             switch segment {
             case .queue:
-                QueueList(downloadingCount: $downloadingCount)
+                QueueList(downloadingCount: $downloadingCount) { segmentPicker }
             case .history:
                 if let feed {
-                    HistoryList(feed: feed)
+                    HistoryList(feed: feed) { segmentPicker }
                 } else {
-                    ProgressView()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    List { segmentPicker }
+                        .listStyle(.plain)
+                        .overlay { ProgressView() }
                 }
             }
-        }
-        .safeAreaBar(edge: .top) {
-            Picker("View", selection: $segment) {
-                ForEach(Segment.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.bottom, 8)
         }
         .navigationTitle("Activity")
         .toolbar {
@@ -79,6 +74,14 @@ public struct ActivityScreen: View {
         }
     }
 
+    private var segmentPicker: some View {
+        Picker("View", selection: $segment) {
+            ForEach(Segment.allCases, id: \.self) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .listHeaderRow()
+    }
+
     private var historySources: [any HistorySource] {
         environment.enabledInstances().compactMap { instance in
             environment.registry.module(for: instance.kindID)?.historySource(for: instance, context: environment.context)
@@ -95,7 +98,7 @@ public struct ActivityScreen: View {
 
 /// Every service's download queue, refreshed every 5 seconds while on screen.
 /// Actions live in each row's long-press menu.
-struct QueueList: View {
+struct QueueList<Header: View>: View {
     private struct PendingRemoval: Identifiable {
         let item: ActivityItem
         let blocklist: Bool
@@ -111,13 +114,16 @@ struct QueueList: View {
     @State private var pendingRemoval: PendingRemoval?
     /// A copy of the item, so the sheet stays open while the list refreshes underneath it.
     @State private var importing: ActivityItem?
+    private let header: Header
 
-    init(downloadingCount: Binding<Int>) {
+    init(downloadingCount: Binding<Int>, @ViewBuilder header: () -> Header) {
         _downloadingCount = downloadingCount
+        self.header = header()
     }
 
     var body: some View {
         List {
+            header
             if !failures.isEmpty {
                 FailureBanner(failures: failures)
                     .listRowInsets(EdgeInsets())
@@ -162,6 +168,8 @@ struct QueueList: View {
                 ProgressView()
             } else if items.isEmpty {
                 ContentUnavailableView("Nothing Downloading", systemImage: "arrow.down.circle")
+                // Lets taps reach the switch at the top of the list.
+                .allowsHitTesting(false)
             }
         }
         .animation(.default, value: items.map(\.id))
@@ -211,6 +219,15 @@ struct QueueList: View {
             items.removeAll { $0.id == item.id }
             await load()
         }
+    }
+}
+
+extension View {
+    /// A control at the top of a plain list: no separator or background, with page margins.
+    func listHeaderRow() -> some View {
+        listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
     }
 }
 
