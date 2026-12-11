@@ -9,11 +9,16 @@ public struct LoadGate<Key: Equatable> {
 
     /// Call when the task runs. True means load now.
     public mutating func start(_ key: Key) -> Bool {
-        true
+        if loaded == key { return false }
+        // Nothing counts as loaded until this load finishes, so an interrupted one is redone.
+        loaded = nil
+        return true
     }
 
     /// Call when a load for `key` succeeded. True means show it; false means it's stale.
     public mutating func finish(_ key: Key, current: Key) -> Bool {
-        true
+        guard key == current else { return false }
+        loaded = key
+        return true
     }
 }
