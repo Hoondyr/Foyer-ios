@@ -50,6 +50,9 @@ public struct LibraryScreen: View {
                     let isShown = section.id == current
                     section.content
                         .opacity(isShown ? 1 : 0)
+                        // The shown section must be on top: a hidden section's navigation bar can
+                        // still take taps, which sent the Series server menu to Movies' servers.
+                        .zIndex(isShown ? 1 : 0)
                         .animation(nil, value: isShown)
                         .allowsHitTesting(isShown)
                         .accessibilityHidden(!isShown)
