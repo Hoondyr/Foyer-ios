@@ -242,3 +242,9 @@ Same shape as Task 4, in `RadarrCore` (`RadarrModels.swift`, `RadarrClient.swift
 
 ## Built
 Done on 2026-12-10 on `feat/history`. The final review found four issues, all fixed with tests: a cancelled load counted as a server failure, duplicate rows when pages overlap, a History section stuck loading after the screen was left mid-load, and a load-more starting during a reload. Its minor findings are deferred issues 31 to 36.
+
+## Fixes after testing (2026-12-11, branch `fix/history-ui`)
+The person tested the build. Three UI fixes, all in `SharedUI/HistoryViews.swift` and checked by the CI build (no logic, so no new tests):
+1. History rows wasted a line on the title. Rows now follow the queue row: the icon in its own column, then the series or movie with the date on the first line, then the event (and episode) on the next.
+2. The details sheet's Event row had a big empty gap. It's now a plain icon and text instead of a Label.
+3. Mark as Failed in the details sheet showed a blue icon next to red text. The button has no icon now.

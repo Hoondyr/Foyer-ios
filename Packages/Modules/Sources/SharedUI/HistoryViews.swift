@@ -54,44 +54,66 @@ public struct HistoryRow: View {
         self.scope = scope
     }
 
+    /// The bold first line: the series or movie in Activity, the episode on a series screen,
+    /// and the event itself on a movie screen.
+    private var headline: String {
+        switch scope {
+        case .all: item.mediaTitle
+        case .series: item.episode ?? item.event.label
+        case .movie: item.event.label
+        }
+    }
+
+    /// The event under the headline, with the episode in Activity: "Grabbed · S01E05 · Home".
+    private var eventLine: Text? {
+        let event = Text(item.event.label).foregroundStyle(item.event == .downloadFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+        switch scope {
+        case .all:
+            guard let episode = item.episode else { return event }
+            return Text("\(event)\(Text(" · \(episode)").foregroundStyle(.secondary))")
+        case .series:
+            return item.episode == nil ? nil : event
+        case .movie:
+            return nil
+        }
+    }
+
     public var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
-                Label {
-                    Text(item.event.label)
-                        .foregroundStyle(item.event == .downloadFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
-                } icon: {
-                    Image(systemName: item.event.symbol)
-                        .foregroundStyle(item.event.color)
+        // Laid out like a queue row: the event icon in its own column, the headline beside it.
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: item.event.symbol)
+                .font(.title3)
+                .foregroundStyle(item.event.color)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(headline)
+                        .font(.headline)
+                        .foregroundStyle(scope == .movie && item.event == .downloadFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(item.shortDate)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                .font(.subheadline.weight(.semibold))
-                Spacer(minLength: 8)
-                Text(item.shortDate)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            if scope == .all {
-                Text(item.mediaTitle)
-                    .font(.headline)
-                    .lineLimit(1)
-            }
-            if scope != .movie, let episode = item.episode {
-                Text(episode)
-                    .font(.subheadline)
-                    .lineLimit(1)
-            }
-            if !item.sourceTitle.isEmpty {
-                Text(item.sourceTitle)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-            if let meta = item.metaLine {
-                Text(meta)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if let eventLine {
+                    eventLine
+                        .font(.subheadline)
+                        .lineLimit(1)
+                }
+                if !item.sourceTitle.isEmpty {
+                    Text(item.sourceTitle)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                if let meta = item.metaLine {
+                    Text(meta)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
         }
         .padding(.vertical, 2)
@@ -149,9 +171,13 @@ struct HistoryDetailSheet: View {
         NavigationStack {
             Form {
                 Section {
+                    // A plain icon and text: a Label here made the row very tall.
                     LabeledContent("Event") {
-                        Label(item.event.label, systemImage: item.event.symbol)
-                            .foregroundStyle(item.event == .downloadFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                        HStack(spacing: 6) {
+                            Image(systemName: item.event.symbol)
+                            Text(item.event.label)
+                        }
+                        .foregroundStyle(item.event == .downloadFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                     }
                     LabeledContent("Date", value: item.date.formatted(date: .abbreviated, time: .shortened))
                     LabeledContent("Title", value: item.mediaTitle)
@@ -177,7 +203,8 @@ struct HistoryDetailSheet: View {
                 }
                 if item.event.canMarkFailed {
                     Section {
-                        Button("Mark as Failed", systemImage: "xmark.circle", role: .destructive) {
+                        // No icon: in a form it took the app's blue tint next to the red text.
+                        Button("Mark as Failed", role: .destructive) {
                             pendingFailure = item
                         }
                     }
