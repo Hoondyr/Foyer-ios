@@ -44,7 +44,11 @@ public struct LoadableView<Value: Sendable, Content: View>: View {
             }
         case let .loading(.some(value)), let .loaded(value), let .failed(_, .some(value)):
             if isEmpty(value) {
-                ContentUnavailableView(emptyTitle, systemImage: emptySystemImage)
+                // In a scroll view so a pull to refresh on the screen still works when it's empty.
+                ScrollView {
+                    ContentUnavailableView(emptyTitle, systemImage: emptySystemImage)
+                        .containerRelativeFrame([.horizontal, .vertical])
+                }
             } else {
                 content(value)
                     .safeAreaInset(edge: .top, spacing: 0) {

@@ -37,6 +37,8 @@ public final class ItemHistoryModel {
     }
 
     public func markFailed(_ item: HistoryItem) async throws(APIError) {
+        // Only grabs can be marked as failed; the servers do the same check.
+        guard item.event.canMarkFailed else { return }
         try await marker(item)
         await load()
     }

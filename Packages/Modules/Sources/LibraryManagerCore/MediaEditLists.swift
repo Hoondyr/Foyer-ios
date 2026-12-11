@@ -29,6 +29,7 @@ public final class MediaEditLists {
     }
 
     public func load() async {
+        error = nil
         async let profilesResult = Self.result(loadProfiles)
         async let rootsResult = Self.result(loadRoots)
         async let tagsResult = Self.result(loadTags)
@@ -42,11 +43,6 @@ public final class MediaEditLists {
         } else {
             note(t)
         }
-    }
-
-    /// A tag the picker just created. Listed once, even if a load already brought it.
-    public func added(_ tag: MediaTag) {
-        if !tags.contains(where: { $0.id == tag.id }) { tags.append(tag) }
     }
 
     private func note<T>(_ result: Result<T, APIError>) {

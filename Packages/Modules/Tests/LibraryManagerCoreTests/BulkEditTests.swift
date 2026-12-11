@@ -10,7 +10,7 @@ import Testing
         #expect(prompt.filesNote == "Files stay on disk.")
     }
 
-    @Test func promptListsThreeAndMore() throws {
+    @Test func promptCountsManyTitles() throws {
         let prompt = try #require(MediaDeletePrompt(titles: ["A", "B", "C", "D", "E"], nounPlural: "movies", deleteFiles: true))
         #expect(prompt.title == "Delete 5 movies?")
         #expect(prompt.filesNote == "Their files will be deleted from disk.")

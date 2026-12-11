@@ -124,7 +124,8 @@ struct SeriesDetailScreen: View {
         .historyInteractions(selected: $selectedEvent, pendingFailure: $pendingFailure) { (item: HistoryItem) async throws(APIError) -> Void in
             try await history.markFailed(item)
         }
-        .sheet(item: $episodeHistory) { request in
+        // A grab marked as failed in the episode's history also shows in the series' History section.
+        .sheet(item: $episodeHistory, onDismiss: { Task { await history.load() } }) { request in
             NavigationStack {
                 ItemHistoryScreen(title: request.title, scope: .series, model: request.model)
                     .toolbar {

@@ -21,6 +21,8 @@ public final class HistoryFeed {
     /// Bumped by every reload, so a page from before it is dropped.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var isReloading = false
+    /// The filter the rows on screen were loaded with.
+    @ObservationIgnored private var loadedFilter: HistoryFilter?
 
     public init(sources: [any HistorySource]) {
         self.sources = sources
@@ -31,6 +33,14 @@ public final class HistoryFeed {
         let current = generation
         isLoadingMore = false
         isReloading = true
+        // Rows from another filter would be wrong, so drop them and show loading instead.
+        if let loadedFilter, loadedFilter != filter {
+            merge = HistoryMerge()
+            items = []
+            hasMore = false
+            hasLoaded = false
+        }
+        let requested = filter
         let results = await fetch(sources.map { ($0, 1) })
         guard current == generation else { return }
         isReloading = false
@@ -43,6 +53,7 @@ public final class HistoryFeed {
         failures = newFailures
         publish()
         hasLoaded = true
+        loadedFilter = requested
     }
 
     public func loadMore() async {
@@ -64,7 +75,9 @@ public final class HistoryFeed {
         publish()
     }
 
+    /// Marks a grab as failed and reloads. Anything other than a grab is left alone.
     public func markFailed(_ item: HistoryItem) async throws(APIError) {
+        guard item.event.canMarkFailed else { return }
         guard let source = sources.first(where: { $0.instance.id == item.instanceID }) else { throw .notFound }
         try await source.markFailed(item)
         await reload()

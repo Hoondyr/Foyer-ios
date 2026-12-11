@@ -78,7 +78,8 @@ public struct FileEditDraft: Equatable, Sendable {
         switch field {
         case .quality: qualityID != start.qualityID
         case .languages: languageIDs != start.languageIDs
-        case .releaseGroup: releaseGroup != start.releaseGroup
+        // Spaces around the group aren't a change: they're trimmed when saving.
+        case .releaseGroup: releaseGroup?.trimmingCharacters(in: .whitespaces) != start.releaseGroup
         case .releaseType: releaseType != start.releaseType
         }
     }

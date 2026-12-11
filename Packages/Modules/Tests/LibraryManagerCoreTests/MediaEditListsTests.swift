@@ -34,16 +34,15 @@ actor Counter {
 
     @Test func createdTagIsNotListedTwice() async {
         let model = lists(tags: { () async throws(APIError) in [MediaTag(id: 1, label: "old"), MediaTag(id: 9, label: "new")] })
-        model.added(MediaTag(id: 9, label: "new"))
+        // The tag picker appends a tag it creates to the bound list.
+        model.tags.append(MediaTag(id: 9, label: "new"))
         await model.load()
         #expect(model.tags.map(\.id).sorted() == [1, 9])
-        model.added(MediaTag(id: 9, label: "new"))
-        #expect(model.tags.count == 2)
     }
 
     @Test func tagAddedBeforeListArrivesIsKept() async {
         let model = lists(tags: { () async throws(APIError) in [MediaTag(id: 1, label: "old")] })
-        model.added(MediaTag(id: 9, label: "new"))
+        model.tags.append(MediaTag(id: 9, label: "new"))
         await model.load()
         #expect(model.tags.map(\.id).sorted() == [1, 9])
     }

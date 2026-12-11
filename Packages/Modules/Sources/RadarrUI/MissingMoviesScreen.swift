@@ -7,6 +7,11 @@ import SwiftUI
 
 struct MissingRoute: Hashable {}
 
+/// A movie opened from Missing, so deleting it there reloads Missing.
+struct MissingMovieRoute: Hashable {
+    let id: Int
+}
+
 /// Wanted → Missing: monitored movies without a file, A to Z.
 struct MissingMoviesScreen: View {
     let session: RadarrSession
@@ -17,7 +22,7 @@ struct MissingMoviesScreen: View {
     @State private var confirmSearchAll = false
     @State private var showImport = false
     /// Set from the long-press menu, where a navigation link can't push.
-    @State private var opened: MovieRoute?
+    @State private var opened: MissingMovieRoute?
 
     init(session: RadarrSession) {
         self.session = session
@@ -53,9 +58,8 @@ struct MissingMoviesScreen: View {
         } message: {
             Text("Radarr searches your indexers for every monitored movie without a file (\(list.totalRecords)). This can take a while.")
         }
-        .navigationDestination(item: $opened) { route in
-            MovieDetailScreen(movieID: route.id, session: session, onChange: { _ in }, onDelete: { Task { await list.reload() } })
-        }
+        .navigationDestination(for: MissingMovieRoute.self) { movieScreen($0) }
+        .navigationDestination(item: $opened) { movieScreen($0) }
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
         .sheet(isPresented: $showImport) {
             let client = session.client
@@ -68,8 +72,12 @@ struct MissingMoviesScreen: View {
         }
     }
 
+    private func movieScreen(_ route: MissingMovieRoute) -> some View {
+        MovieDetailScreen(movieID: route.id, session: session, onChange: { _ in }, onDelete: { Task { await list.reload() } })
+    }
+
     private func row(_ movie: Movie) -> some View {
-        NavigationLink(value: MovieRoute(id: movie.id)) {
+        NavigationLink(value: MissingMovieRoute(id: movie.id)) {
             HStack(spacing: 12) {
                 PosterView(source: CoverImages.source(movie.images, type: .poster, connection: session.connection), width: 44)
                 VStack(alignment: .leading, spacing: 2) {
@@ -98,7 +106,7 @@ struct MissingMoviesScreen: View {
                 releaseSearch = ReleaseSearchRequest(MovieReleaseSearch(client: session.client, movie: movie))
             }
             Button("Unmonitor", systemImage: "bookmark.slash") { unmonitor(movie) }
-            Button("Open Movie", systemImage: "film") { opened = MovieRoute(id: movie.id) }
+            Button("Open Movie", systemImage: "film") { opened = MissingMovieRoute(id: movie.id) }
         }
     }
 

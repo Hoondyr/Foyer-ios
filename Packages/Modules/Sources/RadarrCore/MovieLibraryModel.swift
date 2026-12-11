@@ -188,7 +188,6 @@ public final class MovieDetailModel {
         do { try await client.searchMovie(id: movieID) } catch { lastActionError = error }
     }
 
-    /// Deletes files from disk. On success the selection ends and the movie reloads.
     /// Saves the Edit Movie form. An unchanged draft sends nothing.
     public func save(_ draft: MovieEditDraft, moveFiles: Bool) async -> Bool {
         guard !draft.isEmpty else { return true }
@@ -216,12 +215,13 @@ public final class MovieDetailModel {
         return true
     }
 
+    /// Deletes files from disk. On success the selection ends and the movie reloads.
     public func deleteFiles(ids: [Int]) async -> Bool {
         do {
             try await client.deleteMovieFiles(ids: ids)
         } catch {
-            // A bulk delete can fail partway, so reload to show what's really left. The selection is
-            // pruned, not ended, so the person can retry the rest.
+            // A bulk delete can fail partway, so reload to show what's really left. The reload prunes
+            // the selection to the files still there, and ends it when fewer than two are left.
             lastActionError = error
             await load()
             return false

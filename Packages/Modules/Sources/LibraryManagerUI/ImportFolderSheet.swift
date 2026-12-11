@@ -22,6 +22,13 @@ public struct ImportFolderSheet: View {
     @State private var interactiveFolder: InteractiveFolder?
     @State private var confirmAutomatic = false
     @State private var importStarted = false
+    /// Bumped by Try Again, so a retry runs in the same task as browsing and can't race it.
+    @State private var browseAttempt = 0
+
+    private struct BrowseKey: Hashable {
+        let path: String
+        let attempt: Int
+    }
 
     private struct InteractiveFolder: Identifiable {
         let path: String
@@ -79,7 +86,7 @@ public struct ImportFolderSheet: View {
             }
             .safeAreaInset(edge: .bottom) { bottomButtons }
         }
-        .task(id: browsePath) { await browse() }
+        .task(id: BrowseKey(path: browsePath, attempt: browseAttempt)) { await browse() }
         // Closes along with the import editor once an import starts; the banner follows it from there.
         .sheet(item: $interactiveFolder, onDismiss: { if importStarted { dismiss() } }) { folder in
             ManualImportScreen(
@@ -104,7 +111,7 @@ public struct ImportFolderSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Can't open this folder").font(.subheadline.bold())
                 Text(error.userMessage).font(.footnote).foregroundStyle(.secondary)
-                Button("Try Again") { Task { await browse() } }
+                Button("Try Again") { browseAttempt += 1 }
                     .buttonStyle(.borderless)
             }
         default:
@@ -138,7 +145,7 @@ public struct ImportFolderSheet: View {
         }
         .contextMenu {
             favoriteButton(folder)
-            if folders.recent.contains(where: { $0.path == folder }) {
+            if folders.isRecent(folder) {
                 Button("Remove from Recent", systemImage: "clock.badge.xmark", role: .destructive) {
                     update { $0.removeRecent(folder) }
                 }
