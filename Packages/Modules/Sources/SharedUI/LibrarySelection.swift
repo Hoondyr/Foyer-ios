@@ -2,6 +2,6 @@
 public enum LibrarySelection {
     /// The saved section when it's still available, otherwise the first one; nil with none.
     public static func resolve(saved: String, available: [String]) -> String? {
-        nil
+        available.contains(saved) ? saved : available.first
     }
 }
