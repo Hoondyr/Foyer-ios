@@ -143,3 +143,13 @@ Steps (visual; CI build is the check):
 - [ ] Final whole-branch review (opus), one fix pass, deferred minors into `deferred-issues.md`.
 - [ ] Parity spec: step 12 marked done; decisions recorded. Navigation design: 12b shipped. `docs/modules/arr-shaped-services.md`: how a new library service takes `ServerClient`s and `Served` items.
 - [ ] Test build to the person; merge `feat/multi-server` into main only when they're happy.
+
+## Rulings while building
+
+- Tasks 2, 3, 4 and 6 landed as one failing-tests commit and one passing commit: the screens had to compile against the new model API before any test could run on CI.
+- `MissingList` itself became multi-server (one lane per server through `MissingMerge`) rather than adding a second list type. Its existing tests run against one server; `MissingPagingRow` now needs `Item.ID == Int`.
+- `MissingMerge` merges the servers' lanes in turn, keeping each server's own order, instead of re-sorting; with one server the list is exactly what the server sent. It also owns each server's next page (`nextPage(_:)`), stepping back a page after unmonitors.
+- Search All with several servers starts every server's search and reports "Started search on 2 servers" (or which failed); one server still follows its search in the banner.
+- The tick menu stays open while ticking (`menuActionDismissBehavior(.disabled)`); the last ticked server's toggle is disabled.
+- Profile, Root Folder and Tags sit under a disabled menu section titled "Pick items from one server to change profile, folder or tags" (menus show no footers).
+- If every ticked server fails to connect, the load isn't marked done, so coming back to the Library tries again.
