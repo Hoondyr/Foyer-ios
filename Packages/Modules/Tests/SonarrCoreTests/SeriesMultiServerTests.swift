@@ -39,16 +39,16 @@ import Testing
     }
 
     @Test func oneServerFailingShowsTheOthers() async {
-        await other.set(failure: .unreachable)
+        await other.set(failure: .unreachable("down"))
         let model = await loaded()
         #expect(model.visible.map(\.item.id) == [1, 2])
-        #expect(model.failures == [ServerFailure(server: otherServer, error: .unreachable)])
+        #expect(model.failures == [ServerFailure(server: otherServer, error: .unreachable("down"))])
         guard case .loaded = model.state else { Issue.record("expected loaded, got \(model.state)"); return }
     }
 
     @Test func allServersFailingIsFailed() async {
         await main.set(failure: .timedOut)
-        await other.set(failure: .unreachable)
+        await other.set(failure: .unreachable("down"))
         let model = await loaded()
         guard case let .failed(error, _) = model.state else { Issue.record("expected failed, got \(model.state)"); return }
         #expect(error == .timedOut)
@@ -73,11 +73,11 @@ import Testing
     @Test func bulkEditPartialFailureKeepsSelection() async {
         let model = await loaded()
         model.selection = ItemSelection(isSelecting: true, ids: [sid(2), sid(9, on: otherServer)])
-        await other.set(failure: .unreachable)
+        await other.set(failure: .unreachable("down"))
         let outcome = await model.bulkEdit(SeriesBulkEdit(monitored: false))
-        #expect(outcome == BulkOutcome(succeeded: 1, failures: [ServerFailure(server: otherServer, error: .unreachable)]))
+        #expect(outcome == BulkOutcome(succeeded: 1, failures: [ServerFailure(server: otherServer, error: .unreachable("down"))]))
         #expect(model.selection.isSelecting)
-        #expect(model.lastActionError == .unreachable)
+        #expect(model.lastActionError == .unreachable("down"))
     }
 
     @Test func selectedServersNamesWhereThePicksAre() async {

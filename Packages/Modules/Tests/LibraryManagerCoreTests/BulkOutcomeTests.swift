@@ -13,14 +13,14 @@ import Testing
     }
 
     @Test func partialFailureNamesTheServer() {
-        let outcome = BulkOutcome(succeeded: 10, failures: [ServerFailure(server: k, error: .unreachable)])
+        let outcome = BulkOutcome(succeeded: 10, failures: [ServerFailure(server: k, error: .unreachable("down"))])
         #expect(outcome.isFailure)
         #expect(outcome.message(verb: "Updated", singular: "series", plural: "series")
             == "Updated 10 series. Failed on Sonarr 4K: Can't reach server")
     }
 
     @Test func everyServerFailed() {
-        let outcome = BulkOutcome(failures: [ServerFailure(server: k, error: .unreachable), ServerFailure(server: a, error: .unauthorized)])
+        let outcome = BulkOutcome(failures: [ServerFailure(server: k, error: .unreachable("down")), ServerFailure(server: a, error: .unauthorized)])
         #expect(outcome.message(verb: "Updated", singular: "movie", plural: "movies")
             == "Failed on Sonarr 4K: Can't reach server. Failed on Anime: API key rejected")
     }
@@ -42,11 +42,11 @@ import Testing
     @Test func failedServerIsListed() async throws {
         let servers = [ServerClient(tag: one, client: 1), ServerClient(tag: two, client: 2)]
         let result = try await MultiServerLoad.all(servers) { (n: Int) async throws(APIError) -> [Item] in
-            if n == 2 { throw .unreachable }
+            if n == 2 { throw .unreachable("down") }
             return [Item(id: 1)]
         }
         #expect(result.items.map(\.server) == [one])
-        #expect(result.failures == [ServerFailure(server: two, error: .unreachable)])
+        #expect(result.failures == [ServerFailure(server: two, error: .unreachable("down"))])
     }
 
     @Test func eachSplitsByServer() async {

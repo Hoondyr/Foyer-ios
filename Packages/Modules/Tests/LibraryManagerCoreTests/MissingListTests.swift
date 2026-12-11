@@ -225,11 +225,11 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
 
     @Test func oneServerFailingShowsTheOther() async {
         let failing = MissingScript([:])
-        await failing.set(failure: .unreachable)
+        await failing.set(failure: .unreachable("down"))
         let missing = list([a.id: MissingScript([1: rows([1], total: 1)]), b.id: failing])
         await missing.reload()
         #expect(missing.state.value?.map(\.item.id) == [1])
-        #expect(missing.failures == [ServerFailure(server: b, error: .unreachable)])
+        #expect(missing.failures == [ServerFailure(server: b, error: .unreachable("down"))])
     }
 
     @Test func loadMoreAsksOnlyTheServerHoldingTheCutoff() async {
