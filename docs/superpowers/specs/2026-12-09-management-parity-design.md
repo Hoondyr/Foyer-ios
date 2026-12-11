@@ -228,7 +228,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issues.md`, each labelled "Fix" or "Not worth fixing". New minors from each phase's final review are added there.
 
 ## Constraints
-- Swift 6, iOS 27, typed throws, no third-party dependencies. CI on GitHub Actions is the authority.
+- Swift 6, iOS 27, typed throws, no third-party dependencies, except one SSH library for the later Servers phase (the person, 2026-12-11). CI on GitHub Actions is the authority.
 - TDD with a failing test on CI first.
 - No swipe actions.
 - Haptics and banners go through `FeedbackCenter`. A sheet needs its own `.feedbackBanner()`, because the root banner sits under sheets.
