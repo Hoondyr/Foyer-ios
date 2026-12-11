@@ -1,29 +1,32 @@
 import Foundation
 
-/// Select mode on a file list.
-public struct FileSelection: Hashable, Sendable {
+/// Select mode on a list: files, or library items keyed by server.
+public struct ItemSelection<ID: Hashable & Sendable>: Hashable, Sendable {
     public var isSelecting: Bool
-    public var ids: Set<Int>
+    public var ids: Set<ID>
 
-    public init(isSelecting: Bool = false, ids: Set<Int> = []) {
+    public init(isSelecting: Bool = false, ids: Set<ID> = []) {
         self.isSelecting = isSelecting
         self.ids = ids
     }
 
-    public mutating func toggle(_ id: Int) {
+    public mutating func toggle(_ id: ID) {
         if ids.contains(id) { ids.remove(id) } else { ids.insert(id) }
     }
 
-    public mutating func selectAll(_ all: [Int]) { ids = Set(all) }
+    public mutating func selectAll(_ all: [ID]) { ids = Set(all) }
 
     public mutating func end() {
         ids = []
         isSelecting = false
     }
 
-    /// Drops ids for files that are gone after a reload.
-    public mutating func prune(to existing: Set<Int>) { ids.formIntersection(existing) }
+    /// Drops ids for items that are gone after a reload.
+    public mutating func prune(to existing: Set<ID>) { ids.formIntersection(existing) }
 }
+
+/// Select mode on a file list.
+public typealias FileSelection = ItemSelection<Int>
 
 /// The confirmation shown before files are deleted from disk. It names every file, up to 10.
 public struct FileDeletePrompt: Hashable, Sendable, Identifiable {
