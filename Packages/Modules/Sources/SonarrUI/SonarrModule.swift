@@ -160,15 +160,17 @@ struct SonarrLibraryRoot: View {
         }
         .task(id: loadKey) {
             // Coming back to the Library runs this again with the same key: keep what's on screen.
-            guard gate.needsLoad(loadKey) else { return }
+            guard gate.start(loadKey) else { return }
             let key = loadKey
             session = nil
             error = nil
             do throws(APIError) {
                 let connection = try await context.connections.connection(for: instance)
+                // A slow answer for a server you've since switched away from is dropped.
+                guard gate.finish(key, current: loadKey) else { return }
                 session = SonarrSession(client: SonarrClient(http: context.http, connection: connection), connection: connection, instance: instance)
-                gate.markLoaded(key)
             } catch {
+                guard key == loadKey else { return }
                 self.error = error
             }
         }
