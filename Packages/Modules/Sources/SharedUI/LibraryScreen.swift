@@ -69,7 +69,7 @@ public struct LibraryScreen: View {
         pending = id
         switching?.cancel()
         switching = Task {
-            try? await Task.sleep(for: .milliseconds(200))
+            try? await Task.sleep(for: .milliseconds(150))
             guard !Task.isCancelled else { return }
             var instant = Transaction()
             instant.disablesAnimations = true
