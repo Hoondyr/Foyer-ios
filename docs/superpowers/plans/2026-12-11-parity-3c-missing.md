@@ -52,6 +52,7 @@
   - Two buttons at the bottom, disabled while the path is empty: **Interactive Import** (pushes the import editor for that folder) and **Move Automatically** (asks "Import everything in this folder?" first, then follows the command in the banner as "Importing from <folder name>").
   - Using a folder either way adds it to Recent.
 - **Changes to the manual import design:** its non-goal "Importing from an arbitrary folder" is dropped. Everything else about the editor stays.
+- **Side fix asked for during the build (2026-12-11):** Activity jumped during pull to refresh because its Queue | History switch was in a pinned `.safeAreaBar` while the large title stretched. The switch is now the first row of the Queue and History lists (`listHeaderRow()`), and the empty-state overlays let taps through to it. Shipped with this phase.
 
 ## Review Focus
 1. **Pages shifting while you scroll.** A file arriving between page 1 and page 2 moves records up a page. Rows must not show twice. Pinned in Task 1 (`loadMoreSkipsDuplicates`).
