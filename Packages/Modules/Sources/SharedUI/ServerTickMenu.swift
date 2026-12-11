@@ -53,3 +53,30 @@ public enum TickedConnections {
         }
     }
 }
+
+/// What a Library root last showed: the ticked servers' keys and which of them connected.
+public struct ShownServers: Hashable {
+    public let key: [InstanceLoadKey]
+    public let connected: [UUID]
+
+    public init(key: [InstanceLoadKey], connected: [UUID]) {
+        self.key = key
+        self.connected = connected
+    }
+}
+
+/// A Library root's load task id: the ticked servers, plus a counter to retry unreachable ones.
+public struct RootLoadID: Hashable {
+    public let key: [InstanceLoadKey]
+    public let retry: Int
+
+    public init(key: [InstanceLoadKey], retry: Int) {
+        self.key = key
+        self.retry = retry
+    }
+}
+
+extension EnvironmentValues {
+    /// Set by a Library root: tries ticked servers that couldn't be reached again.
+    @Entry public var retryServerConnections: @MainActor () -> Void = {}
+}

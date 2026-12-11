@@ -127,7 +127,9 @@ struct SonarrLibraryRoot: View {
     @State private var path = NavigationPath()
     @Environment(\.libraryPopToRoot) private var popToRoot
     @Environment(\.isLibrarySectionActive) private var isActive
-    @State private var shownKey: [InstanceLoadKey]?
+    @State private var shownKey: ShownServers?
+    /// Bumped by pull to refresh while a ticked server couldn't be reached, to try it again.
+    @State private var connectRetry = 0
     @Environment(AppEnvironment.self) private var environment
 
     private var tickedIDs: [UUID] {
@@ -155,6 +157,7 @@ struct SonarrLibraryRoot: View {
                         // Keyed by the servers on screen, not the ones just ticked, so the old list
                         // stays until the new servers answer instead of the whole screen blanking.
                         .id(shownKey)
+                        .environment(\.retryServerConnections) { connectRetry += 1 }
                 } else if let error {
                     ContentUnavailableView(errorTitle, systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -179,7 +182,7 @@ struct SonarrLibraryRoot: View {
         }
         // Tapping the Library tab again goes back to the list, as other tabs do.
         .onChange(of: popToRoot) { if isActive { path = NavigationPath() } }
-        .task(id: loadKey) {
+        .task(id: RootLoadID(key: loadKey, retry: connectRetry)) {
             // Coming back to the Library runs this again with the same key: keep what's on screen.
             guard gate.start(loadKey) else { return }
             let key = loadKey
@@ -187,7 +190,7 @@ struct SonarrLibraryRoot: View {
             // so ticking a server only changes the list, not the whole screen.
             let results = await TickedConnections.connect(ticked, context: context)
             // A slow answer for servers you've since changed is dropped.
-            guard key == loadKey else { return }
+            guard key == loadKey, !Task.isCancelled else { return }
             var opened: [SonarrSession] = []
             var failed: [ServerFailure] = []
             for (instance, result) in results {
@@ -204,11 +207,16 @@ struct SonarrLibraryRoot: View {
                 error = failed.first?.error
                 return
             }
-            guard gate.finish(key, current: loadKey) else { return }
+            // With a server unreachable the load isn't marked done, so coming back or pulling
+            // to refresh tries that server again.
+            if failed.isEmpty {
+                guard gate.finish(key, current: loadKey) else { return }
+            }
             sessions = opened
             connectFailures = failed
             error = nil
-            shownKey = key
+            // A newly reachable server rebuilds the list; the same servers keep it.
+            shownKey = ShownServers(key: key, connected: opened.map(\.id))
         }
     }
 }

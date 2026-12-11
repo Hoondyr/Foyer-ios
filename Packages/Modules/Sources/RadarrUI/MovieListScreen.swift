@@ -25,6 +25,9 @@ struct MovieListScreen: View {
     @State private var askMove = false
     @Environment(\.librarySwitch) private var librarySwitch
     @Environment(\.isLibrarySectionActive) private var isLibrarySectionActive
+    @Environment(\.libraryPopToRoot) private var popToRoot
+    /// Asks the root to try the servers that couldn't be reached again.
+    @Environment(\.retryServerConnections) private var retryConnections
     @State private var searchPresented = false
 
     init(sessions: [RadarrSession], connectFailures: [ServerFailure] = []) {
@@ -89,7 +92,10 @@ struct MovieListScreen: View {
         .librarySwitchInset(!isFirstLoad && (model.state.value?.isEmpty ?? true))
         // Always shown, so Series and Movies line up and the switch sits in the same place.
         .searchable(text: $model.query, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Movies")
-        .refreshable { await model.load() }
+        .refreshable {
+            if !connectFailures.isEmpty { retryConnections() }
+            await model.load()
+        }
         .navigationTitle("Movies")
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingMoviesScreen(sessions: sessions, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
@@ -171,6 +177,8 @@ struct MovieListScreen: View {
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
         .onDisappear { model.selection.end() }
+        // Tapping the Library tab again also closes a screen opened after adding.
+        .onChange(of: popToRoot) { if isLibrarySectionActive { justAdded = nil } }
         // Switching to another Library section ends Select mode and closes search here too,
         // so the keyboard doesn't keep typing into a hidden list. The search text is kept.
         .onChange(of: isLibrarySectionActive) { _, active in

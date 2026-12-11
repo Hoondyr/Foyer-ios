@@ -48,7 +48,7 @@ struct MissingEpisodesScreen: View {
     private var showsServer: Bool { sessions.count > 1 }
 
     var body: some View {
-        LoadableView(list.state, isEmpty: { $0.isEmpty }, emptyTitle: "Nothing Missing", emptySystemImage: "checkmark.circle", retry: { await list.reload() }) { episodes in
+        LoadableView(list.state, isEmpty: { $0.isEmpty && !list.hasMore }, emptyTitle: "Nothing Missing", emptySystemImage: "checkmark.circle", retry: { await list.reload() }) { episodes in
             List {
                 if !list.failures.isEmpty {
                     ServerFailuresBanner(failures: list.failures)
