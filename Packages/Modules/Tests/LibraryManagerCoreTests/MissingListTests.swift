@@ -170,4 +170,30 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         #expect(missing.state.value?.map(\.id) == [2])
         #expect(missing.totalRecords == 4)
     }
+
+    /// Unmonitoring row 2 moves every later record up one place on the server, so record 5
+    /// slides from page 3 onto page 2. The next load fetches page 2 again so 5 isn't skipped.
+    @Test func loadMoreAfterUnmonitorRefetchesShiftedPage() async {
+        let script = MissingScript([1: rows([1, 2], total: 6), 2: rows([3, 4], total: 6, page: 2)])
+        let missing = list(script)
+        await missing.reload()
+        await missing.loadMore()
+        try? await missing.unmonitor(2) { () async throws(APIError) in }
+        await script.set(pages: [1: rows([1, 3], total: 5), 2: rows([4, 5], total: 5, page: 2), 3: rows([6], total: 5, page: 3)])
+        await missing.loadMore()
+        #expect(await script.asked == [1, 2, 2])
+        #expect(missing.state.value?.map(\.id) == [1, 3, 4, 5])
+        await missing.loadMore()
+        #expect(missing.state.value?.map(\.id) == [1, 3, 4, 5, 6])
+        #expect(!missing.hasMore)
+    }
+
+    @Test func cancelledLoadMoreIsNotAFinishedPage() async {
+        let script = fivePages()
+        let missing = list(script)
+        await missing.reload()
+        await script.set(failure: .cancelled)
+        await missing.loadMore()
+        #expect(missing.pageLoads == 0)
+    }
 }
