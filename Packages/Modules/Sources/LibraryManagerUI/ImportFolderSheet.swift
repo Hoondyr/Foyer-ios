@@ -1,0 +1,244 @@
+import Core
+import Foundation
+import LibraryManagerCore
+import SharedUI
+import SwiftUI
+
+/// Manual import from any folder on the server, as in the web UI's Wanted → Missing:
+/// type or browse to a folder, then pick the files (Interactive Import) or let the server
+/// import everything it can (Move Automatically).
+public struct ImportFolderSheet: View {
+    let serviceName: String
+    let makeImporter: @Sendable () async throws(APIError) -> any ManualImporting
+    let onImported: @MainActor () -> Void
+
+    @Environment(FeedbackCenter.self) private var feedback
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage private var storedFolders: Data
+    @State private var path = ""
+    @State private var browsePath = ""
+    @State private var importer: (any ManualImporting)?
+    @State private var listing: Loadable<FolderListing> = .idle
+    @State private var interactiveFolder: InteractiveFolder?
+    @State private var confirmAutomatic = false
+
+    private struct InteractiveFolder: Identifiable {
+        let path: String
+        var id: String { path }
+    }
+
+    /// - Parameter instanceID: Recent and favourite folders are kept for each server.
+    public init(
+        serviceName: String,
+        instanceID: UUID,
+        onImported: @escaping @MainActor () -> Void,
+        makeImporter: @escaping @Sendable () async throws(APIError) -> any ManualImporting
+    ) {
+        self.serviceName = serviceName
+        self.onImported = onImported
+        self.makeImporter = makeImporter
+        _storedFolders = AppStorage(wrappedValue: Data(), "importFolders.\(instanceID.uuidString)")
+    }
+
+    public var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Path on the server", text: $path)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .submitLabel(.go)
+                        .onSubmit { browsePath = path }
+                }
+                if !folders.favorites.isEmpty {
+                    Section("Favourites") {
+                        ForEach(folders.favorites, id: \.self) { folder in
+                            folderButton(folder, detail: nil)
+                        }
+                    }
+                }
+                if !folders.recent.isEmpty {
+                    Section("Recent") {
+                        ForEach(folders.recent, id: \.path) { recent in
+                            folderButton(recent.path, detail: recent.lastUsed.formatted(.relative(presentation: .named)))
+                        }
+                    }
+                }
+                Section(browsePath.isEmpty ? "Browse" : "Browse \(browsePath)") {
+                    browseRows
+                }
+            }
+            .navigationTitle("Manual Import")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") { dismiss() }
+                }
+            }
+            .safeAreaInset(edge: .bottom) { bottomButtons }
+        }
+        .task(id: browsePath) { await browse() }
+        .sheet(item: $interactiveFolder) { folder in
+            ManualImportScreen(title: Self.folderName(folder.path), source: .folder(folder.path), onImported: {
+                onImported()
+                dismiss()
+            }, makeImporter: makeImporter)
+        }
+        .confirmationDialog("Import everything in this folder?", isPresented: $confirmAutomatic, titleVisibility: .visible) {
+            Button("Move Automatically") { startAutomaticImport() }
+        } message: {
+            Text("\(trimmedPath)\n\n\(serviceName) imports every file it can match and moves it into your library.")
+        }
+    }
+
+    // MARK: Browse
+
+    @ViewBuilder private var browseRows: some View {
+        switch listing {
+        case .idle, .loading(previous: .none):
+            ProgressView().frame(maxWidth: .infinity)
+        case let .failed(error, previous: .none):
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Can't open this folder").font(.subheadline.bold())
+                Text(error.userMessage).font(.footnote).foregroundStyle(.secondary)
+                Button("Try Again") { Task { await browse() } }
+                    .buttonStyle(.borderless)
+            }
+        default:
+            if let listing = listing.value {
+                if let parent = listing.parent {
+                    Button { open(parent) } label: {
+                        Label("..", systemImage: "arrow.turn.left.up")
+                    }
+                }
+                if listing.folders.isEmpty {
+                    Text("No folders here").foregroundStyle(.secondary)
+                }
+                ForEach(listing.folders, id: \.path) { folder in
+                    Button { open(folder.path) } label: {
+                        Label(folder.name, systemImage: "folder")
+                    }
+                    .contextMenu { favoriteButton(folder.path) }
+                }
+            }
+        }
+    }
+
+    private func folderButton(_ folder: String, detail: String?) -> some View {
+        Button { open(folder) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(folder).lineLimit(2)
+                if let detail {
+                    Text(detail).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .contextMenu {
+            favoriteButton(folder)
+            if folders.recent.contains(where: { $0.path == folder }) {
+                Button("Remove from Recent", systemImage: "clock.badge.xmark", role: .destructive) {
+                    update { $0.removeRecent(folder) }
+                }
+            }
+        }
+    }
+
+    private func favoriteButton(_ folder: String) -> some View {
+        let isFavorite = folders.isFavorite(folder)
+        return Button(isFavorite ? "Remove from Favourites" : "Add to Favourites", systemImage: isFavorite ? "star.slash" : "star") {
+            update { $0.toggleFavorite(folder) }
+        }
+    }
+
+    private func open(_ folder: String) {
+        path = folder
+        browsePath = folder
+    }
+
+    private func browse() async {
+        if importer == nil {
+            do throws(APIError) {
+                importer = try await makeImporter()
+            } catch {
+                listing = .failed(error, previous: nil)
+                return
+            }
+        }
+        guard let importer else { return }
+        listing = .loading(previous: nil)
+        do throws(APIError) {
+            let folders = try await importer.folders(in: browsePath)
+            listing = .loaded(folders)
+        } catch {
+            if error == .cancelled || Task.isCancelled { return }
+            listing = .failed(error, previous: nil)
+        }
+    }
+
+    // MARK: Import
+
+    private var trimmedPath: String { path.trimmingCharacters(in: .whitespaces) }
+
+    private var bottomButtons: some View {
+        HStack(spacing: 12) {
+            Button("Interactive Import", systemImage: "checklist") {
+                remember(trimmedPath)
+                interactiveFolder = InteractiveFolder(path: trimmedPath)
+            }
+            .buttonStyle(.glass)
+            Button("Move Automatically", systemImage: "tray.and.arrow.down") { confirmAutomatic = true }
+                .buttonStyle(.glassProminent)
+        }
+        .controlSize(.large)
+        .disabled(trimmedPath.isEmpty)
+        .padding(.bottom, 8)
+    }
+
+    private func startAutomaticImport() {
+        let folder = trimmedPath
+        remember(folder)
+        let name = Self.folderName(folder)
+        let makeImporter = makeImporter
+        let onImported = onImported
+        let feedback = feedback
+        dismiss()
+        Task {
+            let importer: any ManualImporting
+            do throws(APIError) {
+                importer = try await makeImporter()
+            } catch {
+                feedback.fail(error)
+                return
+            }
+            let started = await feedback.command(
+                .automaticImport(name),
+                start: { () async throws(APIError) -> Int? in try await importer.importAutomatically(folder: folder) },
+                status: { id async throws(APIError) in try await importer.commandStatus(id: id) }
+            )
+            if started { onImported() }
+        }
+    }
+
+    // MARK: Saved folders
+
+    private var folders: ImportFolders {
+        (try? JSONDecoder().decode(ImportFolders.self, from: storedFolders)) ?? ImportFolders()
+    }
+
+    private func update(_ change: (inout ImportFolders) -> Void) {
+        var folders = folders
+        change(&folders)
+        storedFolders = (try? JSONEncoder().encode(folders)) ?? storedFolders
+    }
+
+    private func remember(_ folder: String) {
+        update { $0.used(folder, at: .now) }
+    }
+
+    /// "/downloads/complete/Dune/" → "Dune".
+    static func folderName(_ folder: String) -> String {
+        let parts = folder.split(whereSeparator: { $0 == "/" || $0 == "\\" })
+        return parts.last.map(String.init) ?? folder
+    }
+}

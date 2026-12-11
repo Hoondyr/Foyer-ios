@@ -65,6 +65,9 @@ struct MovieListScreen: View {
         .searchable(text: $model.query, prompt: "Search Movies")
         .refreshable { await model.load() }
         .navigationTitle("Movies")
+        .navigationDestination(for: MissingRoute.self) { _ in
+            MissingMoviesScreen(session: session)
+        }
         .navigationDestination(for: MovieRoute.self) { route in
             MovieDetailScreen(movieID: route.id, session: session, onChange: { model.replace($0) }, onDelete: { Task { await model.load() } })
         }
@@ -89,6 +92,11 @@ struct MovieListScreen: View {
                     Button("Done") { withAnimation { model.selection.end() } }
                 }
             } else {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink(value: MissingRoute()) {
+                    Label("Missing", systemImage: "exclamationmark.magnifyingglass")
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Add Movie", systemImage: "plus") { showAdd = true }
             }

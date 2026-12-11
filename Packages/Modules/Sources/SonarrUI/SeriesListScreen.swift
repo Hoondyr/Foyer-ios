@@ -65,6 +65,9 @@ struct SeriesListScreen: View {
         .searchable(text: $model.query, prompt: "Search Series")
         .refreshable { await model.load() }
         .navigationTitle("Series")
+        .navigationDestination(for: MissingRoute.self) { _ in
+            MissingEpisodesScreen(session: session)
+        }
         .navigationDestination(for: SeriesRoute.self) { route in
             SeriesDetailScreen(
                 seriesID: route.id,
@@ -94,6 +97,11 @@ struct SeriesListScreen: View {
                     Button("Done") { withAnimation { model.selection.end() } }
                 }
             } else {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink(value: MissingRoute()) {
+                    Label("Missing", systemImage: "exclamationmark.magnifyingglass")
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button("Add Series", systemImage: "plus") { showAdd = true }
             }

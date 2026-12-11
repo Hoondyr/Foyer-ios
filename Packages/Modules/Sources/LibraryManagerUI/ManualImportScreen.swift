@@ -94,7 +94,7 @@ public struct ManualImportScreen: View {
                     ContentUnavailableView(
                         "No Files Found",
                         systemImage: "doc",
-                        description: Text("The server found no video files for this download.")
+                        description: Text(source.isFolder ? "The server found no video files in this folder." : "The server found no video files for this download.")
                     )
                 } else {
                     fileList(model)
@@ -380,5 +380,11 @@ private struct BulkLanguagePicker: View {
                     .disabled(selection.isEmpty)
                 }
             }
+    }
+}
+
+private extension ImportSource {
+    var isFolder: Bool {
+        if case .folder = self { true } else { false }
     }
 }
