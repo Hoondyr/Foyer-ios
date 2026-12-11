@@ -202,4 +202,20 @@ import Testing
         try await feed.markFailed(makeHistoryItem(a, 1, daysAgo: 0, event: .imported))
         #expect(await sourceA.calls == ["page 1 all"])
     }
+
+    @Test func filterChangeClearsOldFailures() async {
+        let (sourceA, sourceB) = sources()
+        await sourceB.set(failure: .server(status: 500, message: nil))
+        let feed = HistoryFeed(sources: [sourceA, sourceB])
+        await feed.reload()
+        #expect(feed.failures.count == 1)
+        await sourceB.set(failure: nil)
+        feed.filter = .failed
+        await sourceA.set(holdPage: 1)
+        let changed = Task { await feed.reload() }
+        await eventually { await sourceA.isHolding }
+        #expect(feed.failures.isEmpty)
+        await sourceA.release()
+        await changed.value
+    }
 }
