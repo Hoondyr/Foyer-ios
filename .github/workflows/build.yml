@@ -20,6 +20,9 @@ permissions:
 jobs:
   test:
     name: Test
+    # "[skip tests]" in the commit message skips this job, for a quick build of a tiny visual
+    # tweak the person asked to try (the person, 2026-12-11). Use it only when they ask.
+    if: ${{ !contains(github.event.head_commit.message, '[skip tests]') }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -55,6 +58,7 @@ jobs:
   ipa:
     name: Unsigned IPA
     needs: test
+    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
