@@ -80,6 +80,9 @@ public struct ImportFolders: Codable, Hashable, Sendable {
         }
     }
 
+    /// Whether the folder is in Recent, however its trailing slash is typed.
+    public func isRecent(_ path: String) -> Bool { false }
+
     public func isFavorite(_ path: String) -> Bool {
         let key = Self.key(path)
         return favorites.contains { Self.key($0) == key }

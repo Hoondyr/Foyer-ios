@@ -92,6 +92,14 @@ import TestSupport
         #expect(folders.recent.map(\.path) == [#"D:\dl\"#, "/data/x/"])
     }
 
+    @Test func isRecentTreatsTrailingSlashAsSame() {
+        var folders = ImportFolders()
+        folders.used("/data/x", at: start)
+        #expect(folders.isRecent("/data/x/"))
+        #expect(folders.isRecent("/data/x"))
+        #expect(!folders.isRecent("/data/y"))
+    }
+
     @Test func removeRecent() {
         var folders = ImportFolders()
         folders.used("/a", at: start)

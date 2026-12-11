@@ -70,4 +70,14 @@ actor ItemHistoryScript {
         #expect(await script.marked == [7])
         #expect(await script.loads == 2)
     }
+
+    @Test func markFailedSkipsNonGrabs() async throws {
+        let item = makeHistoryItem(instance, 7, daysAgo: 1, event: .imported)
+        let script = ItemHistoryScript(.success([item]))
+        let model = model(script)
+        await model.load()
+        try await model.markFailed(item)
+        #expect(await script.marked.isEmpty)
+        #expect(await script.loads == 1)
+    }
 }

@@ -139,4 +139,11 @@ import Testing
                    LanguageOption(id: 1, name: "English"), LanguageOption(id: 2, name: "French")]
         #expect(LanguageOption.forFiles(all).map(\.id) == [1, 2])
     }
+
+    @Test func trailingSpaceIsNotAChange() {
+        var draft = FileEditDraft(files: [file(1, group: "NTb")])
+        draft.releaseGroup = "NTb "
+        #expect(!draft.isChanged(.releaseGroup))
+        #expect(draft.edit(qualities: qualities, languages: languages).releaseGroup == nil)
+    }
 }

@@ -169,4 +169,37 @@ import Testing
         await feed.loadMore()
         #expect(feed.pageLoads == 1)
     }
+
+    @Test func filterChangeClearsOldRows() async {
+        let (sourceA, sourceB) = sources()
+        let feed = HistoryFeed(sources: [sourceA, sourceB])
+        await feed.reload()
+        // The same filter keeps its rows while it reloads.
+        await sourceA.set(holdPage: 1)
+        let same = Task { await feed.reload() }
+        await eventually { await sourceA.isHolding }
+        #expect(!feed.items.isEmpty)
+        #expect(feed.hasLoaded)
+        await sourceA.release()
+        await same.value
+        // A new filter drops the old rows at once and shows loading.
+        feed.filter = .failed
+        await sourceA.set(holdPage: 1)
+        let changed = Task { await feed.reload() }
+        await eventually { await sourceA.isHolding }
+        #expect(feed.items.isEmpty)
+        #expect(!feed.hasLoaded)
+        #expect(!feed.hasMore)
+        await sourceA.release()
+        await changed.value
+        #expect(feed.hasLoaded)
+    }
+
+    @Test func markFailedSkipsNonGrabs() async throws {
+        let (sourceA, _) = sources()
+        let feed = HistoryFeed(sources: [sourceA])
+        await feed.reload()
+        try await feed.markFailed(makeHistoryItem(a, 1, daysAgo: 0, event: .imported))
+        #expect(await sourceA.calls == ["page 1 all"])
+    }
 }

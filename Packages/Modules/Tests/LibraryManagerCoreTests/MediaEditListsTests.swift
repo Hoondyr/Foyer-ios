@@ -3,6 +3,12 @@ import Foundation
 import Testing
 @testable import LibraryManagerCore
 
+/// Counts calls across tasks.
+actor Counter {
+    private var count = 0
+    func next() -> Int { count += 1; return count }
+}
+
 @MainActor
 @Suite struct MediaEditListsTests {
     let profiles = [QualityProfile(id: 1, name: "HD")]
@@ -47,5 +53,18 @@ import Testing
         await model.load()
         #expect(model.error == nil)
         #expect(model.profiles.map(\.id) == [1])
+    }
+
+    @Test func reloadClearsOldError() async {
+        let attempts = Counter()
+        let model = lists(tags: { () async throws(APIError) -> [MediaTag] in
+            if await attempts.next() == 1 { throw .server(status: 500, message: nil) }
+            return [MediaTag(id: 1, label: "old")]
+        })
+        await model.load()
+        #expect(model.error != nil)
+        await model.load()
+        #expect(model.error == nil)
+        #expect(model.tags.map(\.id) == [1])
     }
 }
