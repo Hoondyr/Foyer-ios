@@ -39,7 +39,13 @@ public struct LibraryScreen: View {
         } else {
             let current = shown
             let switcher = sections.count > 1
-                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { current ?? "" }, set: { saved = $0 }))
+                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { current ?? "" }, set: { new in
+                    // Each section has its own switch, so an animated change would cross-fade two
+                    // lists with two switches moving. Switch at once instead.
+                    var instant = Transaction()
+                    instant.disablesAnimations = true
+                    withTransaction(instant) { saved = new }
+                }))
                 : nil
             ZStack {
                 // Only sections opened at least once are built, so a hidden service doesn't load.
@@ -47,6 +53,7 @@ public struct LibraryScreen: View {
                     let isShown = section.id == current
                     section.content
                         .opacity(isShown ? 1 : 0)
+                        .animation(nil, value: isShown)
                         .allowsHitTesting(isShown)
                         .accessibilityHidden(!isShown)
                         .environment(\.isLibrarySectionActive, isShown)

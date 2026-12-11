@@ -46,7 +46,8 @@ struct MovieListScreen: View {
         }
         // Loading, failed or empty: the switch sits above, so the person can always switch away.
         .librarySwitchInset(model.state.value?.isEmpty ?? true)
-        .searchable(text: $model.query, isPresented: $searchPresented, prompt: "Search Movies")
+        // Always shown, so Series and Movies line up and the switch sits in the same place.
+        .searchable(text: $model.query, isPresented: $searchPresented, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Movies")
         .refreshable { await model.load() }
         .navigationTitle("Movies")
         .navigationDestination(for: MissingRoute.self) { _ in
