@@ -7,5 +7,6 @@
 - There is no Mac. CI on GitHub Actions (`.github/workflows/build.yml`) is the authority for builds and tests. Put `[skip tests]` in a commit message to skip the Test job and still get the IPA, but only when the person asks for a quick build of a small visual tweak.
 - No third-party Swift dependencies. The one agreed exception is an SSH library for the later Servers phase (see `docs/superpowers/specs/2026-12-11-navigation-design.md`).
 - Every important decision, preference or change of direction goes in writing, not just chat: update the parity spec's "Decisions made while building" and the current phase plan as decisions are made, so a fresh thread can work from the files alone.
+- One branch per piece of work (a feature, or a round of fixes such as all the Library flicker fixes). Send test builds from that branch and keep fixing on it. Merge into main only when the person says they're happy with it, not after every small fix (the person, 2026-12-11).
 - Branches get meaningful names, such as `feat/history` or `fix/polish-1`, never an auto-generated `claude/project-…` name. Rename a generated branch before pushing work.
 - Adding a new service: follow `docs/modules/adding-a-service.md`, plus `docs/modules/arr-shaped-services.md` for services shaped like Sonarr and Radarr (Prowlarr, Lidarr, Readarr).

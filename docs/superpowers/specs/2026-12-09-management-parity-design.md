@@ -241,7 +241,7 @@ Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issue
 - Status colours follow Sonarr and Radarr wherever that makes sense (see "Decisions made while building").
 - Posters and backdrops come only from the server. No TMDB or other fallback.
 - Each phase gets a plan before code. Replies name the skills used.
-- Each phase is fast-forwarded to main once its CI is green (no pull request). The push itself builds the IPA, so no manual build is started (a manual run cancels the push run and starts over).
+- Each phase is fast-forwarded to main once its CI is green and the person has said they're happy with the branch's test build (no pull request). Fixes found while testing stay on the same branch until then. The push itself builds the IPA, so no manual build is started (a manual run cancels the push run and starts over).
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links.
 - Branches get meaningful names (`feat/history`, `fix/polish-1`), never an auto-generated `claude/project-…` name (the person, 2026-12-10).
 - Every important decision, preference or change of direction is written into this spec and the current phase plan as it is made, not left in chat.
@@ -372,3 +372,4 @@ These record what was actually built or agreed after the design above. Where the
 - *(The person, 2026-12-11, change of direction)* The Series | Movies switch is instant, like Queue | History in Activity: no glass pill slide and no wait. This replaces the 0.2 s slide. Sections are still built up front and the shown one is on top.
 - *(Reported after testing, 2026-12-11, fixed)* Changing servers blanked the whole screen (title, search and toolbar) while the new server connected. Now the current list stays until the new server answers, then only the list changes.
 - *(Reported after testing, 2026-12-11, fixed)* Changing servers still made the Select button blink and the Series | Movies switch jump up for a moment while the new list loaded. The first load now shows the list itself (just the switch row) with a spinner over it, so the switch stays in place, and Select is only disabled once a load has finished with nothing to select.
+- *(The person, 2026-12-11, workflow)* Stop merging every small fix into main. Each piece of work (a feature, or a round of fixes) stays on one branch; test builds come from that branch, and it's merged into main only when the person is happy with it. Starting with `fix/server-switch-steady`, which now holds the remaining Library flicker fixes.
