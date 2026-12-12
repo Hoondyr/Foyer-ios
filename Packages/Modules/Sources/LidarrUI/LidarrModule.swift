@@ -28,6 +28,8 @@ public struct LidarrModule: ServiceModule {
 
     public init() {}
 
+    @MainActor public func serverSettings() -> AnyView? { AnyView(DeezerArtSection()) }
+
     public var kind: ServiceKind { Self.kind }
 
     public func librarySection(for instances: [ServiceInstance], context: ServiceContext) -> LibrarySection? {

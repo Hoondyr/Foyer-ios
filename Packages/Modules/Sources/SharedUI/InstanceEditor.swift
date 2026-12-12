@@ -134,6 +134,10 @@ public struct InstanceEditor: View {
                     linkSection
                 }
 
+                if let extra = environment.registry.module(for: mode.kind.id)?.serverSettings() {
+                    extra
+                }
+
                 Section {
                     Button {
                         Task { await runTest() }

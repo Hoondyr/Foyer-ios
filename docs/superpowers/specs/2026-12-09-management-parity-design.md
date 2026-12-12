@@ -249,7 +249,7 @@ Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issue
 - Bottom action buttons float. No blur bar behind them.
 - Status colours follow Sonarr and Radarr wherever that makes sense (see "Decisions made while building").
 - Posters and backdrops come only from the server. No TMDB or other fallback.
-  - One exception (the person, 2026-12-12): music art Lidarr has none for comes from Deezer, matched by MusicBrainz ID only, with a Settings switch (on by default). Only the IDs are sent. See the Lidarr spec, "Missing art from Deezer".
+  - One exception (the person, 2026-12-12): music art Lidarr has none for comes from Deezer, matched by MusicBrainz ID only, with a switch in the Lidarr server editor (on by default). Only the IDs are sent. See the Lidarr spec, "Missing art from Deezer".
 - Each phase gets a plan before code. Replies name the skills used.
 - Each phase is fast-forwarded to main once its CI is green and the person has said they're happy with the branch's test build (no pull request). Fixes found while testing stay on the same branch until then. The push itself builds the IPA, so no manual build is started (a manual run cancels the push run and starts over).
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links.

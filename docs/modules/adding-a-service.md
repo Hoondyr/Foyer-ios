@@ -54,6 +54,7 @@ What a service shows comes from these `ServiceModule` hooks:
   - `seriesAddOn(seriesID:instance:context:)`: a `SeriesAddOn` with tags for episode rows (`EpisodeTagView`), an episode sheet (long-press an episode) and a series or season screen (the ⋯ menu and a season's long-press menu). It loads next to the series, never before it.
   - `extraLists(instance:hostKind:context:destination:)`: lists next to Missing in the host's Library section; with any, Missing becomes a "Lists" menu. `destination` is the host's own detail screen for a `MediaRef`, so the add-on never needs the host's routes.
   A host kind that should show add-ons calls these from its screens, as `MovieDetailScreen`, `SeriesDetailScreen` and the two list screens do.
+- `serverSettings()` (optional, `@MainActor`, default nil): extra sections for this kind's server editor in Settings, such as Lidarr's "Missing Art from Deezer" switch.
 
 Return `nil` for what doesn't apply. A service with no library gets its place from its own phase, as the navigation spec says. The Servers card hook comes in the Servers phase. Anything else, such as qBittorrent, has no agreed home yet: ask the person.
 

@@ -59,6 +59,9 @@ public protocol ServiceModule {
         instance: ServiceInstance, hostKind: String, context: ServiceContext,
         destination: @escaping @MainActor (MediaRef) -> AnyView
     ) -> [ExtraList]
+
+    /// Extra sections for this kind's server editor (Lidarr: the Deezer art switch).
+    @MainActor func serverSettings() -> AnyView?
 }
 
 extension ServiceModule {
@@ -79,6 +82,8 @@ extension ServiceModule {
         instance: ServiceInstance, hostKind: String, context: ServiceContext,
         destination: @escaping @MainActor (MediaRef) -> AnyView
     ) -> [ExtraList] { [] }
+
+    @MainActor public func serverSettings() -> AnyView? { nil }
 }
 
 /// What a library tab reloads on: the chosen instance and the store's revision, so a new
