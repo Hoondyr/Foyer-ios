@@ -113,27 +113,19 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID == I
         totalRecords = merge.totalRecords
     }
 
-    /// Asks each server for one page at the same time, in server order.
+    /// Asks each server for one page at the same time, in server order. Each answer carries its
+    /// own server (see `MultiServerLoad.perServer`).
     private func fetch(_ asks: [(ServerTag, Int)]) async -> [(ServerTag, Result<PagedRecords<Item>, APIError>)] {
         let loader = loader
         let size = pageSize
-        return await withTaskGroup(of: (Int, Result<PagedRecords<Item>, APIError>).self) { group in
-            for (index, (server, page)) in asks.enumerated() {
-                group.addTask {
-                    do throws(APIError) {
-                        var reply = try await loader(server.id, page, size)
-                        // Paging follows the page asked for, whatever the server echoes back.
-                        reply.page = page
-                        return (index, .success(reply))
-                    } catch {
-                        return (index, .failure(error))
-                    }
-                }
-            }
-            var collected: [(Int, Result<PagedRecords<Item>, APIError>)] = []
-            for await result in group { collected.append(result) }
-            return collected.sorted { $0.0 < $1.0 }.map { (asks[$0.0].0, $0.1) }
+        let answers = await MultiServerLoad.perServer(asks.map { ServerClient(tag: $0.0, client: $0.1) }) {
+            (ask: ServerClient<Int>) async throws(APIError) -> PagedRecords<Item> in
+            var reply = try await loader(ask.tag.id, ask.client, size)
+            // Paging follows the page asked for, whatever the server echoes back.
+            reply.page = ask.client
+            return reply
         }
+        return answers.map { ($0.server, $0.result) }
     }
 }
 

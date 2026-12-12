@@ -106,22 +106,36 @@ public final class HistoryFeed {
         failures.sort { $0.instance.name < $1.instance.name }
     }
 
+    private struct Answer: Sendable {
+        let position: Int
+        let source: any HistorySource
+        let result: Result<HistoryPage, APIError>
+    }
+
+    /// Each answer carries its own source, never matched back up by position: the optimised
+    /// build paired answers with the wrong server that way (found in 12b).
     private func fetch(_ requests: [(any HistorySource, Int)]) async -> [(any HistorySource, Result<HistoryPage, APIError>)] {
         let filter = filter
         let size = Self.pageSize
-        return await withTaskGroup(of: (Int, Result<HistoryPage, APIError>).self) { group in
-            for (index, (source, page)) in requests.enumerated() {
-                group.addTask {
-                    do throws(APIError) {
-                        return (index, .success(try await source.history(page: page, pageSize: size, filter: filter)))
+        return await withTaskGroup(of: Answer.self) { group in
+            for position in requests.indices {
+                let (source, page) = requests[position]
+                group.addTask { [source, page, position] in
+                    let result: Result<HistoryPage, APIError>
+                    do {
+                        result = .success(try await source.history(page: page, pageSize: size, filter: filter))
+                    } catch let error as APIError {
+                        result = .failure(error)
                     } catch {
-                        return (index, .failure(error))
+                        result = .failure(.cancelled)
                     }
+                    return Answer(position: position, source: source, result: result)
                 }
             }
-            var results: [(Int, Result<HistoryPage, APIError>)] = []
-            for await result in group { results.append(result) }
-            return results.sorted { $0.0 < $1.0 }.map { (requests[$0.0].0, $0.1) }
+            var answers: [Answer] = []
+            for await answer in group { answers.append(answer) }
+            answers.sort { $0.position < $1.position }
+            return answers.map { ($0.source, $0.result) }
         }
     }
 }

@@ -34,22 +34,35 @@ public struct ServerTickMenu: View {
     }
 }
 
-/// Opens a connection to each ticked server at the same time, in server order.
+/// Opens a connection to each ticked server at the same time, in server order. Each answer
+/// carries its own server, never matched back up by position (see 12b's Release-only mix-up).
 public enum TickedConnections {
+    private struct Answer: Sendable {
+        let position: Int
+        let instance: ServiceInstance
+        let result: Result<Connection, APIError>
+    }
+
     public static func connect(_ instances: [ServiceInstance], context: ServiceContext) async -> [(ServiceInstance, Result<Connection, APIError>)] {
-        await withTaskGroup(of: (Int, Result<Connection, APIError>).self) { group in
-            for (index, instance) in instances.enumerated() {
-                group.addTask {
-                    do throws(APIError) {
-                        return (index, .success(try await context.connections.connection(for: instance)))
+        await withTaskGroup(of: Answer.self) { group in
+            for position in instances.indices {
+                let instance = instances[position]
+                group.addTask { [instance, position] in
+                    let result: Result<Connection, APIError>
+                    do {
+                        result = .success(try await context.connections.connection(for: instance))
+                    } catch let error as APIError {
+                        result = .failure(error)
                     } catch {
-                        return (index, .failure(error))
+                        result = .failure(.cancelled)
                     }
+                    return Answer(position: position, instance: instance, result: result)
                 }
             }
-            var results: [(Int, Result<Connection, APIError>)] = []
-            for await result in group { results.append(result) }
-            return results.sorted { $0.0 < $1.0 }.map { (instances[$0.0], $0.1) }
+            var answers: [Answer] = []
+            for await answer in group { answers.append(answer) }
+            answers.sort { $0.position < $1.position }
+            return answers.map { ($0.instance, $0.result) }
         }
     }
 }
