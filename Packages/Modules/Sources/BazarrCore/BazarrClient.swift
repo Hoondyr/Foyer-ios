@@ -121,7 +121,14 @@ public struct BazarrClient: BazarrServicing {
         _ = try await http.send(Endpoint<EmptyResponse>.form(.patch, "api/subtitles", fields, timeout: Self.slowTimeout), on: connection)
     }
 
-    public func busyJobs() async throws(APIError) -> Int { -1 } // RED stub
+    public func busyJobs() async throws(APIError) -> Int {
+        var count = 0
+        for status in ["pending", "running"] {
+            let reply = try await http.send(Endpoint<Envelope<[JSONValue]>>.json(.get, "api/system/jobs", query: [field("status", status)]), on: connection)
+            count += reply.data.count
+        }
+        return count
+    }
 
     public func profiles() async throws(APIError) -> [BazarrProfile] {
         try await http.send(Endpoint<[BazarrProfile]>.json(.get, "api/system/languages/profiles"), on: connection)

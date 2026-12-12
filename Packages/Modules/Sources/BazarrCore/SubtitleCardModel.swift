@@ -58,15 +58,22 @@ public final class SubtitleCardModel {
     /// the queue empties, or the app stops waiting.
     public func search(_ language: BazarrLanguage) async throws(APIError) -> SearchOutcome {
         try await client.search(item, language: language)
-        try await reload()
-        return .stillSearching // RED stub
+        let result = try await settle { [self] in content.value?.state?.missing.contains(language) == false }
+        switch result {
+        case .done: return .found
+        case .queueIdle: return .notFound
+        case .gaveUp: return .stillSearching
+        }
     }
 
     /// Searches every missing language and follows it the same way. Found when at least one arrived.
     public func searchMissing() async throws(APIError) -> SearchOutcome {
+        let before = content.value?.state?.missing.count ?? 0
         try await client.searchMissing(item)
-        try await reload()
-        return .stillSearching // RED stub
+        let result = try await settle { [self] in content.value?.state?.missing.isEmpty == true }
+        let now = content.value?.state?.missing.count ?? 0
+        if result == .done || now < before { return .found }
+        return result == .queueIdle ? .notFound : .stillSearching
     }
 
     public func delete(_ subtitle: BazarrSubtitle) async throws(APIError) {
@@ -92,7 +99,18 @@ public final class SubtitleCardModel {
 
     public func download(_ result: BazarrProviderResult) async throws(APIError) {
         try await client.download(result, for: item)
-        try await reload()
+        // Bazarr queues the download: reload until its queue is empty.
+        _ = try await settle { false }
+    }
+
+    /// Reloads after each pause until `isDone` holds, Bazarr's queue is empty, or the polls run out.
+    private func settle(_ isDone: @escaping () -> Bool) async throws(APIError) -> SearchSettle.Result {
+        try await SearchSettle.wait(polls: polls, pause: pause, isDone: { () async throws(APIError) -> Bool in
+            try await reload()
+            return isDone()
+        }, isIdle: { () async throws(APIError) -> Bool in
+            try await client.busyJobs() == 0
+        })
     }
 
     /// A reload after a change: a failure here is reported, but the old value stays shown.

@@ -48,7 +48,8 @@ public final class SeriesSubtitlesModel {
 
     /// Have-tags first, then missing ones, each text once. Empty when Bazarr didn't answer.
     public func tags(forEpisode id: Int) -> [EpisodeTag] {
-        guard case let .loaded(list) = episodes, let state = list.first(where: { $0.id == id })?.state else { return [] }
+        // The last answer stays while a reload runs, so tags don't blink.
+        guard let state = episodes.value?.first(where: { $0.id == id })?.state else { return [] }
         var seen = Set<String>()
         let have = state.subtitles.map(\.tag).filter { seen.insert($0).inserted }.map { EpisodeTag(text: $0, isMissing: false) }
         let missing = state.missing.map(\.tag).filter { seen.insert($0).inserted }.map { EpisodeTag(text: $0, isMissing: true) }
@@ -69,20 +70,55 @@ public final class SeriesSubtitlesModel {
 
     /// Whole series (nil) uses Bazarr's series search; a season searches each episode with gaps.
     public func searchMissing(season: Int?) async throws(APIError) -> SearchOutcome {
+        let before = missingCount(inSeason: season)
+        var timedOut = false
         if let season {
             for episode in episodes(inSeason: season) where !episode.state.missing.isEmpty {
-                try await client.searchMissing(.episode(seriesID: seriesID, episodeID: episode.id))
+                // One slow episode mustn't drop the rest of the season.
+                do throws(APIError) {
+                    try await client.searchMissing(.episode(seriesID: seriesID, episodeID: episode.id))
+                } catch .timedOut {
+                    timedOut = true
+                }
             }
         } else {
             try await client.searchMissing(seriesID: seriesID)
         }
-        await load()
-        return .stillSearching // RED stub
+        let result = try await settle { [self] in missingCount(inSeason: season) == 0 }
+        if result == .done || missingCount(inSeason: season) < before { return .found }
+        return result == .queueIdle && !timedOut ? .notFound : .stillSearching
     }
 
     public func searchMissing(episodeID: Int) async throws(APIError) -> SearchOutcome {
+        let before = missing(episodeID)
         try await client.searchMissing(.episode(seriesID: seriesID, episodeID: episodeID))
-        await load()
-        return .stillSearching // RED stub
+        let result = try await settle { [self] in missing(episodeID) == 0 }
+        if result == .done || missing(episodeID) < before { return .found }
+        return result == .queueIdle ? .notFound : .stillSearching
+    }
+
+    private func missing(_ episodeID: Int) -> Int {
+        episodes.value?.first { $0.id == episodeID }?.state.missing.count ?? 0
+    }
+
+    /// Reloads after each pause until `isDone` holds, Bazarr's queue is empty, or the polls run out.
+    private func settle(_ isDone: @escaping () -> Bool) async throws(APIError) -> SearchSettle.Result {
+        try await SearchSettle.wait(polls: polls, pause: pause, isDone: { () async throws(APIError) -> Bool in
+            try await refresh()
+            return isDone()
+        }, isIdle: { () async throws(APIError) -> Bool in
+            try await client.busyJobs() == 0
+        })
+    }
+
+    /// A reload that reports its failure (the last answer stays shown).
+    private func refresh() async throws(APIError) {
+        let previous = episodes.value
+        do throws(APIError) {
+            episodes = .loaded(try await client.episodes(seriesID: seriesID))
+        } catch {
+            if error != .cancelled { episodes = .failed(error, previous: previous) }
+            throw error
+        }
     }
 }

@@ -38,6 +38,12 @@ public enum SearchSettle {
         isDone: () async throws(APIError) -> Bool,
         isIdle: () async throws(APIError) -> Bool
     ) async throws(APIError) -> Result {
-        .gaveUp // RED stub
+        for poll in 0..<polls {
+            await pause(poll)
+            if try await isDone() { return .done }
+            // The last job may have finished between the two checks: look once more.
+            if try await isIdle() { return try await isDone() ? .done : .queueIdle }
+        }
+        return .gaveUp
     }
 }
