@@ -76,4 +76,29 @@ import UIKit
         _ = try await loader.image(for: source, maxPixelSize: 300)
         #expect(StubURLProtocol.requests(for: host).count == 1) // register() reset the log; the retry hit the network
     }
+    @Test func triesFallbackWhenPrimaryFails() async throws {
+        let remoteHost = uniqueHost()
+        StubURLProtocol.register(host: host) { _ in .response(status: 404, body: Data()) }
+        StubURLProtocol.register(host: remoteHost) { _ in
+            .response(status: 200, body: Self.posterPNG, headers: ["Content-Type": "image/png"])
+        }
+        let remote = ImageSource(url: URL(string: "https://\(remoteHost)/p.jpg")!)
+        let chained = ImageSource(url: source.url, headers: source.headers, fallbacks: [remote])
+        let loader = ImageLoader(session: StubURLProtocol.session())
+        _ = try await loader.image(for: chained, maxPixelSize: 300)
+        #expect(StubURLProtocol.requests(for: host).count == 1)
+        #expect(StubURLProtocol.requests(for: remoteHost).count == 1)
+        // The server's key never goes to the public host.
+        #expect(StubURLProtocol.requests(for: remoteHost).first?.value(forHTTPHeaderField: "X-Api-Key") == nil)
+    }
+
+    @Test func throwsWhenEveryFallbackFails() async {
+        let remoteHost = uniqueHost()
+        StubURLProtocol.register(host: host) { _ in .response(status: 404, body: Data()) }
+        StubURLProtocol.register(host: remoteHost) { _ in .response(status: 404, body: Data()) }
+        let chained = ImageSource(url: source.url, headers: source.headers,
+                                  fallbacks: [ImageSource(url: URL(string: "https://\(remoteHost)/p.jpg")!)])
+        let loader = ImageLoader(session: StubURLProtocol.session())
+        await #expect(throws: (any Error).self) { try await loader.image(for: chained, maxPixelSize: 300) }
+    }
 }

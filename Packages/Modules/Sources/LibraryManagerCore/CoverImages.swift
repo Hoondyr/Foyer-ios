@@ -3,17 +3,32 @@ import Foundation
 
 public enum CoverImages {
     /// Prefers the server's own cached copy (needs the API key header), falling back to
-    /// the public remote URL. The key is only ever sent to the server's own host.
-    public static func source(_ images: [MediaImage], type: CoverType, connection: Connection, version: APIVersion = .v3) -> ImageSource? {
+    /// the public remote URL, which is also tried when the cached copy fails to load (the
+    /// servers hand out the local path even when their download failed). The key is only
+    /// ever sent to the server's own host. With `resizedHeight`, the server's smaller copy
+    /// ("poster-500.jpg", what its web UI shows) is asked for instead; the server answers
+    /// with the full one when it has no smaller copy.
+    public static func source(
+        _ images: [MediaImage], type: CoverType, connection: Connection, version: APIVersion = .v3, resizedHeight: Int? = nil
+    ) -> ImageSource? {
         guard let image = images.first(where: { $0.coverType == type }) else { return nil }
-        if let path = image.url.map({ apiPath($0, version: version) }), !path.isEmpty, let url = resolve(path, against: connection.baseURL) {
-            let headers = sameServer(url, connection.baseURL) ? ["X-Api-Key": connection.apiKey] : [:]
-            return ImageSource(url: url, headers: headers)
-        }
-        if let remote = image.remoteUrl {
-            return ImageSource(url: remote)
-        }
-        return nil
+        let remote = image.remoteUrl.map { ImageSource(url: $0) }
+        guard let path = image.url.map({ apiPath($0, version: version) }), !path.isEmpty,
+              let url = resolve(path, against: connection.baseURL)
+        else { return remote }
+        let headers = sameServer(url, connection.baseURL) ? ["X-Api-Key": connection.apiKey] : [:]
+        let full = ImageSource(url: url, headers: headers, fallbacks: remote.map { [$0] } ?? [])
+        guard let resizedHeight, let small = resized(url, type: type, height: resizedHeight) else { return full }
+        return ImageSource(url: small, headers: headers, fallbacks: full.fallbacks)
+    }
+
+    /// "…/poster.jpg?lastWrite=1" becomes "…/poster-500.jpg?lastWrite=1".
+    static func resized(_ url: URL, type: CoverType, height: Int) -> URL? {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: true) else { return nil }
+        let name = "/\(type.rawValue).jpg"
+        guard components.path.lowercased().hasSuffix(name) else { return nil }
+        components.path = String(components.path.dropLast(name.count)) + "/\(type.rawValue)-\(height).jpg"
+        return components.url
     }
 
     /// The server's own cover path ("/MediaCover/12/poster.jpg", maybe after a URL base) needs a

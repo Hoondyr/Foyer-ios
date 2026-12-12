@@ -45,7 +45,21 @@ public actor ImageLoader {
         return image
     }
 
+    /// Tries the source, then each fallback in turn; a cancelled load stops there.
     private static func fetch(_ source: ImageSource, maxPixelSize: Int, session: URLSession) async throws -> UIImage {
+        var lastError: any Error = ImageLoadError.undecodable
+        for candidate in [source] + source.fallbacks {
+            do {
+                return try await fetchOne(candidate, maxPixelSize: maxPixelSize, session: session)
+            } catch {
+                if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }
+                lastError = error
+            }
+        }
+        throw lastError
+    }
+
+    private static func fetchOne(_ source: ImageSource, maxPixelSize: Int, session: URLSession) async throws -> UIImage {
         var request = URLRequest(url: source.url)
         for (field, value) in source.headers {
             request.setValue(value, forHTTPHeaderField: field)

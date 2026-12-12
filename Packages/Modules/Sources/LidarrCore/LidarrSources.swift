@@ -3,19 +3,25 @@ import Foundation
 import LibraryManagerCore
 
 public enum LidarrCovers {
+    /// Lidarr keeps 500 and 250 pixel tall copies of posters and covers; its web UI uses them.
+    static let smallHeight = 500
+
     /// The album's cover, or its artist's poster when the album has none.
     public static func albumCover(_ album: Album, artist: Artist? = nil, connection: Connection) -> ImageSource? {
-        CoverImages.source(album.images, type: .cover, connection: connection, version: .v1)
+        CoverImages.source(album.images, type: .cover, connection: connection, version: .v1, resizedHeight: smallHeight)
             ?? (artist ?? album.artist).flatMap { artistPoster($0, connection: connection) }
     }
 
     public static func artistPoster(_ artist: Artist, connection: Connection) -> ImageSource? {
-        CoverImages.source(artist.images, type: .poster, connection: connection, version: .v1)
+        CoverImages.source(artist.images, type: .poster, connection: connection, version: .v1, resizedHeight: smallHeight)
     }
 
-    /// A search result's poster, usually only the remote one since the artist isn't added yet.
+    /// A search result's poster. The artist isn't added yet, so the server only offers a proxy
+    /// that downloads the public image first; asking the public host directly is quicker.
     public static func lookupPoster(_ lookup: ArtistLookup, connection: Connection) -> ImageSource? {
-        CoverImages.source(lookup.images, type: .poster, connection: connection, version: .v1)
+        guard let source = CoverImages.source(lookup.images, type: .poster, connection: connection, version: .v1) else { return nil }
+        guard let remote = source.fallbacks.first else { return source }
+        return ImageSource(url: remote.url, headers: remote.headers, fallbacks: [ImageSource(url: source.url, headers: source.headers)])
     }
 
     public static func artistBackdrop(_ artist: Artist, connection: Connection) -> ImageSource? {

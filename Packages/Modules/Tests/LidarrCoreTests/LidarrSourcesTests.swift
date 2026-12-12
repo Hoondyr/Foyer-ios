@@ -128,3 +128,47 @@ import Testing
         await #expect(throws: APIError.notFound) { try await source.markFailed(items[0]) }
     }
 }
+
+/// Which picture each Lidarr screen asks for, and what it falls back to.
+@Suite struct LidarrCoversTests {
+    let connection = Connection(baseURL: URL(string: "https://h/")!, apiKey: "k")
+
+    @Test func artistPosterUsesSmallCopyWithFallbacks() throws {
+        let artist = Artist(id: 3, artistName: "A", images: [
+            MediaImage(coverType: .poster, url: "/MediaCover/3/poster.jpg", remoteUrl: URL(string: "https://r/a.jpg")),
+        ])
+        let source = try #require(LidarrCovers.artistPoster(artist, connection: connection))
+        #expect(source.url.absoluteString == "https://h/api/v1/mediacover/artist/3/poster-500.jpg")
+        #expect(source.fallbacks.map(\.url.absoluteString) == ["https://r/a.jpg"])
+    }
+
+    @Test func albumCoverUsesSmallCopy() throws {
+        let album = Album(id: 7, title: "B", artistId: 3, images: [
+            MediaImage(coverType: .cover, url: "/MediaCover/Albums/7/cover.jpg", remoteUrl: nil),
+        ])
+        let source = try #require(LidarrCovers.albumCover(album, connection: connection))
+        #expect(source.url.absoluteString == "https://h/api/v1/mediacover/album/7/cover-500.jpg")
+    }
+
+    @Test func backdropKeepsFullSizeAndFallsBackToRemote() throws {
+        let artist = Artist(id: 3, artistName: "A", images: [
+            MediaImage(coverType: .fanart, url: "/MediaCover/3/fanart.jpg", remoteUrl: URL(string: "https://r/f.jpg")),
+        ])
+        let source = try #require(LidarrCovers.artistBackdrop(artist, connection: connection))
+        #expect(source.url.absoluteString == "https://h/api/v1/mediacover/artist/3/fanart.jpg")
+        #expect(source.fallbacks.map(\.url.absoluteString) == ["https://r/f.jpg"])
+    }
+
+    /// Search results come from the public image host directly; the server's proxy copy
+    /// (it downloads the same file first) is only the fallback.
+    @Test func lookupPosterPrefersRemote() throws {
+        let raw = try JSONDecoder().decode(JSONValue.self, from: Data(#"""
+        {"artistName":"A","foreignArtistId":"f","images":[{"coverType":"poster","url":"/MediaCoverProxy/abc/a.jpg","remoteUrl":"https://r/a.jpg"}]}
+        """#.utf8))
+        let lookup = try ArtistLookup(raw: raw)
+        let source = try #require(LidarrCovers.lookupPoster(lookup, connection: connection))
+        #expect(source.url.absoluteString == "https://r/a.jpg")
+        #expect(source.headers.isEmpty)
+        #expect(source.fallbacks.map(\.url.absoluteString) == ["https://h/MediaCoverProxy/abc/a.jpg"])
+    }
+}
