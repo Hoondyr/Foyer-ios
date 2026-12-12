@@ -16,13 +16,32 @@ extension LidarrClient {
     }
 
     /// Lidarr has no bulk PUT for files; `trackfile/editor` changes only the fields it is sent.
-    public func updateTrackFiles(ids: [Int], _ edit: FileEdit) async throws(APIError) {
-        guard !ids.isEmpty else { return }
-        var body: [String: JSONValue] = ["trackFileIds": .array(ids.map { .number(Double($0)) })]
-        if let quality = edit.quality { body["quality"] = quality.modelJSON }
-        if let group = edit.releaseGroup { body["releaseGroup"] = .string(group) }
-        guard body.count > 1 else { return }
-        _ = try await http.send(ManagerAPI.put("api/v1/trackfile/editor", .object(body)), on: connection)
+    /// It replaces a file's whole quality, revision included, so a new quality goes out once per
+    /// revision to keep each file's Proper or Repack.
+    public func updateTrackFiles(_ files: [MediaFile], _ edit: FileEdit) async throws(APIError) {
+        guard !files.isEmpty, edit.quality != nil || edit.releaseGroup != nil else { return }
+        let groups: [[MediaFile]] = edit.quality == nil
+            ? [files]
+            : Dictionary(grouping: files, by: \.revision).values.sorted { ($0.first?.id ?? 0) < ($1.first?.id ?? 0) }
+        for group in groups {
+            var body: [String: JSONValue] = ["trackFileIds": .array(group.map { .number(Double($0.id)) })]
+            if let quality = edit.quality, let revision = group.first?.revision {
+                body["quality"] = .object([
+                    "quality": quality.raw,
+                    "revision": .object([
+                        "version": .number(Double(revision.version)), "real": .number(Double(revision.real)),
+                        "isRepack": .bool(revision.isRepack),
+                    ]),
+                ])
+            }
+            if let group = edit.releaseGroup { body["releaseGroup"] = .string(group) }
+            _ = try await http.send(ManagerAPI.put("api/v1/trackfile/editor", .object(body)), on: connection)
+        }
+    }
+
+    /// One edition's tracks, for matching music files.
+    public func tracks(releaseID: Int) async throws(APIError) -> [Track] {
+        try await http.send(.json(.get, "api/v1/track", query: [URLQueryItem(name: "albumReleaseId", value: "\(releaseID)")]), on: connection)
     }
 
     public func deleteTrackFiles(ids: [Int]) async throws(APIError) {
@@ -82,8 +101,8 @@ extension LidarrClient {
                     .sorted(by: Album.missingOrder)
                     .map { ImportAlbum(id: $0.id, title: $0.title, year: $0.releaseDate.map { Calendar.current.component(.year, from: $0) }) }
             },
-            tracks: { (albumID: Int) async throws(APIError) -> [ImportEpisode] in
-                try await client.tracks(albumID: albumID).map {
+            tracks: { (releaseID: Int) async throws(APIError) -> [ImportEpisode] in
+                try await client.tracks(releaseID: releaseID).map {
                     ImportEpisode(id: $0.id, seasonNumber: $0.mediumNumber, episodeNumber: $0.absoluteTrackNumber ?? 0,
                                   title: $0.title, hasFile: $0.hasFile)
                 }

@@ -97,7 +97,7 @@ struct MissingAlbumsScreen: View {
     @ViewBuilder
     private func albumScreen(_ route: MissingAlbumRoute) -> some View {
         if let target = session(for: route.server) {
-            AlbumDetailScreen(albumID: route.id, session: target)
+            AlbumDetailScreen(albumID: route.id, session: target, onChange: { _ in Task { await list.reload() } })
         }
     }
 

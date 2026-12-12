@@ -107,9 +107,14 @@ public struct MediaInfo: Decodable, Hashable, Sendable {
         videoBitDepth = whole(.videoBitDepth)
         audioStreamCount = whole(.audioStreamCount)
         videoFps = try? c.decodeIfPresent(Double.self, forKey: .videoFps)
-        audioBitrateText = text(.audioBitRate)
-        audioBits = text(.audioBits)
-        audioSampleRate = text(.audioSampleRate)
+        // Lidarr sends "0 kbps", "0bit" or "0kHz" when it couldn't read the value.
+        func audio(_ key: CodingKeys) -> String? {
+            guard let value = text(key) else { return nil }
+            return Double(value.prefix { $0.isNumber || $0 == "." }) == 0 ? nil : value
+        }
+        audioBitrateText = audio(.audioBitRate)
+        audioBits = audio(.audioBits)
+        audioSampleRate = audio(.audioSampleRate)
     }
 
     private enum CodingKeys: String, CodingKey {

@@ -51,7 +51,7 @@ public struct LidarrModule: ServiceModule {
         try await LidarrClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey)).status().version
     }
 
-    /// Calendar and history rows carry the album id.
+    /// Queue rows with a download id open Manual Import for that download.
     public func manualImportView(
         for item: ActivityItem, instance: ServiceInstance, context: ServiceContext,
         onImported: @escaping @MainActor () -> Void
@@ -64,6 +64,7 @@ public struct LidarrModule: ServiceModule {
         })
     }
 
+    /// Calendar and history rows carry the album id.
     public func detailView(mediaID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView? {
         AnyView(LidarrAlbumLoader(albumID: mediaID, instance: instance, context: context))
     }

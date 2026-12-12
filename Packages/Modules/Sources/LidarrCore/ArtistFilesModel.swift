@@ -71,7 +71,7 @@ public final class ArtistFilesModel {
 
     public func updateFiles(ids: [Int], _ edit: FileEdit) async -> Bool {
         do throws(APIError) {
-            try await client.updateTrackFiles(ids: ids, edit)
+            try await client.updateTrackFiles(allFiles.filter { ids.contains($0.id) }, edit)
             selection.end()
             await load()
             return true

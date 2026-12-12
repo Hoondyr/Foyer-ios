@@ -48,7 +48,9 @@ public struct ManualImportModel: Sendable {
         switch kind {
         case .series: return "Pick episodes for \(files)"
         case .movie: return "Pick a movie for \(files)"
-        case .artist: return "Pick tracks for \(files)"
+        case .artist:
+            let waiting = blockedFiles.allSatisfy { $0.mediaID != nil && $0.albumID != nil && $0.albumReleaseID == nil }
+            return waiting ? "Waiting for Lidarr to match \(files)" : "Pick tracks for \(files)"
         }
     }
 
@@ -129,8 +131,14 @@ public struct ManualImportModel: Sendable {
                     file.albumTitle = reply.albumTitle
                 }
                 if file.albumID == reply.albumID {
-                    if file.albumReleaseID == nil { file.albumReleaseID = reply.albumReleaseID }
-                    if file.episodes.isEmpty { file.episodes = reply.episodes }
+                    if file.albumReleaseID == nil, let release = reply.albumReleaseID {
+                        // Tracks picked before the server chose an edition may be another
+                        // edition's, so the edition's own matched tracks replace them.
+                        file.albumReleaseID = release
+                        file.episodes = reply.episodes
+                    } else if file.episodes.isEmpty {
+                        file.episodes = reply.episodes
+                    }
                 }
             } else {
                 if file.seasonNumber == nil, file.mediaID == reply.mediaID { file.seasonNumber = reply.seasonNumber }

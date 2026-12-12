@@ -108,7 +108,7 @@ struct ImportFileEditor: View {
                 if kind == .artist, let artistID = media?.id { await data.loadAlbums(artistID: artistID) }
             }
             .task(id: album?.id) {
-                if kind == .artist, let albumID = album?.id { await data.loadTracks(albumID: albumID) }
+                if kind == .artist, let releaseID = editionID { await data.loadTracks(releaseID: releaseID) }
             }
         }
     }
@@ -150,24 +150,33 @@ struct ImportFileEditor: View {
         } label: {
             LabeledContent("Album", value: album.map { $0.title.isEmpty ? "#\($0.id)" : $0.title } ?? "Choose")
         }
-        if let album {
+        if let releaseID = editionID {
             NavigationLink {
-                EpisodePickerList(episodes: data.tracks[album.id] ?? file.episodes, selection: $episodeIDs, noun: "Track")
+                EpisodePickerList(episodes: data.tracks[releaseID] ?? file.episodes, selection: $episodeIDs, noun: "Track")
             } label: {
-                LabeledContent("Tracks", value: trackText(albumID: album.id))
+                LabeledContent("Tracks", value: trackText(releaseID: releaseID))
             }
+        } else if album != nil {
+            // The server picks the edition and matches the tracks when the file is checked again.
+            LabeledContent("Tracks", value: "Matched after saving")
         }
     }
 
-    private func trackText(albumID: Int) -> String {
-        let all = data.tracks[albumID] ?? file.episodes
+    /// The edition the server matched, while the album is still the file's own.
+    private var editionID: Int? {
+        guard let album, album.id == file.albumID, media?.id == file.mediaID else { return nil }
+        return file.albumReleaseID
+    }
+
+    private func trackText(releaseID: Int) -> String {
+        let all = data.tracks[releaseID] ?? file.episodes
         let numbers = all.filter { episodeIDs.contains($0.id) }.map(\.episodeNumber).sorted()
         return numbers.isEmpty ? "None" : numbers.map(String.init).joined(separator: ", ")
     }
 
     /// Where the chosen episodes (or tracks) come from.
     private var episodePool: [ImportEpisode] {
-        let loaded = kind == .artist ? album.flatMap { data.tracks[$0.id] } : media.flatMap { data.episodes[$0.id] }
+        let loaded = kind == .artist ? editionID.flatMap { data.tracks[$0] } : media.flatMap { data.episodes[$0.id] }
         return (loaded ?? []) + file.episodes
     }
 

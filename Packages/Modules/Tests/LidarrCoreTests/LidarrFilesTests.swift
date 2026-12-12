@@ -39,17 +39,42 @@ import Testing
         #expect(query() == ["albumId": "7"])
     }
 
+    func file(_ id: Int, version: Int = 1) -> MediaFile {
+        MediaFile(id: id, size: 1, qualityName: "FLAC", relativePath: nil, revision: FileRevision(version: version))
+    }
+
     @Test func editSendsOnlyChangedFields() async throws {
         StubURLProtocol.route(host: host, ["PUT /api/v1/trackfile/editor": .json(Data("[]".utf8), status: 202)])
-        try await client.updateTrackFiles(ids: [1, 2], FileEdit(releaseGroup: "X"))
+        try await client.updateTrackFiles([file(1), file(2)], FileEdit(releaseGroup: "X"))
         #expect(try body("PUT /api/v1/trackfile/editor") == .object(["trackFileIds": .array([.number(1), .number(2)]), "releaseGroup": .string("X")]))
     }
 
     @Test func noEditSendsNothing() async throws {
         StubURLProtocol.route(host: host, [:])
-        try await client.updateTrackFiles(ids: [1], FileEdit())
-        try await client.updateTrackFiles(ids: [], FileEdit(releaseGroup: "X"))
+        try await client.updateTrackFiles([file(1)], FileEdit())
+        try await client.updateTrackFiles([], FileEdit(releaseGroup: "X"))
         #expect(StubURLProtocol.requests(for: host).isEmpty)
+    }
+
+    /// The editor replaces the whole quality, so each file keeps its own Proper/Repack revision.
+    @Test func qualityEditKeepsRevision() async throws {
+        StubURLProtocol.route(host: host, ["PUT /api/v1/trackfile/editor": .json(Data("[]".utf8), status: 202)])
+        let flac = QualityOption(id: 6, name: "FLAC", raw: .object(["id": .number(6), "name": .string("FLAC")]))
+        try await client.updateTrackFiles([file(1), file(2, version: 2), file(3)], FileEdit(quality: flac))
+        let bodies = try StubURLProtocol.requests(for: host).map { try JSONDecoder().decode(JSONValue.self, from: try #require($0.httpBody)) }
+        #expect(bodies.count == 2)
+        let proper = try #require(bodies.first { $0["trackFileIds"] == .array([.number(2)]) })
+        #expect(proper["quality"]?["revision"]?["version"] == .number(2))
+        #expect(proper["quality"]?["quality"]?["name"] == .string("FLAC"))
+        let plain = try #require(bodies.first { $0["trackFileIds"] == .array([.number(1), .number(3)]) })
+        #expect(plain["quality"]?["revision"]?["version"] == .number(1))
+    }
+
+    @Test func tracksByEdition() async throws {
+        StubURLProtocol.route(host: host, ["GET /api/v1/track": .json(try load("track"))])
+        let tracks = try await client.manualImporter().tracks(releaseID: 70)
+        #expect(!tracks.isEmpty)
+        #expect(query() == ["albumReleaseId": "70"])
     }
 
     @Test func deleteUsesTrackFilePaths() async throws {

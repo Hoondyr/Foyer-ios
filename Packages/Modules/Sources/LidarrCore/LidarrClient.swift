@@ -38,7 +38,7 @@ public protocol LidarrServicing: TagSource, QualityLanguageSource {
     // 14b: files, rename, releases, Missing and the mass editor.
     func trackFiles(artistID: Int) async throws(APIError) -> [MediaFile]
     func trackFiles(albumID: Int) async throws(APIError) -> [MediaFile]
-    func updateTrackFiles(ids: [Int], _ edit: FileEdit) async throws(APIError)
+    func updateTrackFiles(_ files: [MediaFile], _ edit: FileEdit) async throws(APIError)
     func deleteTrackFiles(ids: [Int]) async throws(APIError)
     func renamePreviews(artistID: Int) async throws(APIError) -> [RenamePreview]
     @discardableResult func renameFiles(artistID: Int, fileIDs: [Int]) async throws(APIError) -> Int?

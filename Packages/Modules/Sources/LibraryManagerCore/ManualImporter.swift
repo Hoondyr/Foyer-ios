@@ -50,13 +50,13 @@ public protocol ManualImporting: QualityLanguageSource {
     func episodes(seriesID: Int) async throws(APIError) -> [ImportEpisode]
     /// The artist's albums, newest first (Lidarr).
     func albums(artistID: Int) async throws(APIError) -> [ImportAlbum]
-    /// The album's tracks as episodes: disc for season, position for number (Lidarr).
-    func tracks(albumID: Int) async throws(APIError) -> [ImportEpisode]
+    /// One album edition's tracks as episodes: disc for season, position for number (Lidarr).
+    func tracks(releaseID: Int) async throws(APIError) -> [ImportEpisode]
 }
 
 extension ManualImporting {
     public func albums(artistID: Int) async throws(APIError) -> [ImportAlbum] { [] }
-    public func tracks(albumID: Int) async throws(APIError) -> [ImportEpisode] { [] }
+    public func tracks(releaseID: Int) async throws(APIError) -> [ImportEpisode] { [] }
 }
 
 /// Manual import over the endpoints the arrs share (v3 for Sonarr and Radarr, v1 for Lidarr).
@@ -131,5 +131,5 @@ public struct ManagerManualImporter: ManualImporting {
     public func mediaChoices() async throws(APIError) -> [ImportMediaChoice] { try await loadMediaChoices() }
     public func episodes(seriesID: Int) async throws(APIError) -> [ImportEpisode] { try await loadEpisodes(seriesID) }
     public func albums(artistID: Int) async throws(APIError) -> [ImportAlbum] { try await loadAlbums(artistID) }
-    public func tracks(albumID: Int) async throws(APIError) -> [ImportEpisode] { try await loadTracks(albumID) }
+    public func tracks(releaseID: Int) async throws(APIError) -> [ImportEpisode] { try await loadTracks(releaseID) }
 }

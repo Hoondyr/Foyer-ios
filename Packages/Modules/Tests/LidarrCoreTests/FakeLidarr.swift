@@ -108,7 +108,9 @@ actor FakeLidarr: LidarrServicing {
     func languages() async throws(APIError) -> [LanguageOption] { [] }
     func trackFiles(artistID: Int) async throws(APIError) -> [MediaFile] { try record("files-artist/\(artistID)"); return fileList }
     func trackFiles(albumID: Int) async throws(APIError) -> [MediaFile] { try record("files-album/\(albumID)"); return fileList }
-    func updateTrackFiles(ids: [Int], _ edit: FileEdit) async throws(APIError) { try await write("update-files/\(ids.map(String.init).joined(separator: ","))") }
+    func updateTrackFiles(_ files: [MediaFile], _ edit: FileEdit) async throws(APIError) {
+        try await write("update-files/\(files.map { String($0.id) }.joined(separator: ","))")
+    }
     func deleteTrackFiles(ids: [Int]) async throws(APIError) {
         try await write("delete-files/\(ids.map(String.init).joined(separator: ","))")
         fileList.removeAll { ids.contains($0.id) }

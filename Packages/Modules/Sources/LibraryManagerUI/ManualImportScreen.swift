@@ -87,7 +87,7 @@ public struct ManualImportScreen: View {
             ContentUnavailableView {
                 Label("Can't Load Files", systemImage: "exclamationmark.triangle")
             } description: {
-                Text("\(error.userMessage)\n\nManual import needs Sonarr v4 or Radarr v5. For older servers, use the web UI.")
+                Text("\(error.userMessage)\n\nManual import needs Sonarr v4, Radarr v5 or Lidarr v2. For older servers, use the web UI.")
             } actions: {
                 Button("Try Again") { Task { await load() } }
             }
@@ -97,7 +97,7 @@ public struct ManualImportScreen: View {
                     ContentUnavailableView(
                         "No Files Found",
                         systemImage: "doc",
-                        description: Text(source.isFolder ? "The server found no video files in this folder." : "The server found no video files for this download.")
+                        description: Text(source.isFolder ? "The server found no media files in this folder." : "The server found no media files for this download.")
                     )
                 } else {
                     fileList(model)

@@ -44,7 +44,7 @@ final class ImportPickerData: QualityLanguageLists {
     private(set) var languages: [LanguageOption]?
     private(set) var media: [ImportMediaChoice]?
     private(set) var episodes: [Int: [ImportEpisode]] = [:]
-    /// Lidarr: albums by artist id, tracks by album id.
+    /// Lidarr: albums by artist id, tracks by edition (release) id.
     private(set) var albums: [Int: [ImportAlbum]] = [:]
     private(set) var tracks: [Int: [ImportEpisode]] = [:]
     private(set) var error: APIError?
@@ -78,9 +78,9 @@ final class ImportPickerData: QualityLanguageLists {
         do throws(APIError) { albums[artistID] = try await importer.albums(artistID: artistID) } catch { self.error = error }
     }
 
-    func loadTracks(albumID: Int) async {
-        guard tracks[albumID] == nil else { return }
-        do throws(APIError) { tracks[albumID] = try await importer.tracks(albumID: albumID) } catch { self.error = error }
+    func loadTracks(releaseID: Int) async {
+        guard tracks[releaseID] == nil else { return }
+        do throws(APIError) { tracks[releaseID] = try await importer.tracks(releaseID: releaseID) } catch { self.error = error }
     }
 
     func seasons(seriesID: Int) -> [Int] {

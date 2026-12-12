@@ -101,6 +101,20 @@ import TestSupport
         #expect(model.selection.contains(file.id))
     }
 
+    /// Tracks picked before the server chose an edition may belong to another edition, so the
+    /// edition's own matched tracks replace them when it arrives.
+    @Test func recheckReplacesTracksWhenEditionArrives() throws {
+        let original = try files()
+        var model = ManualImportModel(kind: .artist, files: original)
+        let path = original[1].path
+        model.apply(.album(id: 7, title: "Rainbow"), to: [path])
+        model.apply(.episodes([ImportEpisode(id: 999, seasonNumber: 1, episodeNumber: 1, title: nil, hasFile: false)]), to: [path])
+        model.merge(rechecked: [ManualImportFileCopy.with(path: path, from: original[0])])
+        let file = try #require(model.files.first { $0.path == path })
+        #expect(file.albumReleaseID == 70)
+        #expect(file.episodes.map(\.id) == [101])
+    }
+
     @Test func seriesBodyUnchanged() throws {
         let file = try importFiles("manualimport-sonarr")[0]
         #expect(keys(file.reprocessItem(.series)) == ["path", "seriesId", "languages", "releaseGroup", "indexerFlags", "quality",

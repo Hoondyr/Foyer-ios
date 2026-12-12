@@ -216,7 +216,7 @@ struct ArtistDetailScreen: View {
         }
     }
 
-    /// RefreshArtist rescans the disk too; the banner follows it and the screen reloads when it ends.
+    /// The banner follows the rename and the screen reloads when it ends.
     private func renameFiles(_ ids: [Int], artist: Artist) {
         let client = session.client
         Task {
@@ -229,6 +229,7 @@ struct ArtistDetailScreen: View {
         }
     }
 
+    /// RefreshArtist rescans the disk too; the banner follows it and the screen reloads when it ends.
     private func refreshAndScan(_ artist: Artist) {
         let client = session.client
         Task {

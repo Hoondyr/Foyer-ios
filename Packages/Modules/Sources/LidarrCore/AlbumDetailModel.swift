@@ -114,7 +114,7 @@ public final class AlbumDetailModel {
 
     public func updateFiles(ids: [Int], _ edit: FileEdit) async -> Bool {
         do {
-            try await client.updateTrackFiles(ids: ids, edit)
+            try await client.updateTrackFiles(files.filter { ids.contains($0.id) }, edit)
             fileSelection.end()
             await loadFiles()
             return true

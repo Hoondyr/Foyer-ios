@@ -32,6 +32,15 @@ import Testing
         #expect(FileText.mediaLine(try files()[0].mediaInfo) == "FLAC 2.0 · 1411 kbps · 16bit · 44.1kHz")
     }
 
+    @Test func zeroAudioValuesAreHidden() throws {
+        let json = #"{"audioBitRate":"0 kbps","audioBits":"0bit","audioSampleRate":"0kHz","audioCodec":"MP3"}"#
+        let info = try JSONDecoder.server.decode(MediaInfo.self, from: Data(json.utf8))
+        #expect(info.audioBitrateText == nil)
+        #expect(info.audioBits == nil)
+        #expect(info.audioSampleRate == nil)
+        #expect(FileText.mediaLine(info) == "MP3")
+    }
+
     @Test func audioDetailRows() throws {
         let rows = FileText.detailRows(try files()[0])
         let values = Dictionary(rows.map { ($0.label, $0.value) }, uniquingKeysWith: { first, _ in first })

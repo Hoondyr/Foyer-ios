@@ -35,7 +35,7 @@ public struct FileCard: View {
                     Spacer(minLength: 0)
                 }
 
-                Text(file.relativePath ?? file.path ?? "File \(file.id)")
+                Text(fileName)
                     .font(.callout)
                     .lineLimit(2)
                     .truncationMode(.middle)
@@ -54,6 +54,15 @@ public struct FileCard: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelecting && isSelected ? .isSelected : [])
+    }
+
+    /// Lidarr track files have no relative path, so show the file's own name.
+    private var fileName: String {
+        if let relative = file.relativePath { return relative }
+        if let path = file.path, let name = path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last {
+            return String(name)
+        }
+        return "File \(file.id)"
     }
 
     private var detailsLine: String? {
