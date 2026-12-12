@@ -21,6 +21,8 @@ public struct Endpoint<Response: Sendable>: Sendable {
     public var timeout: TimeInterval?
     /// Sent as an `application/x-www-form-urlencoded` body instead of JSON (Bazarr's writes).
     public var form: [URLQueryItem]?
+    /// Extra request headers (Beszel's `Authorization` token).
+    public var headers: [String: String] = [:]
 
     public init(
         method: HTTPMethod,

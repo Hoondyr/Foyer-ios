@@ -12,8 +12,16 @@ public struct ServiceKind: Hashable, Sendable, Identifiable {
     public let links: [String]
     /// Path under the base URL where `ping` lives, for the fallback-URL check ("" means `<base>/ping`).
     public let probePrefix: String
+    /// How the server answers a reachability check (fallback URLs, Test Connection).
+    public let probe: ProbeRule
+    /// How its servers sign in; the server form shows the matching fields.
+    public let signIn: SignIn
 
-    public init(id: String, displayName: String, systemImage: String, defaultPort: Int?, webLinks: [WebLink] = [], links: [String] = [], probePrefix: String = "") {
+    public init(
+        id: String, displayName: String, systemImage: String, defaultPort: Int?,
+        webLinks: [WebLink] = [], links: [String] = [], probePrefix: String = "",
+        signIn: SignIn = .apiKey, probe: ProbeRule? = nil
+    ) {
         self.id = id
         self.displayName = displayName
         self.systemImage = systemImage
@@ -21,5 +29,7 @@ public struct ServiceKind: Hashable, Sendable, Identifiable {
         self.webLinks = webLinks
         self.links = links
         self.probePrefix = probePrefix
+        self.probe = probe ?? .arrPing(prefix: probePrefix)
+        self.signIn = signIn
     }
 }

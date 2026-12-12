@@ -7,10 +7,18 @@ import FoundationNetworking
 public protocol URLProber: Sendable {
     /// True when the server answers at `baseURL` within `timeout`.
     func answers(_ baseURL: URL, timeout: Duration) async -> Bool
+    /// True when the server answers `rule` at `baseURL` within `timeout`.
+    func answers(_ baseURL: URL, rule: ProbeRule, timeout: Duration) async -> Bool
 }
 
 extension URLProber {
     public func answers(_ baseURL: URL) async -> Bool { await answers(baseURL, timeout: .seconds(2)) }
+
+    /// For probers that only know `ping` (test fakes): asks the rule's folder.
+    public func answers(_ baseURL: URL, rule: ProbeRule, timeout: Duration) async -> Bool {
+        let folder = rule.directory
+        return await answers(folder.isEmpty ? baseURL : baseURL.appending(path: folder), timeout: timeout)
+    }
 }
 
 /// Asks `<baseURL>/ping`, which Sonarr and Radarr answer without an API key.
@@ -25,6 +33,14 @@ public struct HTTPProber: URLProber {
 
     public func answers(_ baseURL: URL, timeout: Duration) async -> Bool {
         await check(baseURL, timeout: timeout).answered
+    }
+
+    public func answers(_ baseURL: URL, rule: ProbeRule, timeout: Duration) async -> Bool {
+        await check(baseURL, rule: rule, timeout: timeout).answered
+    }
+
+    public func check(_ baseURL: URL, rule: ProbeRule, timeout: Duration) async -> ProbeResult {
+        await check(baseURL, timeout: timeout)
     }
 
     /// The same check as `answers`, with what happened, for showing in Test Connection.

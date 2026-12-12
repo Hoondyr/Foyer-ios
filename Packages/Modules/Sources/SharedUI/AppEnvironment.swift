@@ -28,11 +28,11 @@ public final class AppEnvironment {
         let secrets = KeychainStore()
         let relay = RouteRelay()
         let registry = ServiceRegistry(modules: modules)
-        // Where each kind answers `ping` (Bazarr: under api/system), read once from the modules.
-        let prefixes = Dictionary(registry.kinds.map { ($0.id, $0.probePrefix) }, uniquingKeysWith: { first, _ in first })
+        // How each kind answers a reachability check (Bazarr: api/system/ping), read once from the modules.
+        let rules = Dictionary(registry.kinds.map { ($0.id, $0.probe) }, uniquingKeysWith: { first, _ in first })
         let failover = FailoverConnectionProvider(secrets: secrets, prober: HTTPProber(), onRouteChange: { id, url in
             Task { @MainActor in relay.environment?.routeChanged(id, to: url) }
-        }, probePrefix: { prefixes[$0] ?? "" })
+        }, probeRule: { rules[$0] ?? .arrPing() })
         let environment = AppEnvironment(
             registry: registry,
             instances: InstanceStore(defaults: .standard, secrets: secrets),

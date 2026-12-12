@@ -80,7 +80,7 @@ final class RouteLog: @unchecked Sendable {
         let prober = FakeProber(answering: [remoteProbe])
         let provider = FailoverConnectionProvider(
             secrets: secrets, prober: prober, mainWindow: .milliseconds(100), fallbackWindow: .milliseconds(800),
-            probePrefix: { $0 == "bazarr" ? "api/system" : "" }
+            probeRule: { $0 == "bazarr" ? .arrPing(prefix: "api/system") : .arrPing() }
         )
         let target = ServiceInstance(kindID: "bazarr", name: "B", baseURL: main, fallbackURL: remote)
         try secrets.setSecret("key", for: target.id.uuidString)
@@ -93,7 +93,7 @@ final class RouteLog: @unchecked Sendable {
         let prober = FakeProber(answering: [remote])
         let provider = FailoverConnectionProvider(
             secrets: secrets, prober: prober, mainWindow: .milliseconds(100), fallbackWindow: .milliseconds(800),
-            probePrefix: { $0 == "bazarr" ? "api/system" : "" }
+            probeRule: { $0 == "bazarr" ? .arrPing(prefix: "api/system") : .arrPing() }
         )
         #expect(try await provider.connection(for: try instance(fallback: remote)).baseURL == remote)
         #expect(Set(await prober.calls) == [main, remote])

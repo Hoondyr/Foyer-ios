@@ -269,9 +269,9 @@ public struct InstanceEditor: View {
             // First, the same /ping check with the same time limits the app uses to pick an
             // address, before the full test warms up the connection.
             let prober = HTTPProber()
-            let prefix = mode.kind.probePrefix
-            async let home = prober.check(prefix.isEmpty ? url : url.appending(path: prefix), timeout: .seconds(2))
-            async let away = prober.check(prefix.isEmpty ? fallbackURL : fallbackURL.appending(path: prefix), timeout: .seconds(8))
+            let rule = mode.kind.probe
+            async let home = prober.check(url, rule: rule, timeout: .seconds(2))
+            async let away = prober.check(fallbackURL, rule: rule, timeout: .seconds(8))
             let (homeResult, awayResult) = await (home, away)
             switchCheck = ["Address: \(homeResult.detail)", "Fallback: \(awayResult.detail)"]
             test = await Self.check(url, key: key, module: module, context: environment.context)

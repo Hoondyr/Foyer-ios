@@ -65,8 +65,8 @@ public actor FailoverConnectionProvider: ConnectionProvider {
     private let fallbackWindow: Duration
     private let now: @Sendable () -> ContinuousClock.Instant
     private let onRouteChange: @Sendable (UUID, URL) -> Void
-    /// Per kind id, where `ping` lives under the base URL (Bazarr: "api/system").
-    private let probePrefix: @Sendable (String) -> String
+    /// Per kind id, how its servers answer a reachability check.
+    private let probeRule: @Sendable (String) -> ProbeRule
     private var routes: [UUID: Route] = [:]
     private var probes: [UUID: Probe] = [:]
     /// The URL pair each instance was last asked for, so a probe for edited-away URLs isn't saved.
@@ -82,9 +82,9 @@ public actor FailoverConnectionProvider: ConnectionProvider {
         fallbackWindow: Duration = .seconds(8),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
         onRouteChange: @escaping @Sendable (UUID, URL) -> Void = { _, _ in },
-        probePrefix: @escaping @Sendable (String) -> String = { _ in "" }
+        probeRule: @escaping @Sendable (String) -> ProbeRule = { _ in .arrPing() }
     ) {
-        self.probePrefix = probePrefix
+        self.probeRule = probeRule
         self.secrets = secrets
         self.prober = prober
         self.recheckAfter = recheckAfter
@@ -99,8 +99,7 @@ public actor FailoverConnectionProvider: ConnectionProvider {
         guard let fallback = instance.fallbackURL else {
             return Connection(baseURL: instance.baseURL, apiKey: key)
         }
-        let prefix = probePrefix(instance.kindID)
-        let probe: any URLProber = prefix.isEmpty ? prober : PrefixedProber(base: prober, prefix: prefix)
+        let probe = RuleProber(base: prober, rule: probeRule(instance.kindID))
         return Connection(baseURL: await resolve(instance.id, main: instance.baseURL, fallback: fallback, prober: probe), apiKey: key)
     }
 
@@ -183,13 +182,13 @@ public actor FailoverConnectionProvider: ConnectionProvider {
     }
 }
 
-/// Probes `<url>/<prefix>/ping` for a service whose `ping` isn't at the base URL (Bazarr's is
-/// under `api/system`), while the URL that wins stays the base URL.
-struct PrefixedProber: URLProber {
+/// Probes with a kind's rule (Bazarr's `api/system/ping`, Beszel's `api/health`), while the
+/// URL that wins stays the base URL.
+struct RuleProber: URLProber {
     let base: any URLProber
-    let prefix: String
+    let rule: ProbeRule
 
     func answers(_ baseURL: URL, timeout: Duration) async -> Bool {
-        await base.answers(baseURL.appending(path: prefix), timeout: timeout)
+        await base.answers(baseURL, rule: rule, timeout: timeout)
     }
 }
