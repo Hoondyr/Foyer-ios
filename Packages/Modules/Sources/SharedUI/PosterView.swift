@@ -78,3 +78,9 @@ private struct PosterFrame: ViewModifier {
         }
     }
 }
+
+/// How many pixels a poster needs, and when a loaded one is too small.
+enum PosterSizing {
+    static func pixels(width: CGFloat, aspectRatio: CGFloat, scale: CGFloat) -> Int { 0 }
+    static func needsSharper(loaded: Int?, wanted: Int) -> Bool { false }
+}

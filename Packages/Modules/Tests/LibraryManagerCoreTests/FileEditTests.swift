@@ -63,6 +63,19 @@ import Testing
         #expect(draft.edit(qualities: qualities, languages: languages).releaseGroup == "")
     }
 
+    @Test func spacesOnFilesWithoutAGroupAreNotAChange() {
+        // Deferred #44: typing only spaces (or typing and deleting) leaves the group unset.
+        var draft = FileEditDraft(files: [file(1, group: nil)])
+        draft.releaseGroup = "   "
+        #expect(!draft.isChanged(.releaseGroup))
+        #expect(draft.edit(qualities: qualities, languages: languages).releaseGroup == nil)
+        draft.releaseGroup = ""
+        #expect(!draft.isChanged(.releaseGroup))
+        var both = FileEditDraft(files: [file(1, group: nil), file(2, group: nil)])
+        both.releaseGroup = " "
+        #expect(both.edit(qualities: qualities, languages: languages).isEmpty)
+    }
+
     @Test func releaseGroupIsTrimmed() {
         var draft = FileEditDraft(files: [file(1)])
         draft.releaseGroup = " NEW "

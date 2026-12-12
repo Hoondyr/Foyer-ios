@@ -1,14 +1,27 @@
 import SwiftUI
 
 /// The switch between Library sections, handed to the section that is showing.
-public struct LibrarySwitch {
-    public struct Option: Identifiable, Sendable {
+public struct LibrarySwitch: Equatable {
+    public struct Option: Identifiable, Equatable, Sendable {
         public let id: String
         public let title: String
     }
 
     public let options: [Option]
-    public let selection: Binding<String>
+    public let current: String
+    private let select: (String) -> Void
+
+    init(options: [Option], current: String, select: @escaping (String) -> Void) {
+        self.options = options
+        self.current = current
+        self.select = select
+    }
+
+    public var selection: Binding<String> {
+        Binding(get: { current }, set: { select($0) })
+    }
+
+    public static func == (lhs: LibrarySwitch, rhs: LibrarySwitch) -> Bool { false }
 }
 
 extension EnvironmentValues {
@@ -40,7 +53,7 @@ public struct LibraryScreen: View {
         } else {
             let current = shown
             let switcher = sections.count > 1
-                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, selection: Binding(get: { current ?? "" }, set: { switchTo($0) }))
+                ? LibrarySwitch(options: sections.map { .init(id: $0.id, title: $0.title) }, current: current ?? "") { switchTo($0) }
                 : nil
             ZStack {
                 // Every section is built up front, so the first switch to one doesn't stutter

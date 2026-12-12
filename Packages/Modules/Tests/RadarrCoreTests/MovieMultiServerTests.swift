@@ -44,4 +44,15 @@ import Testing
         #expect(await main.calls.contains("delete-movies/[7]/false/false"))
         #expect(await other.calls.contains("delete-movies/[3]/false/false"))
     }
+
+    @Test func bulkPartialFailureKeepsOnlyTheFailedPicks() async {
+        // Deferred #53.
+        let model = await loaded()
+        model.selection = ItemSelection(isSelecting: true, ids: [sid(7), sid(3, on: otherServer)])
+        await other.set(failure: .unreachable("down"))
+        let outcome = await model.bulkDelete(deleteFiles: false, addImportExclusion: false)
+        #expect(outcome?.failures == [ServerFailure(server: otherServer, error: .unreachable("down"))])
+        #expect(model.selection.isSelecting)
+        #expect(model.selection.ids == [sid(3, on: otherServer)])
+    }
 }

@@ -78,6 +78,8 @@ import Testing
         #expect(outcome == BulkOutcome(succeeded: 1, failures: [ServerFailure(server: otherServer, error: .unreachable("down"))]))
         #expect(model.selection.isSelecting)
         #expect(model.lastActionError == .unreachable("down"))
+        // Deferred #53: only the picks on the server that failed stay, ready for a retry.
+        #expect(model.selection.ids == [sid(9, on: otherServer)])
     }
 
     @Test func selectedServersNamesWhereThePicksAre() async {

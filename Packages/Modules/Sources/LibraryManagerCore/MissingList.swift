@@ -14,6 +14,9 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID == I
     public private(set) var totalRecords = 0
     public private(set) var isLoadingMore = false
     public var loadMoreError: APIError?
+    /// The server whose page failed, for "Couldn't load more from …".
+    public private(set) var loadMoreServer: ServerTag?
+    public var loadMoreTitle: String { "" }
     /// Ticked servers that didn't answer the last reload, while others did.
     public private(set) var failures: [ServerFailure] = []
     /// Counts finished load-mores, so a list can ask again when a page added no rows.

@@ -71,6 +71,15 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         #expect(missing.pageLoads == 1)
     }
 
+    @Test func loadMoreFailureOnOneServerSaysJustThat() async {
+        let script = fivePages()
+        let missing = list(script)
+        await missing.reload()
+        await script.set(failure: .unreachable("down"))
+        await missing.loadMore()
+        #expect(missing.loadMoreTitle == "Couldn't load more")
+    }
+
     @Test func loadMoreSkipsDuplicates() async {
         let script = MissingScript([1: rows([1, 2], total: 5), 2: rows([2, 3], total: 5, page: 2)])
         let missing = list(script)
@@ -230,6 +239,31 @@ func waitFor(_ condition: @Sendable () async -> Bool) async {
         await missing.reload()
         #expect(missing.state.value?.map(\.item.id) == [1])
         #expect(missing.failures == [ServerFailure(server: b, error: .unreachable("down"))])
+    }
+
+    @Test func everyServerFailingClearsTheOldBanner() async {
+        // Deferred #50.
+        let flaky = MissingScript([1: rows([1], total: 1)])
+        let failing = MissingScript([:])
+        await failing.set(failure: .unreachable("down"))
+        let missing = list([a.id: flaky, b.id: failing])
+        await missing.reload()
+        #expect(missing.failures.count == 1)
+        await flaky.set(failure: .unreachable("down"))
+        await missing.reload()
+        #expect(missing.failures.isEmpty)
+    }
+
+    @Test func loadMoreFailureNamesTheServer() async {
+        // Deferred #52.
+        let first = MissingScript([1: rows([1, 2], total: 4)])
+        let second = MissingScript([1: rows([3, 4], total: 4), 2: rows([7, 8], total: 4, page: 2)])
+        let missing = list([a.id: first, b.id: second])
+        await missing.reload()
+        await first.set(failure: .unreachable("down"))
+        await missing.loadMore()
+        #expect(missing.loadMoreServer == a)
+        #expect(missing.loadMoreTitle == "Couldn't load more from A")
     }
 
     @Test func loadMoreAsksOnlyTheServerHoldingTheCutoff() async {
