@@ -35,11 +35,11 @@ import Testing
         #expect(fossora.mediaID == 9)
         #expect(fossora.kindID == "lidarr")
         #expect(fossora.hasFile == false)
-        #expect(fossora.poster?.url.absoluteString == "https://\(host)/api/v1/mediacover/album/9/cover.jpg")
+        #expect(fossora.poster?.url.absoluteString == "https://\(host)/api/v1/mediacover/album/9/cover-500.jpg")
         let single = events[1]
         #expect(single.hasFile == true)
         // No album cover: the artist's poster.
-        #expect(single.poster?.url.absoluteString == "https://\(host)/api/v1/mediacover/artist/1/poster.jpg")
+        #expect(single.poster?.url.absoluteString == "https://\(host)/api/v1/mediacover/artist/1/poster-500.jpg")
     }
 
     @Test func queueItems() async throws {
