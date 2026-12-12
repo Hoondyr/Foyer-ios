@@ -70,7 +70,7 @@ public struct BazarrClient: BazarrServicing {
     public func searchMissing(_ item: BazarrItem) async throws(APIError) {
         switch item {
         case let .movie(radarrID):
-            _ = try await http.send(.form(.patch, "api/movies", [self.item("radarrid", radarrID), field("action", "search-missing")], timeout: Self.slowTimeout), on: connection)
+            _ = try await http.send(Endpoint<EmptyResponse>.form(.patch, "api/movies", [self.item("radarrid", radarrID), field("action", "search-missing")], timeout: Self.slowTimeout), on: connection)
         case let .episode(_, episodeID):
             // Bazarr has no search-missing for one episode: search each missing language.
             for language in try await episode(id: episodeID)?.state.missing ?? [] {
@@ -80,11 +80,11 @@ public struct BazarrClient: BazarrServicing {
     }
 
     public func searchMissing(seriesID: Int) async throws(APIError) {
-        _ = try await http.send(.form(.patch, "api/series", [item("seriesid", seriesID), field("action", "search-missing")], timeout: Self.slowTimeout), on: connection)
+        _ = try await http.send(Endpoint<EmptyResponse>.form(.patch, "api/series", [item("seriesid", seriesID), field("action", "search-missing")], timeout: Self.slowTimeout), on: connection)
     }
 
     public func searchAllWanted(movies: Bool) async throws(APIError) {
-        _ = try await http.send(.form(.patch, movies ? "api/movies" : "api/series", [field("action", "search-wanted")], timeout: Self.slowTimeout), on: connection)
+        _ = try await http.send(Endpoint<EmptyResponse>.form(.patch, movies ? "api/movies" : "api/series", [field("action", "search-wanted")], timeout: Self.slowTimeout), on: connection)
     }
 
     public func providers(for item: BazarrItem) async throws(APIError) -> [BazarrProviderResult] {
@@ -97,13 +97,13 @@ public struct BazarrClient: BazarrServicing {
             field("provider", result.provider), field("subtitle", result.subtitle),
             flag("hi", result.hi), flag("forced", result.forced), flag("original_format", result.originalFormat),
         ]
-        _ = try await http.send(.form(.post, path, fields, timeout: Self.slowTimeout), on: connection)
+        _ = try await http.send(Endpoint<EmptyResponse>.form(.post, path, fields, timeout: Self.slowTimeout), on: connection)
     }
 
     public func delete(_ subtitle: BazarrSubtitle, of item: BazarrItem) async throws(APIError) {
         guard let path = subtitle.path else { throw .notFound }
         let fields = ids(item) + languageFields(subtitle.language) + [field("path", path)]
-        _ = try await http.send(.form(.delete, subtitlesPath(item), fields), on: connection)
+        _ = try await http.send(Endpoint<EmptyResponse>.form(.delete, subtitlesPath(item), fields), on: connection)
     }
 
     public func sync(_ subtitle: BazarrSubtitle, of item: BazarrItem) async throws(APIError) {
@@ -116,7 +116,7 @@ public struct BazarrClient: BazarrServicing {
             field("action", "sync"), field("language", subtitle.code2), field("path", path),
             field("type", type), self.item("id", id), flag("forced", subtitle.forced), flag("hi", subtitle.hi),
         ]
-        _ = try await http.send(.form(.patch, "api/subtitles", fields, timeout: Self.slowTimeout), on: connection)
+        _ = try await http.send(Endpoint<EmptyResponse>.form(.patch, "api/subtitles", fields, timeout: Self.slowTimeout), on: connection)
     }
 
     public func profiles() async throws(APIError) -> [BazarrProfile] {
@@ -127,9 +127,9 @@ public struct BazarrClient: BazarrServicing {
         let profile = field("profileid", id.map(String.init) ?? "none")
         switch item {
         case let .movie(radarrID):
-            _ = try await http.send(.form(.post, "api/movies", [self.item("radarrid", radarrID), profile]), on: connection)
+            _ = try await http.send(Endpoint<EmptyResponse>.form(.post, "api/movies", [self.item("radarrid", radarrID), profile]), on: connection)
         case let .episode(seriesID, _):
-            _ = try await http.send(.form(.post, "api/series", [self.item("seriesid", seriesID), profile]), on: connection)
+            _ = try await http.send(Endpoint<EmptyResponse>.form(.post, "api/series", [self.item("seriesid", seriesID), profile]), on: connection)
         }
     }
 
