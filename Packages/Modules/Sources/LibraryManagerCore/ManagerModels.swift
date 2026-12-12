@@ -96,3 +96,8 @@ extension KeyedDecodingContainer {
         return nested?.quality?.name ?? "Unknown"
     }
 }
+
+extension QualityProfile {
+    /// The name the detail header's chip shows for a series' or movie's profile id.
+    public static func name(of id: Int, in profiles: [QualityProfile]) -> String? { nil }
+}
