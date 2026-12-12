@@ -4,7 +4,7 @@ This is the rule book for a thread asked to add a new service (Prowlarr, qBittor
 
 If the service has the *arr API shape (`api/v1` or `api/v3`, `X-Api-Key`, `/ping`, `command`), also read [arr-shaped-services.md](arr-shaped-services.md). That guide says what you can reuse as is.
 
-> **Two parts are not settled yet: where a service shows up in the app, and sign-in that isn't an API key.** Both are marked **⚠ Decided in the navigation step** below. That is step 12 on the roadmap (`docs/superpowers/specs/2026-12-09-management-parity-design.md`, Delivery). If your service needs either one and step 12 hasn't happened, stop and ask the person. Don't invent an answer.
+> **Where a service shows up and how it signs in were settled in the navigation step** (roadmap step 12, built as 12a and 12b; see `docs/superpowers/specs/2026-12-11-navigation-design.md`). A library service adds a section to the one Library tab. Bazarr adds sections inside the Sonarr and Radarr screens. Beszel, Portainer and SSH get a Servers tab in their own phase. A service that fits none of these, such as Prowlarr or qBittorrent, has no agreed home: stop and ask the person. Don't invent an answer.
 
 ## Before you start
 
@@ -43,14 +43,14 @@ Rules:
 
 Settings → Add Server lists every registered kind, so the service can be added as soon as it is registered.
 
-**⚠ Decided in the navigation step:** what a non-library service shows. Today `ServiceModule` offers:
-- `librarySection(for:context:)`: its section in the Library tab (a title for the switch, a symbol and the list screen).
+What a service shows comes from these `ServiceModule` hooks:
+- `librarySection(for:context:)`: its `LibrarySection` in the Library tab (an id, a title for the switch, a symbol and the list screen for the ticked servers). It receives every enabled server of its kind. The Library tab shows the switch only when more than one service has a section, and remembers the last one shown (`library.section`).
 - `calendarSource(for:context:)` and `activitySource(for:context:)`: rows in the shared Calendar and Activity screens.
 - `historySource(for:context:)`: rows in Activity's History.
 - `detailView(mediaID:instance:context:)`: an item screen opened from the calendar.
 - `manualImportView(for:instance:context:onImported:)`: a sheet opened from a queue item.
 
-Return `nil` for what doesn't apply. A service with no library, such as qBittorrent, has no agreed home yet.
+Return `nil` for what doesn't apply. A service with no library gets its place from its own phase, as the navigation spec says. Bazarr's hook into the detail screens is designed in the Bazarr spec, and the Servers card hook in the Servers phase. Anything else, such as qBittorrent, has no agreed home yet: ask the person.
 
 ## Step 3: Instances, keys and addresses
 
@@ -58,8 +58,13 @@ You get these for free. Don't rebuild them.
 
 - **Saved servers.** `ServiceInstance` (`Sources/Core/Instances/ServiceInstance.swift`) holds a name, a main URL, an optional fallback URL and an on/off switch. Your code receives instances; it never stores them.
 - **Keys.** The API key lives in the Keychain under the instance's id. Your code never reads it directly. `ConnectionProvider.connection(for:)` (`Sources/Core/Networking/ConnectionProvider.swift`) returns a `Connection` (base URL plus key) that is ready to use.
-- **Main and fallback URLs.** `FailoverConnectionProvider` picks whichever URL answers and remembers it. A library tab reloads when the route changes, because `InstanceLoadKey` includes `AppEnvironment.routeRevision(for:)`. Copy `SonarrLibraryRoot` in `SonarrModule.swift`: resolve a session in `.task(id: loadKey)` and put `.id(loadKey)` on the list screen.
-- **Several servers of one kind.** A server picker menu goes on the leading side of the toolbar when there is more than one. The choice is kept in `@AppStorage("<kind>.selectedInstance")` (see `SonarrLibraryRoot`).
+- **Main and fallback URLs.** `FailoverConnectionProvider` picks whichever URL answers and remembers it. A Library section reloads when the route changes, because `InstanceLoadKey` includes `AppEnvironment.routeRevision(for:)`.
+- **Several servers of one kind (12b).** The person can tick several servers in a section and see them merged. Copy `SonarrLibraryRoot` / `RadarrLibraryRoot`:
+  - `ServerTicks` (`Sources/SharedUI/ServerTicks.swift`) keeps the ticks in `@AppStorage("<kind>.tickedInstances")`. The old `<kind>.selectedInstance` becomes the first tick on upgrade. The last ticked server can't be unticked.
+  - `ServerTickMenu` (`Sources/SharedUI/ServerTickMenu.swift`) goes on the leading side of the toolbar when there is more than one server. Its label is the server's name, or "2 Servers".
+  - `TickedConnections.connect` opens every ticked server at once. A server that can't connect is shown in the banner and doesn't hide the others. `.task(id: RootLoadID(...))` loads, `LoadGate` drops stale loads, and `ShownServers` says what is on screen. `\.retryServerConnections` lets pull-to-refresh try unreachable servers again.
+  - Each session carries its server's `ServerTag` (id and name). Pass the sessions and the `connectFailures` to the list screens.
+- **Identity is per server.** The same show on two servers is two rows. Rows, selections and routes use `ServedID(server:item:)` and `Served<Item>` (`Sources/LibraryManagerCore/Served.swift`), never the bare item id. Route values carry the server (`SeriesRoute(server:id:)`), and every screen behind a row acts on that row's server only.
 
 **⚠ Decided in the navigation step:** sign-in that isn't an API key. Today these parts assume an API key:
 - `Connection` holds an `apiKey`.
@@ -106,6 +111,8 @@ A test must prove that an unknown field survives the write. See `updateMonitored
 - **A sheet needs its own `.feedbackBanner()`**, because the root banner sits under sheets.
 - **Anything negative shows an X.** That covers a failure, and also "nothing found" or "nothing grabbed": set `isFailure: true`, as `SearchFeedback.result` does for "No suitable release found".
 - **A cancelled request isn't a failure.** Leaving a screen cancels its task. Check for `.cancelled` (or `Task.isCancelled`) and show nothing. Every model in this repo does this, and every model has a test for it, for example `cancelledReloadRestores` in `Tests/LibraryManagerCoreTests/MissingListTests.swift`.
+- **Several servers.** Load with `MultiServerLoad.all` (lists) or `.each` (one request per server for a mass change) in `Sources/LibraryManagerCore/MultiServerLoad.swift`. **Each child task returns its own server with its answer.** Never match answers back to servers by index: that mixed servers up in the optimised Release build only, while Debug tests passed (see the roadmap's 12b decisions). Show failing servers with `ServerFailuresBanner`, and a mass change's result with `BulkOutcome.message` ("Updated 10 series. Failed on Sonarr 4K: …", an X when any server failed). After a partial failure, keep only the picks on the servers that failed.
+- **Empty states.** `LoadableView` shows the empty view for an empty list. A search with no hits shows `ContentUnavailableView.search`. A filter with no hits shows "No Matches" with `FilterEmptyText.description` ("No series match the Unmonitored filter.") and a Show All button. A blank screen is never right.
 - **Loading.** Hold screen data in `Loadable<Value>` (`Sources/Core/Loadable.swift`) and show it with `LoadableView` (`Sources/SharedUI/LoadableView.swift`). A refresh keeps the previous value on screen. A failed refresh keeps it and shows an error line. Put `.refreshable` outside `LoadableView`, so empty lists can be pulled to refresh too.
 
 ## Step 7: Screens
@@ -115,12 +122,13 @@ Copy the patterns in `SonarrUI` and `RadarrUI`. Keep logic out of views: anythin
 - `MissingList`: paging.
 - `FileEditDraft`: form drafts.
 
-- **List:** `List` with stable ids, `.searchable`, and a Sort and Filter menu kept in `@AppStorage`. Tapping a row pushes a route value (for example `SeriesRoute(id:)`), with `.navigationDestination(for:)` on the list. Use a route type of your own when the destination needs different callbacks, as `MissingSeriesRoute` does.
+- **List:** `List` with stable ids (`ServedID`), `.searchable`, and a Sort and Filter menu kept in `@AppStorage`. Show the server's name under the title only when more than one server is ticked. Offer List and Grid (see arr-shaped-services.md, "Library list and grid"). Tapping the Library tab while on a detail screen returns to the list (`\.libraryPopToRoot`). Tapping a row pushes a route value (for example `SeriesRoute(id:)`), with `.navigationDestination(for:)` on the list. Use a route type of your own when the destination needs different callbacks, as `MissingSeriesRoute` does.
 - **Detail:** load in `.task`, `LoadableView` for the first load, sections for related data. Pass `onChange` and `onDelete` back to the list, so the list updates without a reload.
 - **Actions:** buttons, toolbar items and long-press menus (`.contextMenu`). **Never swipe actions.**
 - **Edit forms:** a draft type that knows its start values, has a Reset for each changed field, and sends only what changed. See `FileEditDraft` in `Sources/LibraryManagerCore/FileEdit.swift`. A swipe down mustn't throw away an edit.
 - **Destructive actions** ask first with a `confirmationDialog` attached to the row or button that started them.
-- **Bulk actions** use floating buttons at the bottom with **no bar or blur behind them** (`BulkActionButtons` in `Sources/LibraryManagerUI/BulkEditViews.swift`).
+- **Bulk actions** use floating buttons at the bottom with **no bar or blur behind them** (`BulkActionButtons` in `Sources/LibraryManagerUI/BulkEditViews.swift`). With several servers, changes that belong to one server (profile, root folder, tags) are offered only when every pick is on one server (`BulkServerSection`).
+- **Paired buttons** (two side by side, or stacked) use the same control size and font. Never let only one of them shrink to fit (`minimumScaleFactor`). If the words don't fit side by side, stack the buttons at full width, as the folder sheet does.
 - **Images** come only from the server (`PosterView`, `ImageLoader`). No outside image sources.
 
 ## Step 8: Web UI links
@@ -148,8 +156,9 @@ There is no Mac. GitHub Actions (`.github/workflows/build.yml`) builds and tests
    - A reload while a page is loading.
    - Failed writes keep the old state.
    - Unknown fields survive writes.
-4. UI code has no unit tests. The CI build checks it. Say so in the plan's ledger.
-5. CI skips pushes that change only `docs/`, Markdown or `.superpowers/`.
+4. **Release build tests.** Code that merges several servers must also pass in the optimised build. Add its suites to the "Test multi-server loading in Release" step's `-only-testing` list in `.github/workflows/build.yml`.
+5. UI code has no unit tests. The CI build checks it. Say so in the plan's ledger.
+6. CI skips pushes that change only `docs/`, Markdown or `.superpowers/`.
 
 ## House rules
 
@@ -163,7 +172,7 @@ These are the person's standing rules. The roadmap spec's "Standing rules from t
 - Images come only from the server.
 - Every important decision is written in the spec and the plan, not only in chat. Deferred review findings go in `/mnt/project-files/foyer/deferred-issues.md`.
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links, because the repo is public.
-- A phase is fast-forwarded to main once CI is green. No pull requests, and no manual workflow runs.
+- One branch per piece of work, with a meaningful name. Test builds come from that branch, and fixes stay on it. Fast-forward main only when the person says they're happy with the build. No pull requests, and no manual workflow runs.
 
 ## Checklist
 
@@ -171,11 +180,13 @@ These are the person's standing rules. The roadmap spec's "Standing rules from t
 - [ ] `<Name>Core` (Linux-safe) and `<Name>UI` targets, `<Name>CoreTests` with fixtures.
 - [ ] `ServiceKind` with a stable id, default port and web links.
 - [ ] `<Name>Module` registered in `App/FoyerApp.swift` and `project.yml`.
-- [ ] Navigation and sign-in fit today's `ServiceModule` and API-key model, or the person has decided how they change (navigation step).
+- [ ] The service's place in the app follows the navigation spec, or the person has decided it.
+- [ ] Several ticked servers work: per-server identity, merged lists, a banner for failing servers, Release-build tests for the merge.
 - [ ] `<Name>Servicing` protocol, client on `HTTPClient`, only `APIError` thrown.
 - [ ] Lenient decoding: `LenientEnum`, optionals, empty arrays for missing keys.
 - [ ] Writes use the raw-JSON round trip, with a test that an unknown field survives.
 - [ ] Logic in tested `@Observable` models; cancellation isn't a failure.
 - [ ] Banners through `FeedbackCenter`; sheets have `.feedbackBanner()`; negatives show an X.
 - [ ] No swipe actions, no "…" on buttons, floating bottom buttons, server-only images.
-- [ ] RED seen on CI before GREEN; CI green; decisions recorded; main fast-forwarded.
+- [ ] Empty lists, empty searches and empty filters each say so.
+- [ ] RED seen on CI before GREEN; CI green; decisions recorded; the person approved the build; main fast-forwarded.

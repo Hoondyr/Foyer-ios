@@ -18,7 +18,7 @@ Two kinds of arr-shaped services matter here:
 - **Library arrs:** Lidarr (music) and Readarr (books). They manage a library of items with files, quality profiles, root folders, a queue, history, calendar and Wanted → Missing, just like Sonarr and Radarr.
 - **Arrs that aren't libraries:** Prowlarr. It manages indexers and searches them for the other arrs. It has no files, profiles, root folders, queue, calendar or Missing.
 
-`Core` already speaks the arr connection model: `X-Api-Key` in `HTTPClient`, `/ping` in `URLProber`, and the API key in `Connection`. So an arr-shaped service needs no sign-in change. Where it shows up in the app is still **⚠ decided in the navigation step**, which matters most for Prowlarr.
+`Core` already speaks the arr connection model: `X-Api-Key` in `HTTPClient`, `/ping` in `URLProber`, and the API key in `Connection`. So an arr-shaped service needs no sign-in change. A library arr adds a Library section (navigation spec). Prowlarr has no agreed place yet, see below.
 
 ## Step 0: the API version prefix (small change, do it first)
 
@@ -58,12 +58,16 @@ These assume a library with files. They fit Lidarr and Readarr once Step 0 is do
 - **Adding items:** `AddMediaOptionsModel`, `AddMediaOptionsForm`, `AddMediaSearchScreen`, `FolderPath`, `QualityProfile`, `RootFolder`. Lidarr and Readarr also have metadata profiles, which need an extra picker.
 - **Edit and mass edit:** `MediaEditLists`, `MediaEditSheet`, `MediaPathRows`, `TagMode`, `MediaDeletePrompt`. The editor endpoints follow the same pattern (`artist/editor`, `author/editor`).
 - **Release search:** `Release`, `ReleaseList`, `ReleaseFilter`, `ReleaseSearching`, `InteractiveSearchScreen`, `ReleaseCard`, `ReleaseFilterSheet`. Implement `ReleaseSearching` for the service's item, as `EpisodeReleaseSearch` and `MovieReleaseSearch` do. Check `Release` against the service's release resource first.
+- **Several servers (12b):** the library model takes `[ServerClient<any <Name>Servicing>]` and holds `Served<Item>` rows (see `SeriesLibraryModel` and `MovieLibraryModel`). Merged sorting breaks ties by server name. `MissingList(servers:pageSize:order:load:)` merges Missing across servers with `MissingMerge`, which needs the service's own Missing order as a complete comparison (`Episode.missingOrder`, `Movie.missingOrder`). Search All with several servers starts one command per server.
 - **Rename and manual import:** `RenamePreview`, `RenameFilesSheet`, `ManualImportFile`, `ManualImportModel`, `ManagerManualImporter`, `ManualImportScreen`, `ImportFolderSheet`.
   - `ImportKind` names `series` and `movie`. Add cases.
   - `ManualImportFile` uses Sonarr's and Radarr's field names. Check the service's `manualimport` resource and map its differences.
+  - Import modes are `ImportMode.copy` ("Hardlink/Copy Files", the default) and `.move` ("Move Files"), as in Radarr's own UI. There is no "Auto". Import Automatically sends `importMode: "copy"` with the scan command (`ImportKind.scanCommand`), so it never moves files (the person, 2026-12-12).
 - **Wanted → Missing:** `MissingList` plus the service's own `wanted/missing` sort keys and search-all command name (`MissingEpisodeSearch` and `MissingMoviesSearch` today).
 - **Library list and grid:** the list screen goes in the Library as a `LibrarySection`. Put `LibrarySwitchRow()` as the list's first row (`listHeaderRow()`) and at the top of the grid, add `.librarySwitchInset(<nothing on screen>)` for loading, failed and empty states, and end Select mode when `isLibrarySectionActive` turns false. Offer List and Grid with `LibraryLayout` in Sort and Filter, stored once for all sections as `library.layout`, and build cards with `PosterCard` and `posterGridColumns` (see `SeriesListScreen` and `MovieListScreen`).
-- **Images:** `CoverImages.source(_:type:connection:)` for posters. Lidarr and Readarr use cover types like `cover`, so check the cover types the service sends.
+- **Detail header:** the poster, title and facts line, then the quality profile as a `ProfileChip` that opens Edit (`QualityProfile.name(of:in:)`).
+- **Empty filters:** `FilterEmptyText` with a Show All button, as in `SeriesListScreen`.
+- **Images:** `CoverImages.source(_:type:connection:)` for posters. `PosterView` loads again, sharper, when a card grows. Lidarr and Readarr use cover types like `cover`, so check the cover types the service sends.
 
 Copy `RadarrCore` and `RadarrUI` as the structure to follow. Radarr has one item level (movie), which is closer to Readarr books than Sonarr's series, season and episode levels. Lidarr has artist, album and track levels, closer to Sonarr.
 
@@ -88,7 +92,7 @@ Prowlarr is arr-shaped but not a library. Reuse the connection, commands, tags, 
 
 Not applicable to Prowlarr. Return `nil` or leave these out: `calendarSource`, `activitySource` (Prowlarr has no download queue), `detailView(mediaID:...)`, `manualImportView`, files, quality profiles, root folders, Missing, rename.
 
-**⚠ Where Prowlarr appears (a tab, a section of a shared screen, or something else) is decided in the navigation step.** Today a service can only add a library tab. Don't add a "Prowlarr" tab without the person's decision.
+**⚠ Where Prowlarr appears isn't decided.** The navigation spec gives a place to library services (Library sections), Bazarr (inside the detail screens) and Beszel, Portainer and SSH (a Servers tab). It doesn't cover Prowlarr. Ask the person before building, and don't add a tab of its own without their decision.
 
 Web links (`ServiceKind.webLinks`): the parts of Prowlarr's settings the app won't cover, such as indexer proxies, download clients, notifications and system. Check the web UI's routes for the exact paths.
 
@@ -98,4 +102,5 @@ Web links (`ServiceKind.webLinks`): the parts of Prowlarr's settings the app won
 - [ ] Only the pieces the service really has are reused. Library pieces aren't forced onto a non-library service.
 - [ ] Shared enums (`FileResource`, `ImportKind`, `HistoryEvent`) gained cases only where needed, each with a test.
 - [ ] Every endpoint checked against the service's source and written in the plan's server facts.
-- [ ] Where the service appears in the app agreed with the person (navigation step).
+- [ ] Where the service appears follows the navigation spec, or the person agreed it (Prowlarr).
+- [ ] Several ticked servers work for the library and Missing, with the service's own Missing order.
