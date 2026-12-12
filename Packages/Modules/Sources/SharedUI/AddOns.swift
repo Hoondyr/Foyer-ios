@@ -88,14 +88,25 @@ public struct EpisodeTagView: View {
 public enum InstanceLinks {
     /// For a new add-on server: each linked kind's only enabled server, or nothing when there are several.
     public static func defaults(for kind: ServiceKind, among instances: [ServiceInstance]) -> [String: UUID] {
-        [:] // RED stub
+        var picked: [String: UUID] = [:]
+        for kindID in kind.links {
+            let servers = instances.filter { $0.kindID == kindID && $0.isEnabled }
+            if servers.count == 1 { picked[kindID] = servers[0].id }
+        }
+        return picked
     }
 }
 
 extension AppEnvironment {
     /// Enabled add-on servers linked to `host`, one per kind (the first saved wins).
     public func addOns(for host: ServiceInstance) -> [AddOn] {
-        [] // RED stub
+        var seen = Set<String>()
+        return instances.instances.compactMap { instance in
+            guard instance.isEnabled, instance.links?[host.kindID] == host.id,
+                  let module = registry.module(for: instance.kindID),
+                  seen.insert(instance.kindID).inserted else { return nil }
+            return AddOn(instance: instance, module: module)
+        }
     }
 }
 
