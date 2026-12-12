@@ -83,6 +83,14 @@ struct SeriesListScreen: View {
                 .overlay {
                     if model.visible.isEmpty, !model.query.isEmpty {
                         ContentUnavailableView.search(text: model.query)
+                    } else if model.visible.isEmpty, filter != .all {
+                        ContentUnavailableView {
+                            Label(FilterEmptyText.title, systemImage: "line.3.horizontal.decrease.circle")
+                        } description: {
+                            Text(FilterEmptyText.description(items: "series", filter: filter.title))
+                        } actions: {
+                            Button("Show All") { filter = .all }
+                        }
                     }
                 }
             }

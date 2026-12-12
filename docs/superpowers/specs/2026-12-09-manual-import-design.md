@@ -19,7 +19,7 @@ Today the only fix is the web UI. The person wants to fix this from the phone wi
   - **Radarr:** movie, quality, languages, release group.
 - Select several files and set the series/movie, season, quality or languages for all of them at once.
 - After an edit, ask the server to re-check the file, so its rejections are current.
-- Import the selected files with a chosen mode (Move Files or Hardlink/Copy Files; no Auto and no default, see the 2026-12-12 update below). Follow the import command in the feedback banner. Refresh Activity when it finishes.
+- Import the selected files with a chosen mode (Hardlink/Copy Files by default, or Move Files; no Auto, see the 2026-12-12 update below). Follow the import command in the feedback banner. Refresh Activity when it finishes.
 
 ## Non-goals
 - ~~Importing from an arbitrary folder.~~ *Changed by the person on 2026-12-11: folder import is added in Phase 3c (Missing), from a Manual Import button on the Missing screen, with a folder picker, Interactive Import and Move Automatically. See `docs/superpowers/plans/2026-12-11-parity-3c-missing.md`.*
@@ -49,7 +49,7 @@ Today the only fix is the web UI. The person wants to fix this from the phone wi
   - Toolbar: Select All / None, and a "Set for Selected" menu (series or movie, season, quality, languages).
   - Bottom bar:
     - "Import N Files" (disabled at 0).
-    - A mode menu: Move Files, Hardlink/Copy Files. Nothing is chosen at first and Import waits for a choice (2026-12-12).
+    - A mode menu: Hardlink/Copy Files (chosen at first), Move Files (2026-12-12).
 - **File editor (pushed or sheet, a native Form).**
   - **Series or movie:** a searchable picker over the person's library.
   - **Season (Sonarr):** a picker of the series' seasons.
@@ -112,4 +112,4 @@ Today the only fix is the web UI. The person wants to fix this from the phone wi
 - The empty and error views, as long as they follow the existing ContentUnavailableView style.
 
 ## Update 2026-12-12: no Auto mode
-The person asked to drop "Auto", which Radarr's own Manual Import doesn't offer, after an import moved files they expected to be hardlinked. The mode menu now has only Move Files and Hardlink/Copy Files, nothing is preselected, and Import stays disabled with "Choose Move or Hardlink/Copy" until one is picked. Applies to Sonarr and Radarr alike. Failed imports show the server's message without the .NET exception name.
+The person asked to drop "Auto", which Radarr's own Manual Import doesn't offer, after an import moved files they expected to be hardlinked. The mode menu has only Hardlink/Copy Files (chosen at first) and Move Files, for Sonarr and Radarr alike. The folder sheet's "Move Automatically" is now "Import Automatically" and sends `importMode: copy`, so it never moves either. Errors from the server are shown as the server sends them.

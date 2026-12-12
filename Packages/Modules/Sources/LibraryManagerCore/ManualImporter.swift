@@ -26,7 +26,7 @@ public protocol ManualImporting: QualityLanguageSource {
     func files(_ source: ImportSource) async throws(APIError) -> [ManualImportFile]
     /// The folders inside `path` on the server; an empty path lists its roots.
     func folders(in path: String) async throws(APIError) -> FolderListing
-    /// Lets the server import everything in a folder on its own ("Move Automatically").
+    /// Lets the server import everything in a folder on its own ("Import Automatically").
     func importAutomatically(folder: String) async throws(APIError) -> Int?
     func reprocess(_ files: [ManualImportFile]) async throws(APIError) -> [ManualImportFile]
     /// Starts the ManualImport command and returns its id, if the server sent one.
@@ -73,6 +73,8 @@ public struct ManagerManualImporter: ManualImporting {
     public func importAutomatically(folder: String) async throws(APIError) -> Int? {
         try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object([
             "name": .string(kind.scanCommand), "path": .string(folder),
+            // Hardlink or copy, never move: the same default as Manual Import.
+            "importMode": .string(ImportMode.copy.rawValue),
         ]))))
     }
 

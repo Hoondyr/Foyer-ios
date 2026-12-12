@@ -13,7 +13,7 @@ public enum ImportKind: Sendable {
         }
     }
 
-    /// The command that imports a folder on its own ("Move Automatically").
+    /// The command that imports a folder on its own ("Import Automatically").
     public var scanCommand: String {
         switch self {
         case .series: "DownloadedEpisodesScan"
@@ -22,15 +22,15 @@ public enum ImportKind: Sendable {
     }
 }
 
-/// How the server moves files into the library.
+/// How the server puts files into the library: the same two choices as Radarr's and Sonarr's own
+/// Manual Import. There is no "Auto"; Hardlink/Copy is the default (the person, 2026-12-12).
 public enum ImportMode: String, CaseIterable, Sendable {
-    case auto, move, copy
+    case move, copy
 
     public var title: String {
         switch self {
-        case .auto: "Auto"
-        case .move: "Move"
-        case .copy: "Copy"
+        case .move: "Move Files"
+        case .copy: "Hardlink/Copy Files"
         }
     }
 }

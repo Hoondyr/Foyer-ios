@@ -16,7 +16,7 @@ public struct ManualImportModel: Sendable {
     public let kind: ImportKind
     public private(set) var files: [ManualImportFile]
     public var selection: Set<String>
-    public var mode: ImportMode = .auto
+    public var mode: ImportMode = .copy
 
     /// Files without problems start selected; files with problems wait for the person.
     public init(kind: ImportKind, files: [ManualImportFile]) {

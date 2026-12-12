@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Manual import from any folder on the server, as in the web UI's Wanted → Missing:
 /// type or browse to a folder, then pick the files (Interactive Import) or let the server
-/// import everything it can (Move Automatically).
+/// import everything it can (Import Automatically, which hardlinks or copies).
 public struct ImportFolderSheet: View {
     let serviceName: String
     let makeImporter: @Sendable () async throws(APIError) -> any ManualImporting
@@ -95,9 +95,9 @@ public struct ImportFolderSheet: View {
             )
         }
         .confirmationDialog("Import everything in this folder?", isPresented: $confirmAutomatic, titleVisibility: .visible) {
-            Button("Move Automatically") { startAutomaticImport() }
+            Button("Import Automatically") { startAutomaticImport() }
         } message: {
-            Text("\(trimmedPath)\n\n\(serviceName) imports every file it can match and moves it into your library.")
+            Text("\(trimmedPath)\n\n\(serviceName) imports every file it can match, hardlinking or copying it into your library.")
         }
     }
 
@@ -189,9 +189,9 @@ public struct ImportFolderSheet: View {
 
     private var trimmedPath: String { path.trimmingCharacters(in: .whitespaces) }
 
-    /// Two equal buttons on one line each; icons left out so the words fit side by side.
+    /// Two full-width buttons, one above the other, so both labels keep the same size.
     private var bottomButtons: some View {
-        HStack(spacing: 12) {
+        VStack(spacing: 10) {
             Button {
                 remember(trimmedPath)
                 interactiveFolder = InteractiveFolder(path: trimmedPath)
@@ -200,7 +200,7 @@ public struct ImportFolderSheet: View {
             }
             .buttonStyle(.glass)
             Button { confirmAutomatic = true } label: {
-                Text("Move Automatically").bottomButtonLabel()
+                Text("Import Automatically").bottomButtonLabel()
             }
             .buttonStyle(.glassProminent)
         }
@@ -261,7 +261,6 @@ public struct ImportFolderSheet: View {
 private extension Text {
     func bottomButtonLabel() -> some View {
         lineLimit(1)
-            .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity)
     }
 }

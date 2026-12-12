@@ -4,6 +4,7 @@ import SwiftUI
 /// Every server's history, newest first, loading more as the end scrolls into view.
 struct HistoryList<Header: View>: View {
     let feed: HistoryFeed
+    var filter: HistoryFilter = .all
     @ViewBuilder let header: Header
     @State private var selected: HistoryItem?
     @State private var pendingFailure: HistoryItem?
@@ -31,7 +32,17 @@ struct HistoryList<Header: View>: View {
             if !feed.hasLoaded {
                 ProgressView()
             } else if feed.items.isEmpty, !feed.hasMore {
-                ContentUnavailableView("No History", systemImage: "clock.arrow.circlepath")
+                Group {
+                    if filter == .all {
+                        ContentUnavailableView("No History", systemImage: "clock.arrow.circlepath")
+                    } else {
+                        ContentUnavailableView(
+                            FilterEmptyText.title,
+                            systemImage: "line.3.horizontal.decrease.circle",
+                            description: Text(FilterEmptyText.description(items: "history events", filter: filter.title))
+                        )
+                    }
+                }
                 // Lets taps reach the switch at the top of the list.
                 .allowsHitTesting(false)
             }

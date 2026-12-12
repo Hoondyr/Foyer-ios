@@ -40,7 +40,7 @@ public struct ActivityScreen: View {
                 QueueList(downloadingCount: $downloadingCount) { segmentPicker }
             case .history:
                 if let feed {
-                    HistoryList(feed: feed) { segmentPicker }
+                    HistoryList(feed: feed, filter: filter) { segmentPicker }
                 } else {
                     List { segmentPicker }
                         .listStyle(.plain)

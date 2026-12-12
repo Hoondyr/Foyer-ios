@@ -27,7 +27,7 @@ public struct CommandFeedback: Sendable {
                failed: "Refresh failed", stillRunning: "Still refreshing \(label) on the server")
     }
 
-    /// Move Automatically from a folder on the server.
+    /// Import Automatically from a folder on the server.
     public static func automaticImport(_ folder: String) -> CommandFeedback {
         simple(working: "Importing from \(folder)…", started: "Import started for \(folder)", finished: "Imported from \(folder)",
                failed: "Import failed", stillRunning: "Still importing from \(folder) on the server")
