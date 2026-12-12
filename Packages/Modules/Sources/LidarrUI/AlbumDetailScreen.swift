@@ -15,6 +15,10 @@ struct AlbumDetailScreen: View {
     @State private var history: ItemHistoryModel
     @State private var selectedEvent: HistoryItem?
     @State private var pendingFailure: HistoryItem?
+    @State private var releaseSearch: ReleaseSearchRequest?
+    @State private var editRequest: FileEditRequest?
+    @State private var bulkPrompt: FileDeletePrompt?
+    @State private var detailsFile: MediaFile?
     @Environment(FeedbackCenter.self) private var feedback
 
     init(albumID: Int, session: LidarrSession, artist: Artist? = nil, onChange: ((Album) -> Void)? = nil) {
@@ -56,13 +60,25 @@ struct AlbumDetailScreen: View {
                     Section(model.media.count > 1 ? "Disc \(medium)" : "Tracks") {
                         ForEach(model.tracksByMedium[medium] ?? []) { track in
                             TrackRow(track: track, isMonitored: album.monitored && (model.artist?.monitored ?? true), isReleased: isReleased(album))
+                                .contextMenu {
+                                    if let file = model.files.first(where: { $0.id == track.trackFileId }) {
+                                        Button("File Details", systemImage: "doc.text.magnifyingglass") { detailsFile = file }
+                                    }
+                                }
                         }
                     }
+                }
+
+                if !model.files.isEmpty {
+                    filesSection
                 }
 
                 HistorySection(model: history, scope: .series, allTitle: "History", selected: $selectedEvent, pendingFailure: $pendingFailure)
             }
             .listStyle(.insetGrouped)
+        }
+        .navigationDestination(item: $detailsFile) { file in
+            FileDetailsScreen(file: file, episodes: model.fileLabel(file), matchLabel: "Tracks")
         }
         .refreshable {
             await model.load()
@@ -82,16 +98,116 @@ struct AlbumDetailScreen: View {
                     }
                     .disabled(!model.canToggleMonitored)
                     Button("Search", systemImage: "magnifyingglass") { search(album) }
+                    Menu("More", systemImage: "ellipsis.circle") {
+                        Button("Interactive Search", systemImage: "list.bullet.rectangle") {
+                            releaseSearch = ReleaseSearchRequest(AlbumReleaseSearch(
+                                client: session.client, album: album, artistName: model.artist?.artistName
+                            ))
+                        }
+                        Button("Refresh & Scan", systemImage: "arrow.clockwise") { refresh(album) }
+                    }
                 }
             }
         }
         .sensoryFeedback(.success, trigger: successTick)
+        .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
+        .sheet(item: $editRequest) { request in
+            FileEditForm(files: request.files, source: session.client, showsReleaseType: false, showsLanguages: false) { edit in
+                await saveFiles(edit, ids: request.files.map(\.id))
+            }
+        }
         .onChange(of: model.album.value) { _, album in
             if let album { onChange?(album) }
         }
         .task {
             if case .idle = model.album { await model.load() }
             if case .idle = history.state { await history.load() }
+        }
+    }
+
+    // MARK: Files
+
+    private var filesSection: some View {
+        Section {
+            ForEach(model.files) { file in
+                fileRow(file)
+            }
+        } header: {
+            HStack {
+                Text("Files")
+                Spacer()
+                if model.files.count > 1 {
+                    Button(model.fileSelection.isSelecting ? "Done" : "Select") {
+                        withAnimation {
+                            if model.fileSelection.isSelecting { model.fileSelection.end() } else { model.fileSelection.isSelecting = true }
+                        }
+                    }
+                    .font(.footnote)
+                    .textCase(nil)
+                }
+            }
+        } footer: {
+            if model.fileSelection.isSelecting {
+                HStack {
+                    Text("\(model.fileSelection.ids.count) selected")
+                    Spacer()
+                    Button("Edit", systemImage: "pencil") {
+                        editRequest = FileEditRequest(files: model.files.filter { model.fileSelection.ids.contains($0.id) })
+                    }
+                    .disabled(model.fileSelection.ids.isEmpty)
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        bulkPrompt = FileDeletePrompt(files: model.files.filter { model.fileSelection.ids.contains($0.id) })
+                    }
+                    .disabled(model.fileSelection.ids.isEmpty)
+                    .fileDeleteConfirmation($bulkPrompt) { ids in Task { await deleteFiles(ids) } }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func fileRow(_ file: MediaFile) -> some View {
+        if model.fileSelection.isSelecting {
+            Button {
+                model.fileSelection.toggle(file.id)
+            } label: {
+                FileCard(file: file, episodes: model.fileLabel(file), isSelecting: true, isSelected: model.fileSelection.ids.contains(file.id))
+            }
+            .buttonStyle(.plain)
+        } else {
+            TrackFileRow(file: file, label: model.fileLabel(file), edit: { editRequest = FileEditRequest(files: [file]) }) { ids in
+                Task { await deleteFiles(ids) }
+            }
+        }
+    }
+
+    private func saveFiles(_ edit: FileEdit, ids: [Int]) async -> Bool {
+        feedback.tap()
+        model.lastActionError = nil
+        if await model.updateFiles(ids: ids, edit) {
+            feedback.succeed(ids.count == 1 ? "Saved file" : "Saved \(ids.count) files")
+            return true
+        }
+        if let error = model.lastActionError {
+            model.lastActionError = nil
+            if error != .cancelled { feedback.fail(error) }
+        }
+        return false
+    }
+
+    private func deleteFiles(_ ids: [Int]) async {
+        await run { _ = await model.deleteFiles(ids: ids) }
+    }
+
+    private func refresh(_ album: Album) {
+        let client = session.client
+        Task {
+            await feedback.command(
+                .refresh(album.title),
+                start: { () async throws(APIError) -> Int? in try await client.refreshAlbum(id: album.id) },
+                status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+            )
+            await model.load()
         }
     }
 
@@ -181,5 +297,26 @@ struct TrackRow: View {
         } else {
             Image(systemName: "circle").foregroundStyle(.tertiary).accessibilityLabel(isReleased ? "Not monitored" : "Not released")
         }
+    }
+}
+
+/// A track file that opens File Details on tap and confirms its own delete from the long-press menu.
+struct TrackFileRow: View {
+    let file: MediaFile
+    let label: String?
+    let edit: () -> Void
+    let delete: ([Int]) -> Void
+    @State private var prompt: FileDeletePrompt?
+
+    var body: some View {
+        NavigationLink {
+            FileDetailsScreen(file: file, episodes: label, matchLabel: "Tracks")
+        } label: {
+            FileCard(file: file, episodes: label)
+        }
+        .contextMenu {
+            FileContextMenu(file: file, edit: edit) { prompt = FileDeletePrompt(files: [file]) }
+        }
+        .fileDeleteConfirmation($prompt, delete: delete)
     }
 }

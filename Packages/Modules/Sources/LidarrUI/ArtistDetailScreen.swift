@@ -20,6 +20,9 @@ struct ArtistDetailScreen: View {
     @State private var history: ItemHistoryModel
     @State private var selectedEvent: HistoryItem?
     @State private var pendingFailure: HistoryItem?
+    @State private var releaseSearch: ReleaseSearchRequest?
+    @State private var renaming: RenameRequest?
+    @State private var showFiles = false
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -69,6 +72,9 @@ struct ArtistDetailScreen: View {
                             }
                             .contextMenu {
                                 Button("Search", systemImage: "magnifyingglass") { searchAlbum(album) }
+                                Button("Interactive Search", systemImage: "list.bullet.rectangle") {
+                                    releaseSearch = ReleaseSearchRequest(AlbumReleaseSearch(client: session.client, album: album, artistName: artist.artistName))
+                                }
                                 Button(album.monitored ? "Unmonitor" : "Monitor", systemImage: album.monitored ? "bookmark.slash" : "bookmark") {
                                     Task { await run { await model.toggleAlbumMonitored(album.id) } }
                                 }
@@ -110,9 +116,27 @@ struct ArtistDetailScreen: View {
                     Menu("More", systemImage: "ellipsis.circle") {
                         Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(artist) }
                         Button("Edit", systemImage: "pencil") { editing = true }
+                        if (artist.statistics?.trackFileCount ?? 0) > 0 {
+                            Button("Files", systemImage: "doc.on.doc") { showFiles = true }
+                            Button("Rename Files", systemImage: "pencil.and.list.clipboard") {
+                                let client = session.client
+                                renaming = RenameRequest { () async throws(APIError) -> [RenamePreview] in try await client.renamePreviews(artistID: artist.id) }
+                            }
+                        }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
                 }
+            }
+        }
+        .navigationDestination(isPresented: $showFiles) {
+            ArtistFilesScreen(artistID: model.artistID, session: session, title: model.artist.value?.artistName ?? "Files") {
+                Task { await model.load() }
+            }
+        }
+        .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
+        .sheet(item: $renaming) { request in
+            RenameFilesSheet(model: request.model) { ids in
+                if let artist = model.artist.value { renameFiles(ids, artist: artist) }
             }
         }
         .confirmationDialog("Delete \(model.artist.value?.artistName ?? "artist")?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -193,6 +217,18 @@ struct ArtistDetailScreen: View {
     }
 
     /// RefreshArtist rescans the disk too; the banner follows it and the screen reloads when it ends.
+    private func renameFiles(_ ids: [Int], artist: Artist) {
+        let client = session.client
+        Task {
+            await feedback.command(
+                .rename(artist.artistName),
+                start: { () async throws(APIError) -> Int? in try await client.renameFiles(artistID: artist.id, fileIDs: ids) },
+                status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+            )
+            await model.load()
+        }
+    }
+
     private func refreshAndScan(_ artist: Artist) {
         let client = session.client
         Task {
