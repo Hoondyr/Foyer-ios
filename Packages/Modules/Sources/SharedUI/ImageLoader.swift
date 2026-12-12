@@ -8,6 +8,9 @@ public enum ImageLoadError: Error, Equatable {
     case undecodable
     /// A Deezer lookup found no art (or the switch is off).
     case noArt
+    /// The online art lookup couldn't finish (a service was busy or unreachable). Later fallbacks
+    /// are not tried, so a passing hiccup never swaps in a different picture; the next load asks again.
+    case lookupFailed
 }
 
 /// Loads poster and backdrop images: one network request per image even when many
@@ -58,6 +61,7 @@ public actor ImageLoader {
                 return try await fetchOne(candidate, maxPixelSize: maxPixelSize, session: session, art: art)
             } catch {
                 if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }
+                if error as? ImageLoadError == .lookupFailed { throw error }
                 lastError = error
             }
         }
@@ -68,7 +72,14 @@ public actor ImageLoader {
         var url = source.url
         if let ref = ExternalArt.ref(from: url) {
             // A Deezer picture: no server headers go with it.
-            guard let found = try await art.resolve(ref) else { throw ImageLoadError.noArt }
+            let found: URL?
+            do {
+                found = try await art.resolve(ref)
+            } catch {
+                if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }
+                throw ImageLoadError.lookupFailed
+            }
+            guard let found else { throw ImageLoadError.noArt }
             url = found
         }
         var request = URLRequest(url: url)

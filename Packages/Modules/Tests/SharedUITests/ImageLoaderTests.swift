@@ -118,6 +118,25 @@ import UIKit
         #expect(image.value(forHTTPHeaderField: "X-Api-Key") == nil)
     }
 
+    /// A busy art service must not let a later fallback (the album cover) take the artist's place:
+    /// the load fails, and the next one asks again.
+    @Test func failedArtLookupStopsTheChain() async {
+        let mb = uniqueHost(), cover = uniqueHost()
+        StubURLProtocol.register(host: mb) { _ in .response(status: 503, body: Data()) }
+        StubURLProtocol.register(host: cover) { _ in
+            .response(status: 200, body: Self.posterPNG, headers: ["Content-Type": "image/png"])
+        }
+        let art = ExternalArtResolver(
+            session: StubURLProtocol.session(), defaults: UserDefaults(suiteName: "art-\(UUID().uuidString)")!,
+            musicBrainz: URL(string: "https://\(mb)/ws/2/")!, gap: .zero
+        )
+        let deezer = ExternalArt.source(.artist("f0d1a1a6-0f0b-4a2b-9f5c-1c2d3e4f5a6b"))!
+        let chained = ImageSource(url: deezer.url, fallbacks: [ImageSource(url: URL(string: "https://\(cover)/c.jpg")!)])
+        let loader = ImageLoader(session: StubURLProtocol.session(), art: art)
+        await #expect(throws: ImageLoadError.lookupFailed) { try await loader.image(for: chained, maxPixelSize: 300) }
+        #expect(StubURLProtocol.requests(for: cover).isEmpty)
+    }
+
     @Test func deezerLookupWithNoArtFails() async {
         let suite = "art-\(UUID().uuidString)"
         for source in ArtSource.allCases { UserDefaults(suiteName: suite)!.set(false, forKey: source.enabledKey) }
