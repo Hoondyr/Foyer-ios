@@ -98,14 +98,13 @@ struct AlbumDetailScreen: View {
                     }
                     .disabled(!model.canToggleMonitored)
                     Button("Search", systemImage: "magnifyingglass") { search(album) }
-                    Menu("More", systemImage: "ellipsis.circle") {
-                        Button("Interactive Search", systemImage: "list.bullet.rectangle") {
-                            releaseSearch = ReleaseSearchRequest(AlbumReleaseSearch(
-                                client: session.client, album: album, artistName: model.artist?.artistName
-                            ))
-                        }
-                        Button("Refresh & Scan", systemImage: "arrow.clockwise") { refresh(album) }
+                    // Only two more actions, so they sit in the bar rather than a ••• menu (the person, 2026-12-12).
+                    Button("Interactive Search", systemImage: "list.bullet.rectangle") {
+                        releaseSearch = ReleaseSearchRequest(AlbumReleaseSearch(
+                            client: session.client, album: album, artistName: model.artist?.artistName
+                        ))
                     }
+                    Button("Refresh & Scan", systemImage: "arrow.clockwise") { refresh(album) }
                 }
             }
         }

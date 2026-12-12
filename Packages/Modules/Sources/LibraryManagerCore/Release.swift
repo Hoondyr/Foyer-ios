@@ -139,12 +139,18 @@ public protocol ReleaseSearching: Sendable {
     var runtimeMinutes: Int? { get }
     /// Episodes in the season, for season packs that don't list their episodes.
     var seasonEpisodeCount: Int? { get }
+    var showsLanguages: Bool { get }
+    var bitrateInKbps: Bool { get }
     func search() async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
 }
 
 extension ReleaseSearching {
     public var seasonEpisodeCount: Int? { nil }
+    /// Lidarr releases carry no languages, so music hides the row.
+    public var showsLanguages: Bool { true }
+    /// Music bitrates read better in kbps (320, 1411) than Mbps.
+    public var bitrateInKbps: Bool { false }
 }
 
 /// Which grabs are running or done, so a release can't be sent twice.

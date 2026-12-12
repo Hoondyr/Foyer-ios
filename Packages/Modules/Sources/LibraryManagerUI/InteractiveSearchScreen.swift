@@ -96,6 +96,8 @@ public struct InteractiveSearchScreen: View {
                     ReleaseCard(
                         release: release,
                         bitrateMbps: list.bitrateMbps(release),
+                        showsLanguages: search.showsLanguages,
+                        kbps: search.bitrateInKbps,
                         grabState: grabs.state(release.id),
                         grab: { Task { await grab(release, confirmed: false) } }
                     )

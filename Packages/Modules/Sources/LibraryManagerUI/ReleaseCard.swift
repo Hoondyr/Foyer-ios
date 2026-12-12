@@ -7,8 +7,16 @@ import UIKit
 struct ReleaseCard: View {
     let release: Release
     let bitrateMbps: Double?
+    var showsLanguages = true
+    var kbps = false
     let grabState: GrabTracker.State
     let grab: () -> Void
+
+    private var bitrateText: String? {
+        guard let bitrateMbps else { return nil }
+        if kbps { return "≈ \(Int((bitrateMbps * 1000).rounded()).formatted()) kbps" }
+        return "≈ \(bitrateMbps.formatted(.number.precision(.fractionLength(1)))) Mbps"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -44,11 +52,13 @@ struct ReleaseCard: View {
                 }
                 GridRow {
                     field("Size", "internaldrive", release.size.formatted(.byteCount(style: .file)))
-                    field("Bitrate", "speedometer", bitrateMbps.map { "≈ \($0.formatted(.number.precision(.fractionLength(1)))) Mbps" } ?? "—")
+                    field("Bitrate", "speedometer", bitrateText ?? "—")
                 }
-                GridRow {
-                    field("Languages", "globe", release.languages.isEmpty ? "—" : release.languages.joined(separator: ", "))
-                        .gridCellColumns(2)
+                if showsLanguages {
+                    GridRow {
+                        field("Languages", "globe", release.languages.isEmpty ? "—" : release.languages.joined(separator: ", "))
+                            .gridCellColumns(2)
+                    }
                 }
                 if release.protocol == .torrent {
                     GridRow {

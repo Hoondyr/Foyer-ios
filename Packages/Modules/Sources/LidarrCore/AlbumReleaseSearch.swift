@@ -15,8 +15,13 @@ public struct AlbumReleaseSearch: ReleaseSearching {
     }
 
     public var title: String { artistName.map { "\($0) – \(album.title)" } ?? album.title }
-    /// Sizes per minute say little for music, so the list doesn't show them.
-    public var runtimeMinutes: Int? { nil }
+    /// The album's length, so the list can estimate each release's bitrate (Lidarr sends none).
+    public var runtimeMinutes: Int? {
+        guard let ms = album.duration, ms > 0 else { return nil }
+        return max(1, Int((Double(ms) / 60_000).rounded()))
+    }
+    public var showsLanguages: Bool { false }
+    public var bitrateInKbps: Bool { true }
     public func search() async throws(APIError) -> [Release] { try await client.releases(albumID: album.id) }
     public func grab(_ release: Release) async throws(APIError) { try await client.grab(release) }
 }

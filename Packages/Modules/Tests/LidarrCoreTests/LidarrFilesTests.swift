@@ -198,6 +198,21 @@ import Testing
         let search = AlbumReleaseSearch(client: FakeLidarr(), album: Album(id: 7, title: "Rainbow", artistId: 3), artistName: "Kesha")
         #expect(search.title == "Kesha – Rainbow")
         #expect(search.runtimeMinutes == nil)
+        #expect(!search.showsLanguages)
+        #expect(search.bitrateInKbps)
+    }
+
+    /// Lidarr sends no bitrate: it's estimated from the album's length, like the TV and movie lists.
+    @Test func releaseBitrateFromAlbumLength() {
+        let album = Album(id: 7, title: "Rainbow", artistId: 3, duration: 38 * 60_000 + 20_000)
+        let search = AlbumReleaseSearch(client: FakeLidarr(), album: album)
+        #expect(search.runtimeMinutes == 38)
+        let release = Release(
+            guid: "a", indexerId: 1, indexer: "i", title: "x", qualityName: "FLAC", size: 342_000_000,
+            protocol: .torrent, approved: true, rejected: false
+        )
+        let kbps = (ReleaseList(releases: [release], runtimeMinutes: search.runtimeMinutes).bitrateMbps(release) ?? 0) * 1000
+        #expect(kbps > 1190 && kbps < 1210)
     }
 
     @MainActor @Test func albumFilesLoad() async throws {
