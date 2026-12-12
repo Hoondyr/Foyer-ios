@@ -74,6 +74,31 @@ final class RouteLog: @unchecked Sendable {
         )
     }
 
+    @Test func probesUnderKindPrefix() async throws {
+        let mainProbe = main.appending(path: "api/system")
+        let remoteProbe = remote.appending(path: "api/system")
+        let prober = FakeProber(answering: [remoteProbe])
+        let provider = FailoverConnectionProvider(
+            secrets: secrets, prober: prober, mainWindow: .milliseconds(100), fallbackWindow: .milliseconds(800),
+            probePrefix: { $0 == "bazarr" ? "api/system" : "" }
+        )
+        let target = ServiceInstance(kindID: "bazarr", name: "B", baseURL: main, fallbackURL: remote)
+        try secrets.setSecret("key", for: target.id.uuidString)
+        let connection = try await provider.connection(for: target)
+        #expect(connection.baseURL == remote)
+        #expect(Set(await prober.calls) == [mainProbe, remoteProbe])
+    }
+
+    @Test func noPrefixProbesBaseURL() async throws {
+        let prober = FakeProber(answering: [remote])
+        let provider = FailoverConnectionProvider(
+            secrets: secrets, prober: prober, mainWindow: .milliseconds(100), fallbackWindow: .milliseconds(800),
+            probePrefix: { $0 == "bazarr" ? "api/system" : "" }
+        )
+        #expect(try await provider.connection(for: try instance(fallback: remote)).baseURL == remote)
+        #expect(Set(await prober.calls) == [main, remote])
+    }
+
     @Test func noFallbackNeverProbes() async throws {
         let prober = FakeProber(answering: [])
         let connection = try await provider(prober).connection(for: try instance(fallback: nil))

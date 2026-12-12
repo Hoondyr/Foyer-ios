@@ -18,6 +18,8 @@ struct MovieListScreen: View {
     @State private var pendingDelete: Served<Movie>?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
+    @Environment(AppEnvironment.self) private var environment
+    @State private var listChoice: ListChoice?
     @State private var addTarget: RadarrSession?
     @State private var justAdded: MovieRoute?
     @State private var bulkSheet: MovieBulkSheet?
@@ -105,6 +107,16 @@ struct MovieListScreen: View {
             await model.load()
         }
         .navigationTitle("Movies")
+        // The Lists menu uses buttons and this destination: a NavigationLink inside a toolbar
+        // menu doesn't always push.
+        .navigationDestination(item: $listChoice) { choice in
+            switch choice {
+            case .missing:
+                MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
+            case let .extra(id):
+                extraLists.first { $0.id == id }?.content
+            }
+        }
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
         }
@@ -133,8 +145,19 @@ struct MovieListScreen: View {
                 }
             } else {
             ToolbarItem(placement: .topBarLeading) {
-                NavigationLink(value: MissingRoute()) {
-                    Label("Missing", systemImage: "exclamationmark.magnifyingglass")
+                let lists = extraLists
+                if lists.isEmpty {
+                    NavigationLink(value: MissingRoute()) {
+                        Label("Missing", systemImage: "exclamationmark.magnifyingglass")
+                    }
+                } else {
+                    // Missing plus lists from add-ons (Bazarr's Missing Subtitles).
+                    Menu("Lists", systemImage: "exclamationmark.magnifyingglass") {
+                        Button("Missing", systemImage: "exclamationmark.magnifyingglass") { listChoice = .missing }
+                        ForEach(lists) { list in
+                            Button(list.title, systemImage: list.systemImage) { listChoice = .extra(list.id) }
+                        }
+                    }
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -276,6 +299,27 @@ struct MovieListScreen: View {
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
+        }
+    }
+
+    /// Lists that add-on servers linked to the ticked servers offer next to Missing, named
+    /// after their server when there are several.
+    private var extraLists: [ExtraList] {
+        let found = sessions.flatMap { session in
+            environment.addOns(for: session.instance).flatMap { addOn in
+                addOn.module.extraLists(instance: addOn.instance, hostKind: "radarr", context: environment.context) { ref in
+                    guard case let .movie(id) = ref else { return AnyView(EmptyView()) }
+                    return AnyView(detail(MovieRoute(server: session.id, id: id)))
+                }
+                .map { (list: $0, server: addOn.instance.name) }
+            }
+        }
+        let several = Set(found.map { $0.server }).count > 1
+        var seen = Set<String>()
+        return found.compactMap { entry in
+            guard seen.insert(entry.list.id).inserted else { return nil }
+            let title = several ? "\(entry.list.title) · \(entry.server)" : entry.list.title
+            return ExtraList(id: entry.list.id, title: title, systemImage: entry.list.systemImage, content: entry.list.content)
         }
     }
 
@@ -470,4 +514,10 @@ extension MovieFileState {
 enum MovieBulkSheet: String, Identifiable {
     case profile, rootFolder, availability, tags, delete
     var id: String { rawValue }
+}
+
+/// A pick in the Lists menu: Missing, or an add-on's list by id.
+private enum ListChoice: Hashable {
+    case missing
+    case extra(String)
 }

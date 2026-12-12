@@ -28,6 +28,8 @@ targets:
         product: RadarrUI
       - package: Modules
         product: LidarrUI
+      - package: Modules
+        product: BazarrUI
     info:
       path: App/Info.plist
       properties:

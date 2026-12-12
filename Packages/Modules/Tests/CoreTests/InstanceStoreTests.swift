@@ -73,6 +73,20 @@ import Testing
         #expect(instance.baseURL == URL(string: "http://a"))
     }
 
+    @Test func instanceWithoutLinksDecodes() throws {
+        let json = #"{"id":"6F1C2B9A-0000-4000-8000-000000000001","kindID":"bazarr","name":"B","baseURL":"http://a","isEnabled":true}"#
+        let instance = try JSONDecoder().decode(ServiceInstance.self, from: Data(json.utf8))
+        #expect(instance.links == nil)
+    }
+
+    @Test func instanceLinksRoundTrip() throws {
+        let sonarrID = UUID()
+        let instance = ServiceInstance(kindID: "bazarr", name: "B", baseURL: URL(string: "http://a")!, links: ["sonarr": sonarrID])
+        let store = makeStore()
+        try store.add(instance, apiKey: "k")
+        #expect(makeStore().instances.first?.links == ["sonarr": sonarrID])
+    }
+
     @Test func fallbackRoundTrips() throws {
         var instance = sonarr()
         instance.fallbackURL = URL(string: "https://sonarr.example.com/")

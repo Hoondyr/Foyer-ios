@@ -10,6 +10,7 @@ var products: [Product] = [
     .library(name: "SonarrCore", targets: ["SonarrCore"]),
     .library(name: "RadarrCore", targets: ["RadarrCore"]),
     .library(name: "LidarrCore", targets: ["LidarrCore"]),
+    .library(name: "BazarrCore", targets: ["BazarrCore"]),
 ]
 
 var targets: [Target] = [
@@ -18,6 +19,7 @@ var targets: [Target] = [
     .target(name: "SonarrCore", dependencies: ["LibraryManagerCore"]),
     .target(name: "RadarrCore", dependencies: ["LibraryManagerCore"]),
     .target(name: "LidarrCore", dependencies: ["LibraryManagerCore"]),
+    .target(name: "BazarrCore", dependencies: ["Core"]),
     // Shared test helpers (URL stubbing, fixtures). Not a product; only test targets use it.
     .target(name: "TestSupport", path: "Tests/TestSupport"),
     .testTarget(name: "CoreTests", dependencies: ["Core", "TestSupport"]),
@@ -25,6 +27,7 @@ var targets: [Target] = [
     .testTarget(name: "SonarrCoreTests", dependencies: ["SonarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "RadarrCoreTests", dependencies: ["RadarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "LidarrCoreTests", dependencies: ["LidarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
+    .testTarget(name: "BazarrCoreTests", dependencies: ["BazarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
 ]
 
 #if !os(Linux)
@@ -34,6 +37,7 @@ products += [
     .library(name: "SonarrUI", targets: ["SonarrUI"]),
     .library(name: "RadarrUI", targets: ["RadarrUI"]),
     .library(name: "LidarrUI", targets: ["LidarrUI"]),
+    .library(name: "BazarrUI", targets: ["BazarrUI"]),
 ]
 targets += [
     .target(name: "SharedUI", dependencies: ["Core"]),
@@ -41,6 +45,7 @@ targets += [
     .target(name: "SonarrUI", dependencies: ["SonarrCore", "LibraryManagerUI"]),
     .target(name: "RadarrUI", dependencies: ["RadarrCore", "LibraryManagerUI"]),
     .target(name: "LidarrUI", dependencies: ["LidarrCore", "LibraryManagerUI"]),
+    .target(name: "BazarrUI", dependencies: ["BazarrCore", "SharedUI"]),
     .testTarget(name: "SharedUITests", dependencies: ["SharedUI", "TestSupport"]),
 ]
 #endif
