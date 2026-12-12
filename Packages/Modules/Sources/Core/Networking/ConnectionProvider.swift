@@ -65,6 +65,8 @@ public actor FailoverConnectionProvider: ConnectionProvider {
     private let fallbackWindow: Duration
     private let now: @Sendable () -> ContinuousClock.Instant
     private let onRouteChange: @Sendable (UUID, URL) -> Void
+    /// Per kind id, where `ping` lives under the base URL (Bazarr: "api/system").
+    private let probePrefix: @Sendable (String) -> String
     private var routes: [UUID: Route] = [:]
     private var probes: [UUID: Probe] = [:]
     /// The URL pair each instance was last asked for, so a probe for edited-away URLs isn't saved.
@@ -79,8 +81,10 @@ public actor FailoverConnectionProvider: ConnectionProvider {
         mainWindow: Duration = .seconds(2),
         fallbackWindow: Duration = .seconds(8),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { .now },
-        onRouteChange: @escaping @Sendable (UUID, URL) -> Void = { _, _ in }
+        onRouteChange: @escaping @Sendable (UUID, URL) -> Void = { _, _ in },
+        probePrefix: @escaping @Sendable (String) -> String = { _ in "" }
     ) {
+        self.probePrefix = probePrefix
         self.secrets = secrets
         self.prober = prober
         self.recheckAfter = recheckAfter

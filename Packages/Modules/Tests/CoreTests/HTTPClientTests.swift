@@ -49,6 +49,23 @@ private struct Item: Decodable, Sendable, Equatable { let id: Int }
         #expect(sent["monitored"] == .bool(false))
     }
 
+    @Test func patchMethodIsSent() async throws {
+        stub(body: "")
+        _ = try await client.send(Endpoint<EmptyResponse>.empty(.patch, "api/movies"), on: connection)
+        let request = try #require(StubURLProtocol.requests(for: host).last)
+        #expect(request.httpMethod == "PATCH")
+    }
+
+    @Test func sendsFormBody() async throws {
+        stub(body: "")
+        let fields = [URLQueryItem(name: "radarrid", value: "7"), URLQueryItem(name: "language", value: "pt+br")]
+        _ = try await client.send(Endpoint<EmptyResponse>.form(.patch, "api/movies/subtitles", fields), on: connection)
+        let request = try #require(StubURLProtocol.requests(for: host).last)
+        #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/x-www-form-urlencoded")
+        #expect(String(decoding: try #require(request.httpBody), as: UTF8.self) == "radarrid=7&language=pt%2Bbr")
+        #expect(request.url?.query == nil)
+    }
+
     @Test func decodesResponse() async throws {
         stub(body: #"[{"id":1},{"id":2}]"#)
         let items = try await client.send(Endpoint<[Item]>.json(.get, "api/v3/series"), on: connection)

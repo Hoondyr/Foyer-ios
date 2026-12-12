@@ -1,7 +1,7 @@
 import Foundation
 
 public enum HTTPMethod: String, Sendable {
-    case get = "GET", post = "POST", put = "PUT", delete = "DELETE"
+    case get = "GET", post = "POST", put = "PUT", delete = "DELETE", patch = "GET" // stub
 }
 
 /// A response with no meaningful body (or an empty one).
@@ -19,6 +19,8 @@ public struct Endpoint<Response: Sendable>: Sendable {
     public var decode: @Sendable (Data) throws -> Response
     /// Overrides the client's timeout for slow calls such as a release search.
     public var timeout: TimeInterval?
+    /// Sent as an `application/x-www-form-urlencoded` body instead of JSON (Bazarr's writes).
+    public var form: [URLQueryItem]?
 
     public init(
         method: HTTPMethod,
@@ -69,5 +71,15 @@ extension Endpoint where Response == EmptyResponse {
         body: (any Encodable & Sendable)? = nil
     ) -> Endpoint {
         Endpoint(method: method, path: path, query: query, body: body) { _ in EmptyResponse() }
+    }
+}
+
+extension Endpoint where Response == EmptyResponse {
+    /// A write whose parameters go in a form body, as Bazarr's web UI sends them.
+    public static func form(_ method: HTTPMethod, _ path: String, _ fields: [URLQueryItem], timeout: TimeInterval? = nil) -> Endpoint {
+        var endpoint = Endpoint.empty(method, path)
+        endpoint.form = fields
+        endpoint.timeout = timeout
+        return endpoint
     }
 }
