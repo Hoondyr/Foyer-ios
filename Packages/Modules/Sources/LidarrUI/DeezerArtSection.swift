@@ -8,6 +8,10 @@ struct DeezerArtSection: View {
     var body: some View {
         Section {
             Toggle("Missing Art from Deezer", isOn: $isOn)
+                .onChange(of: isOn) { _, on in
+                    // Turning it back on looks everything up again.
+                    if on { Task { await ExternalArtResolver.shared.clearCache() } }
+                }
         } header: {
             Text("Images")
         } footer: {

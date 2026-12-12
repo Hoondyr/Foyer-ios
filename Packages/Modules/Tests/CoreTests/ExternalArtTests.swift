@@ -137,6 +137,31 @@ private func mbReleases(_ links: [[String]]) -> Data {
         #expect(try await resolver().resolve(.artist(artistMBID)) != nil)
     }
 
+    /// A reply that isn't JSON (a bot check page, a proxy error) is a failure to retry, not "no art".
+    @Test func nonJSONReplyIsNotCachedAsNoArt() async throws {
+        StubURLProtocol.register(host: mb) { _ in .response(status: 200, body: Data("<html>Verifying your browser</html>".utf8)) }
+        await #expect(throws: (any Error).self) { try await resolver().resolve(.artist(artistMBID)) }
+        serveArtist()
+        #expect(try await resolver().resolve(.artist(artistMBID)) != nil)
+    }
+
+    @Test func deezerQuotaErrorIsRetried() async throws {
+        StubURLProtocol.register(host: mb) { _ in .response(status: 200, body: mbArtist(["https://www.deezer.com/artist/27"])) }
+        StubURLProtocol.register(host: dz) { _ in
+            .response(status: 200, body: Data(#"{"error":{"type":"Exception","message":"Quota limit exceeded","code":4}}"#.utf8))
+        }
+        await #expect(throws: (any Error).self) { try await resolver().resolve(.artist(artistMBID)) }
+    }
+
+    @Test func clearingTheCacheLooksUpAgain() async throws {
+        serveArtist(links: [])
+        let first = resolver()
+        #expect(try await first.resolve(.artist(artistMBID)) == nil)
+        await first.clearCache()
+        serveArtist()
+        #expect(try await resolver().resolve(.artist(artistMBID)) != nil)
+    }
+
     @Test func spacesMusicBrainzRequests() async throws {
         serveArtist()
         let resolver = resolver(gap: .milliseconds(300))

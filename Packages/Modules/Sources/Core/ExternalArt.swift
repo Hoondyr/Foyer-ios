@@ -127,6 +127,12 @@ public actor ExternalArtResolver {
         cache = stored ?? [:]
     }
 
+    /// Forgets every answer, so items are looked up again (the switch does this when turned on).
+    public func clearCache() {
+        cache = [:]
+        defaults.removeObject(forKey: Self.cacheKey)
+    }
+
     public static func isEnabled(_ defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: enabledKey) as? Bool ?? true
     }
@@ -163,6 +169,11 @@ public actor ExternalArtResolver {
         else { return nil }
         let item = URL(string: "\(ref.kind)/\(deezerID)", relativeTo: deezer)!.absoluteURL
         guard let data = try await get(item, notFoundIsEmpty: true) else { return nil }
+        // Deezer reports rate limits (code 4) inside a 200 reply: retry later rather than remember "none".
+        if let error = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? [String: Any],
+           error["code"] as? Int == 4 {
+            throw URLError(.resourceUnavailable)
+        }
         return ExternalArt.deezerImage(in: data, field: ref.kind == "artist" ? "picture_big" : "cover_big")
     }
 
@@ -182,6 +193,8 @@ public actor ExternalArtResolver {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200
         if status == 404 || status == 400, notFoundIsEmpty { return nil }
         guard (200..<300).contains(status) else { throw URLError(.badServerResponse) }
+        // Both services answer JSON objects; anything else (a bot check page, a proxy error) is a failure.
+        guard (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { throw URLError(.cannotParseResponse) }
         return data
     }
 }
