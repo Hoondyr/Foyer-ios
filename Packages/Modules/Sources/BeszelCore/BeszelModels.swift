@@ -17,10 +17,16 @@ struct RecordList<Item: Decodable>: Decodable {
 
     init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        items = (try? c.decode([Item].self, forKey: .items)) ?? []
+        // A record that can't be read is skipped so it doesn't hide the others.
+        items = try c.decode([Skippable].self, forKey: .items).compactMap(\.value)
     }
 
     enum CodingKeys: String, CodingKey { case items }
+
+    private struct Skippable: Decodable {
+        let value: Item?
+        init(from decoder: any Decoder) throws { value = try? Item(from: decoder) }
+    }
 }
 
 extension RecordList: Sendable where Item: Sendable {}

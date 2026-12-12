@@ -24,7 +24,7 @@ public actor BeszelSession {
         case let .token(key):
             return key
         case let .password(email, password):
-            if let token, tokenSecret == secret { return token }
+            if let token, tokenSecret == secret, !Self.expiresSoon(token, now: Date()) { return token }
             if let running = signingIn, running.secret == secret {
                 return try await running.task.value.get()
             }
@@ -49,7 +49,15 @@ public actor BeszelSession {
     /// True when the token's `exp` claim is less than five minutes away. PocketBase treats an
     /// expired token as a guest (200 with no records) rather than refusing it.
     static func expiresSoon(_ token: String, now: Date) -> Bool {
-        false
+        let parts = token.split(separator: ".")
+        guard parts.count == 3 else { return false }
+        var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
+        struct Claims: Decodable { let exp: Double? }
+        guard let data = Data(base64Encoded: payload),
+              let exp = (try? JSONDecoder().decode(Claims.self, from: data))?.exp
+        else { return false }
+        return Date(timeIntervalSince1970: exp).timeIntervalSince(now) < 5 * 60
     }
 
     /// Forget a token the hub refused, unless a newer one already replaced it.
