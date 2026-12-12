@@ -89,6 +89,11 @@ struct ArtistDetailScreen: View {
         .historyInteractions(selected: $selectedEvent, pendingFailure: $pendingFailure) { (item: HistoryItem) async throws(APIError) -> Void in
             try await history.markFailed(item)
         }
+        // Declared here rather than on the list, so a change made on the album screen
+        // (monitoring, a refresh) reaches this screen's rows without a reload.
+        .navigationDestination(for: AlbumRoute.self) { route in
+            AlbumDetailScreen(albumID: route.id, session: session, artist: route.artist) { model.replace($0) }
+        }
         .navigationTitle(model.artist.value?.artistName ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

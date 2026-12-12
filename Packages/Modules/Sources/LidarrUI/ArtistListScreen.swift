@@ -84,7 +84,6 @@ struct ArtistListScreen: View {
         .navigationTitle("Music")
         .navigationDestination(for: ArtistRoute.self) { route in detail(route) }
         .navigationDestination(item: $justAdded) { route in detail(route) }
-        .navigationDestination(for: AlbumRoute.self) { route in album(route) }
         .sheet(item: $addTarget) { target in
             AddArtistScreen(session: target) { artist in
                 model.insert(artist, on: target.tag)
@@ -205,13 +204,6 @@ struct ArtistListScreen: View {
                 onChange: { model.replace($0, on: route.server) },
                 onDelete: { Task { await model.load() } }
             )
-        }
-    }
-
-    @ViewBuilder
-    private func album(_ route: AlbumRoute) -> some View {
-        if let target = session(for: route.server) {
-            AlbumDetailScreen(albumID: route.id, session: target, artist: route.artist)
         }
     }
 

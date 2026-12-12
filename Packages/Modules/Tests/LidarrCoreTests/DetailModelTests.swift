@@ -215,3 +215,21 @@ func day(_ text: String) -> Date { try! Date(text + "T00:00:00Z", strategy: .iso
         ))
     }
 }
+
+@MainActor
+@Suite struct ArtistDetailReplaceTests {
+    let fake = FakeLidarr()
+
+    /// An album changed on its own screen shows on the artist screen without a reload.
+    @Test func replaceUpdatesGroups() async {
+        await fake.set(artists: [Artist(id: 1, artistName: "Björk")])
+        await fake.set(albums: [Album(id: 3, title: "Homogenic", artistId: 1, monitored: true, albumType: "Album")])
+        let model = ArtistDetailModel(artistID: 1, client: fake)
+        await model.load()
+        model.replace(Album(id: 3, title: "Homogenic", artistId: 1, monitored: false, albumType: "Album"))
+        #expect(model.albumsByGroup[.album]?.first?.monitored == false)
+        // An album the screen doesn't hold is ignored.
+        model.replace(Album(id: 99, title: "Other", artistId: 1))
+        #expect(model.albums.count == 1)
+    }
+}

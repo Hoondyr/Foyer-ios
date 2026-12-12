@@ -107,7 +107,7 @@ private struct AddArtistDetail: View {
                 }
             }
         }
-        .task { if model.options.profiles.isEmpty { await model.load() } }
+        .task { if model.options.profiles.isEmpty || model.metadataProfiles.isEmpty { await model.load() } }
     }
 
     private func add() async {

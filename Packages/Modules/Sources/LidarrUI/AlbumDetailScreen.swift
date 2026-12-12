@@ -24,10 +24,13 @@ struct AlbumDetailScreen: View {
         _model = State(initialValue: model)
         let client = session.client
         let instance = session.instance
+        let knownArtistID = artist?.id
         _history = State(initialValue: ItemHistoryModel(
             load: { () async throws(APIError) -> [HistoryItem] in
-                let album = try await client.album(id: albumID)
-                return LidarrHistory.albumItems(try await client.history(artistID: album.artistId, albumID: albumID), instance: instance)
+                // Opened from Calendar or History the artist isn't known yet, so the album names it.
+                let artistID: Int
+                if let knownArtistID { artistID = knownArtistID } else { artistID = try await client.album(id: albumID).artistId }
+                return LidarrHistory.albumItems(try await client.history(artistID: artistID, albumID: albumID), instance: instance)
             },
             markFailed: { (item: HistoryItem) async throws(APIError) -> Void in try await client.markHistoryFailed(id: item.serverID) }
         ))
@@ -106,7 +109,7 @@ struct AlbumDetailScreen: View {
                     Text(name).font(.headline).foregroundStyle(.secondary)
                 }
                 Text(facts(album)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                AlbumTrackCount(album: album, isMonitored: album.monitored).font(.subheadline)
+                AlbumTrackCount(album: album, isMonitored: album.monitored && (model.artist?.monitored ?? true)).font(.subheadline)
             }
             Spacer(minLength: 0)
         }
