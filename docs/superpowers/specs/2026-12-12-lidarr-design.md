@@ -1,0 +1,102 @@
+# Lidarr: Design
+
+**Status:** approved by the person on 2026-12-12 (shape, two test builds, artist-only Add search). This is roadmap step 14 of `2026-12-09-management-parity-design.md`, built in parallel with Bazarr. Where this spec and its "Decisions made while building" section differ, the decisions section wins.
+
+## Intent and the why
+The person runs Lidarr next to Sonarr and Radarr and wants to manage their music from Foyer the same way they now manage shows and movies, without opening Lidarr's web UI for everyday work. In their words: "keep the same idea as Sonarr/Radarr". Everything the app does for a series or movie should have a Lidarr counterpart, adapted to artists, albums and tracks.
+
+## Decisions made with the person
+1. **Same shape as Sonarr and Radarr** (the person, 2026-12-12): a Music section in the Library tab, with details, files, add, edit, mass edit, multi-server ticks, Missing, manual import, history, and Calendar and Activity rows.
+2. **Add searches artists only** (the person, 2026-12-12): "I mostly add artist > albums from them, just how the Lidarr flow is normally." Albums are then monitored and searched from the artist's screen. There is no album search in Add.
+3. **Two test builds on one branch** (the person, 2026-12-12, "A+B"): `feat/lidarr`.
+   - **14a:** the Music section (list, grid, sort, filter, search, ticks), the artist and album screens, Add, Edit Artist, monitor toggles, album searches, and Calendar, Queue and History rows.
+   - **14b:** files (cards, details, edit, delete), Rename, Refresh & Scan on albums, Interactive Search, manual import (queue and folder), the mass editor, and Missing.
+   - Merged into main only when the person is happy with the 14b build.
+
+## Goals
+### Music section (Library)
+- A third Library switch entry, **Music** (`music.note`), shown when a Lidarr server is enabled.
+- Artist list and grid, like Series: poster (artist image from the server), name, album count, a track progress bar (have / wanted, same colours as Sonarr's series bar), and the server name when several servers are ticked.
+- Sort: Name, Date Added, Size, Progress. Filter: All, Monitored, Unmonitored, Continuing, Ended, Missing Tracks. Search by name. All remembered, like Series.
+- Several Lidarr servers can be ticked and merge, with per-server identity (`ServedID`), a banner for failing servers, and Release-build tests for the merge.
+- Toolbar: Missing (14b), the server tick menu, +, Select (14b), Sort and Filter.
+
+### Artist screen
+- Header: artist image as backdrop, name, facts line (status, album count, size), the quality profile chip that opens Edit, overview.
+- Albums grouped by Lidarr's album type, in this order: Album, EP, Single, Broadcast, Other. Within a group, newest release first. Each album row: cover, title, year, have/total tracks, a monitor toggle (bookmark, like seasons), and a long-press menu (Search, Interactive Search from 14b, Monitor/Unmonitor, Album Files from 14b).
+- An artist-level monitor toggle in the toolbar, like series.
+- ••• menu: Search Monitored, Refresh & Scan, Edit, Files (14b), Rename Files (14b), Delete.
+- History section with the latest 5 events and Show All, like series.
+
+### Album screen
+- Pushed from the artist screen (and opened from Calendar and Missing).
+- Header: album cover, title, artist, release date, type, track count, duration.
+- Toolbar: monitor toggle, Search, and a ••• menu with Interactive Search (14b) and Files (14b).
+- Tracks grouped by medium (Disc 1, Disc 2) when there is more than one. Each row: track number, title, duration, a file mark (green tick when it has a file, grey when missing), long-press File Details (14b).
+- Files section (14b), like the movie screen's.
+- History section for the album, latest 5 and Show All.
+
+### Add
+- + searches artists (`artist/lookup`). Rows show image, name, type and disambiguation; artists already in the library say so.
+- The options form: root folder, quality profile, **metadata profile** (Lidarr only, decides which release types are tracked), Monitor (All Albums, Future Albums, Missing Albums, Existing Albums, First Album, Latest Album, None), Monitor New Albums (All, None, New), tags, and "Start Search Now" off by default (the person's earlier rule).
+- With several servers ticked, + asks which server first, as Series does.
+
+### Edit artist
+- Monitored, Monitor New Albums, quality profile, metadata profile, path (root folder plus folder, asks "Move files to the new folder?"), tags. Same draft rules as Edit Series.
+
+### Calendar and Activity
+- Calendar: monitored album releases (`calendar`, with the artist), "Artist – Album" rows with the album cover, opening the album screen.
+- Queue: Lidarr's queue as Activity rows ("Artist – Album", progress, time left, status colours as in Sonarr), with Remove and, from 14b, Manual Import.
+- History: Lidarr's history in Activity's History, with its events mapped to the shared events (Grabbed, Imported, Download Failed, File Deleted, File Renamed, Ignored). Events with no shared meaning (Import Incomplete, Retagged) show as their own label under the unknown case. Mark as Failed on grabs.
+
+### 14b
+- **Files:** track file cards (path, quality, size, date, audio codec, bitrate, sample rate, bit depth, channels, custom formats and score, release group). File Details, Copy Path, Edit (quality and release group; Lidarr files have no languages), Delete one or many, Select mode with floating Edit N / Delete N.
+  - Artist ••• Files opens a Files screen grouped by album, newest first. The album screen has a Files section.
+- **Rename Files:** artist-level preview (`rename?artistId=`), as series.
+- **Interactive Search:** per album (`release?albumId=`), with the shared release list, filters and grab.
+- **Manual Import:** from a queue item and from a folder (Missing toolbar). Each file maps to an artist, an album and its tracks, with quality and release group. The album edition (release) is left to the server's pick.
+- **Mass editor:** Select on the Music list. Monitor, Unmonitor, Quality Profile, Metadata Profile, Root Folder (asks Move files?), Tags (add/remove/replace), Monitor New Albums. Delete N with Delete Files and Add Import List Exclusion toggles. Profile, metadata profile, folder and tags only when every pick is on one server.
+- **Missing:** missing albums across ticked servers, newest release first, paged. Rows: cover, "Artist – Album", release date, have/total. Search button, long-press Search, Interactive Search, Unmonitor, Open Album. Search All (`MissingAlbumSearch`) asks first. Manual Import from a folder (`DownloadedAlbumsScan`, Hardlink/Copy by default as decided on 2026-12-12).
+
+### Web UI links (Settings)
+Media Management, Profiles, Quality, Custom Formats, Indexers, Download Clients, Import Lists, Connect, Metadata, Tags, System, and Library Import. Paths checked against Lidarr's frontend routes in the plan.
+
+## Non-goals
+- Adding a single album from search (decision 2).
+- Picking an album's edition (Lidarr "releases"), retagging audio files, artist members and links, Cutoff Unmet, album studio. These stay in the web UI.
+- Deleting a single album (Lidarr allows it; unmonitoring covers the everyday case). Web UI.
+- Per-track monitoring: Lidarr has none.
+- Playing music. Foyer manages the library; it isn't a player.
+
+## Anti-goals
+- A Music section that feels different from Series: the same toolbar, menus, banners, empty states and grid.
+- Losing fields the app doesn't model. Every artist, album and file write is a raw-JSON round trip.
+- Breaking Sonarr or Radarr while making the shared calls speak Lidarr's API version.
+- Slowing the Library: Music loads with the other sections, as 12a decided.
+
+## Constraints
+- Every rule in `docs/modules/adding-a-service.md` and `docs/modules/arr-shaped-services.md`, and the roadmap's standing rules (no swipe actions, plain names with no "…", floating buttons with no bar, X for negatives, `FeedbackCenter`, server-only images, test first on CI, no third-party dependencies).
+- Lidarr's API is `api/v1`. The shared endpoints in `LibraryManagerCore` gain an API version that defaults to v3 first (arr guide Step 0), with tests that Sonarr and Radarr still send v3.
+- Lidarr v2 and later (current releases). Fields that vary are read leniently.
+- Bazarr is built at the same time in another thread and edits the series and movie detail screens. Lidarr avoids those files. Shared files both threads touch (`Package.swift`, `project.yml`, `App/FoyerApp.swift`, the CI test list) get additive changes only, so either branch merges cleanly after the other.
+
+## Approaches
+- **Chosen: a `LidarrCore` / `LidarrUI` module on the shared library pieces**, copying Sonarr's structure (artist → album → track mirrors series → season → episode), with Step 0 first. The shared pieces (files, add form, edit sheet, mass editor, Missing list, release search, manual import, history and queue mapping) are reused; where they name `series` and `movie` (`FileResource`, `ImportKind`, editor paths) they gain a Lidarr case.
+- Dropped: a separate copy of `ManagerAPI` with v1 paths. The arr guide forbids it, because two copies drift.
+- Dropped: building Lidarr standalone without the library pieces. More code, and the Music section would drift from Series and Movies, which is the anti-goal.
+
+## Builder's calls (for the person to check)
+- Album groups and their order (Album, EP, Single, Broadcast, Other), newest first inside each.
+- The album gets its own screen rather than expanding inline like seasons do, because albums have covers and up to dozens of tracks.
+- Artist progress counts monitored albums' tracks (Lidarr's own `trackFileCount / trackCount`), so it matches the web UI.
+- Calendar rows open the album; Missing rows open the album too.
+- Missing order: release date newest first, then album title, then album id (a complete order for the multi-server merge).
+- 14a ships the queue's Remove; Manual Import on a queue item comes in 14b with the editor.
+
+## Left to the builder
+- Exact layouts, following the Series and Movie screens.
+- How the manual import editor's track picker is laid out.
+- How the album row shows have/total (text or a small bar).
+
+## Decisions made while building
+*(Recorded here as they are made.)*
