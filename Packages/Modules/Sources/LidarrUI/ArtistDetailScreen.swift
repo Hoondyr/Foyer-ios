@@ -64,6 +64,7 @@ struct ArtistDetailScreen: View {
                             NavigationLink(value: AlbumRoute(server: session.id, id: album.id, artist: artist)) {
                                 AlbumRow(
                                     album: album,
+                                    artist: artist,
                                     connection: session.connection,
                                     isEffectivelyMonitored: model.isEffectivelyMonitored(album),
                                     canToggle: model.canToggleAlbum(album.id),
@@ -282,6 +283,7 @@ struct ArtistDetailScreen: View {
 /// An album in the artist's list: cover, title, year, have/total and its monitor toggle.
 struct AlbumRow: View {
     let album: Album
+    var artist: Artist?
     let connection: Connection
     var isEffectivelyMonitored = true
     var canToggle = true
@@ -296,7 +298,7 @@ struct AlbumRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            PosterView(source: LidarrCovers.albumCover(album, connection: connection), width: 48, aspectRatio: 1)
+            PosterView(source: LidarrCovers.albumCover(album, artist: artist, connection: connection), width: 48, aspectRatio: 1)
             VStack(alignment: .leading, spacing: 3) {
                 Text(album.title)
                     .lineLimit(2)

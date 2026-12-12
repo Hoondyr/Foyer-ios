@@ -6,14 +6,28 @@ public enum LidarrCovers {
     /// Lidarr keeps 500 and 250 pixel tall copies of posters and covers; its web UI uses them.
     static let smallHeight = 500
 
-    /// The album's cover, or its artist's poster when the album has none.
+    /// The album's cover: Lidarr's copies, then Deezer, then the artist's poster chain.
     public static func albumCover(_ album: Album, artist: Artist? = nil, connection: Connection) -> ImageSource? {
-        CoverImages.source(album.images, type: .cover, connection: connection, version: .v1, resizedHeight: smallHeight)
-            ?? (artist ?? album.artist).flatMap { artistPoster($0, connection: connection) }
+        chain([
+            CoverImages.source(album.images, type: .cover, connection: connection, version: .v1, resizedHeight: smallHeight),
+            album.foreignAlbumId.flatMap { ExternalArt.source(.album($0)) },
+            (artist ?? album.artist).flatMap { artistPoster($0, connection: connection) },
+        ])
     }
 
+    /// Lidarr's small copy, then the public copy, then Deezer (only reached when both fail or Lidarr has none).
     public static func artistPoster(_ artist: Artist, connection: Connection) -> ImageSource? {
-        CoverImages.source(artist.images, type: .poster, connection: connection, version: .v1, resizedHeight: smallHeight)
+        chain([
+            CoverImages.source(artist.images, type: .poster, connection: connection, version: .v1, resizedHeight: smallHeight),
+            artist.foreignArtistId.flatMap { ExternalArt.source(.artist($0)) },
+        ])
+    }
+
+    /// One source that tries each given source (and its own fallbacks) in order.
+    static func chain(_ sources: [ImageSource?]) -> ImageSource? {
+        let flat = sources.compactMap { $0 }.flatMap { [ImageSource(url: $0.url, headers: $0.headers)] + $0.fallbacks }
+        guard let first = flat.first else { return nil }
+        return ImageSource(url: first.url, headers: first.headers, fallbacks: Array(flat.dropFirst()))
     }
 
     /// A search result's poster. The artist isn't added yet, so the server only offers a proxy

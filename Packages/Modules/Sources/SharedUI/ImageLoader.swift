@@ -6,6 +6,8 @@ import UIKit
 public enum ImageLoadError: Error, Equatable {
     case badStatus(Int)
     case undecodable
+    /// A Deezer lookup found no art (or the switch is off).
+    case noArt
 }
 
 /// Loads poster and backdrop images: one network request per image even when many
@@ -15,11 +17,13 @@ public actor ImageLoader {
     public static let shared = ImageLoader(session: ImageLoader.makeSession())
 
     private let session: URLSession
+    private let art: ExternalArtResolver
     private let cache = NSCache<NSString, UIImage>()
     private var inFlight: [String: Task<UIImage, any Error>] = [:]
 
-    public init(session: URLSession) {
+    public init(session: URLSession, art: ExternalArtResolver = .shared) {
         self.session = session
+        self.art = art
         cache.countLimit = 600
     }
 
@@ -36,7 +40,8 @@ public actor ImageLoader {
         if let running = inFlight[key] { return try await running.value }
 
         let session = session
-        let task = Task { try await Self.fetch(source, maxPixelSize: maxPixelSize, session: session) }
+        let art = art
+        let task = Task { try await Self.fetch(source, maxPixelSize: maxPixelSize, session: session, art: art) }
         inFlight[key] = task
         defer { inFlight[key] = nil }
 
@@ -46,11 +51,11 @@ public actor ImageLoader {
     }
 
     /// Tries the source, then each fallback in turn; a cancelled load stops there.
-    private static func fetch(_ source: ImageSource, maxPixelSize: Int, session: URLSession) async throws -> UIImage {
+    private static func fetch(_ source: ImageSource, maxPixelSize: Int, session: URLSession, art: ExternalArtResolver) async throws -> UIImage {
         var lastError: any Error = ImageLoadError.undecodable
         for candidate in [source] + source.fallbacks {
             do {
-                return try await fetchOne(candidate, maxPixelSize: maxPixelSize, session: session)
+                return try await fetchOne(candidate, maxPixelSize: maxPixelSize, session: session, art: art)
             } catch {
                 if error is CancellationError || (error as? URLError)?.code == .cancelled { throw error }
                 lastError = error
@@ -59,9 +64,15 @@ public actor ImageLoader {
         throw lastError
     }
 
-    private static func fetchOne(_ source: ImageSource, maxPixelSize: Int, session: URLSession) async throws -> UIImage {
-        var request = URLRequest(url: source.url)
-        for (field, value) in source.headers {
+    private static func fetchOne(_ source: ImageSource, maxPixelSize: Int, session: URLSession, art: ExternalArtResolver) async throws -> UIImage {
+        var url = source.url
+        if let ref = ExternalArt.ref(from: url) {
+            // A Deezer picture: no server headers go with it.
+            guard let found = try await art.resolve(ref) else { throw ImageLoadError.noArt }
+            url = found
+        }
+        var request = URLRequest(url: url)
+        for (field, value) in source.headers where url == source.url {
             request.setValue(value, forHTTPHeaderField: field)
         }
         let (data, response) = try await session.data(for: request)

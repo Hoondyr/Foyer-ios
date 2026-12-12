@@ -159,6 +159,49 @@ import Testing
         #expect(source.fallbacks.map(\.url.absoluteString) == ["https://r/f.jpg"])
     }
 
+    static let artistMBID = "f0d1a1a6-0f0b-4a2b-9f5c-1c2d3e4f5a6b"
+    static let groupMBID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+
+    /// Deezer comes only after every copy Lidarr offers.
+    @Test func artistPosterTriesDeezerLast() throws {
+        let artist = Artist(id: 3, artistName: "A", images: [
+            MediaImage(coverType: .poster, url: "/MediaCover/3/poster.jpg", remoteUrl: URL(string: "https://r/a.jpg")),
+        ], foreignArtistId: Self.artistMBID)
+        let source = try #require(LidarrCovers.artistPoster(artist, connection: connection))
+        #expect(source.url.absoluteString == "https://h/api/v1/mediacover/artist/3/poster-500.jpg")
+        #expect(source.fallbacks.map(\.url.absoluteString) == ["https://r/a.jpg", "foyer-art://deezer/artist/\(Self.artistMBID)"])
+    }
+
+    @Test func artistWithoutPosterAsksDeezer() throws {
+        let artist = Artist(id: 3, artistName: "A", images: [], foreignArtistId: Self.artistMBID)
+        let source = try #require(LidarrCovers.artistPoster(artist, connection: connection))
+        #expect(source.url.absoluteString == "foyer-art://deezer/artist/\(Self.artistMBID)")
+        #expect(source.fallbacks.isEmpty)
+        #expect(LidarrCovers.artistPoster(Artist(id: 4, artistName: "B", images: []), connection: connection) == nil)
+    }
+
+    @Test func albumWithoutCoverAsksDeezerThenArtist() throws {
+        let artist = Artist(id: 3, artistName: "A", images: [
+            MediaImage(coverType: .poster, url: "/MediaCover/3/poster.jpg", remoteUrl: nil),
+        ], foreignArtistId: Self.artistMBID)
+        let album = Album(id: 7, title: "B", artistId: 3, foreignAlbumId: Self.groupMBID, images: [])
+        let source = try #require(LidarrCovers.albumCover(album, artist: artist, connection: connection))
+        #expect(source.url.absoluteString == "foyer-art://deezer/album/\(Self.groupMBID)")
+        #expect(source.fallbacks.map(\.url.absoluteString) == [
+            "https://h/api/v1/mediacover/artist/3/poster-500.jpg",
+            "foyer-art://deezer/artist/\(Self.artistMBID)",
+        ])
+    }
+
+    @Test func albumCoverChainKeepsLidarrFirst() throws {
+        let album = Album(id: 7, title: "B", artistId: 3, foreignAlbumId: Self.groupMBID, images: [
+            MediaImage(coverType: .cover, url: "/MediaCover/Albums/7/cover.jpg", remoteUrl: URL(string: "https://r/c.jpg")),
+        ])
+        let source = try #require(LidarrCovers.albumCover(album, connection: connection))
+        #expect(source.url.absoluteString == "https://h/api/v1/mediacover/album/7/cover-500.jpg")
+        #expect(source.fallbacks.map(\.url.absoluteString) == ["https://r/c.jpg", "foyer-art://deezer/album/\(Self.groupMBID)"])
+    }
+
     /// Search results come from the public image host directly; the server's proxy copy
     /// (it downloads the same file first) is only the fallback.
     @Test func lookupPosterPrefersRemote() throws {

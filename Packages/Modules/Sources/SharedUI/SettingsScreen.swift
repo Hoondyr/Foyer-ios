@@ -9,6 +9,7 @@ public struct SettingsScreen: View {
     @State private var pendingRemoval: ServiceInstance?
     @State private var errorMessage: String?
     @State private var defaults = DefaultAddresses.load(from: .standard)
+    @AppStorage(ExternalArtResolver.enabledKey) private var deezerArt = true
 
     public init() {}
 
@@ -67,6 +68,14 @@ public struct SettingsScreen: View {
                 Text("New services start with these addresses plus their default port, for example :8989 for Sonarr.")
             }
             .onChange(of: defaults) { defaults.save(to: .standard) }
+
+            Section {
+                Toggle("Missing Art from Deezer", isOn: $deezerArt)
+            } header: {
+                Text("Images")
+            } footer: {
+                Text("When Lidarr has no picture for an artist or album, look it up on Deezer by its MusicBrainz ID. Only that ID is sent to MusicBrainz, and only the Deezer ID to Deezer.")
+            }
 
             Section("About") {
                 LabeledContent("Version", value: Self.versionString)

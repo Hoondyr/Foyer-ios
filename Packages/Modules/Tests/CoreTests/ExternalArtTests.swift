@@ -1,0 +1,150 @@
+import Foundation
+import TestSupport
+import Testing
+@testable import Core
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+private let artistMBID = "f0d1a1a6-0f0b-4a2b-9f5c-1c2d3e4f5a6b"
+private let groupMBID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+
+private func mbArtist(_ links: [String]) -> Data {
+    let relations = links.map { #"{"type":"free streaming","url":{"resource":"\#($0)"}}"# }.joined(separator: ",")
+    return Data(#"{"id":"\#(artistMBID)","name":"X","relations":[\#(relations)]}"#.utf8)
+}
+
+private func mbReleases(_ links: [[String]]) -> Data {
+    let releases = links.map { release in
+        let relations = release.map { #"{"type":"streaming","url":{"resource":"\#($0)"}}"# }.joined(separator: ",")
+        return #"{"id":"r","relations":[\#(relations)]}"#
+    }.joined(separator: ",")
+    return Data(#"{"release-count":2,"releases":[\#(releases)]}"#.utf8)
+}
+
+@Suite struct ExternalArtTests {
+    @Test func urlRoundTrip() throws {
+        let artist = ExternalArt.Ref.artist(artistMBID)
+        let album = ExternalArt.Ref.album(groupMBID)
+        #expect(ExternalArt.url(for: artist).absoluteString == "foyer-art://deezer/artist/\(artistMBID)")
+        #expect(ExternalArt.ref(from: ExternalArt.url(for: artist)) == artist)
+        #expect(ExternalArt.ref(from: ExternalArt.url(for: album)) == album)
+        #expect(ExternalArt.ref(from: URL(string: "https://deezer/artist/\(artistMBID)")!) == nil)
+    }
+
+    @Test func onlyRealMusicBrainzIDsMakeASource() {
+        #expect(ExternalArt.source(.artist(artistMBID)) != nil)
+        #expect(ExternalArt.source(.artist("The Weeknd")) == nil)
+        #expect(ExternalArt.source(.album("")) == nil)
+        #expect(ExternalArt.source(.album("../../x")) == nil)
+    }
+
+    @Test func findsDeezerArtistLink() {
+        let data = mbArtist(["https://open.spotify.com/artist/abc", "https://www.deezer.com/artist/4050205"])
+        #expect(ExternalArt.deezerID(in: data, kind: "artist") == 4_050_205)
+        #expect(ExternalArt.deezerID(in: mbArtist(["https://deezer.com/en/artist/27"]), kind: "artist") == 27)
+        #expect(ExternalArt.deezerID(in: mbArtist(["https://www.deezer.com/album/27"]), kind: "artist") == nil)
+        #expect(ExternalArt.deezerID(in: mbArtist([]), kind: "artist") == nil)
+    }
+
+    @Test func findsDeezerAlbumLinkOnAnyRelease() {
+        let data = mbReleases([["https://music.apple.com/x"], ["http://www.deezer.com/album/302127"]])
+        #expect(ExternalArt.deezerID(in: data, kind: "album") == 302_127)
+    }
+
+    @Test func readsDeezerImageAndSkipsPlaceholder() {
+        let real = Data(#"{"id":27,"picture_big":"https://cdn-images.dzcdn.net/images/artist/abc123/500x500-000000-80-0-0.jpg"}"#.utf8)
+        #expect(ExternalArt.deezerImage(in: real, field: "picture_big")?.absoluteString.contains("abc123") == true)
+        let placeholder = Data(#"{"id":27,"picture_big":"https://cdn-images.dzcdn.net/images/artist//500x500-000000-80-0-0.jpg"}"#.utf8)
+        #expect(ExternalArt.deezerImage(in: placeholder, field: "picture_big") == nil)
+        let error = Data(#"{"error":{"type":"DataException","message":"no data","code":800}}"#.utf8)
+        #expect(ExternalArt.deezerImage(in: error, field: "cover_big") == nil)
+    }
+}
+
+@Suite struct ExternalArtResolverTests {
+    let mb = uniqueHost()
+    let dz = uniqueHost()
+    let defaults = UserDefaults(suiteName: "art-\(UUID().uuidString)")!
+
+    func resolver(gap: Duration = .zero) -> ExternalArtResolver {
+        ExternalArtResolver(
+            session: StubURLProtocol.session(), defaults: defaults,
+            musicBrainz: URL(string: "https://\(mb)/ws/2/")!, deezer: URL(string: "https://\(dz)/")!, gap: gap
+        )
+    }
+
+    func serveArtist(links: [String] = ["https://www.deezer.com/artist/27"]) {
+        StubURLProtocol.register(host: mb) { _ in .response(status: 200, body: mbArtist(links)) }
+        StubURLProtocol.register(host: dz) { _ in
+            .response(status: 200, body: Data(#"{"id":27,"picture_big":"https://cdn.test/images/artist/md5/500x500.jpg"}"#.utf8))
+        }
+    }
+
+    @Test func resolvesArtistAndSendsOnlyIDs() async throws {
+        serveArtist()
+        let url = try await resolver().resolve(.artist(artistMBID))
+        #expect(url?.absoluteString == "https://cdn.test/images/artist/md5/500x500.jpg")
+        let mbRequest = try #require(StubURLProtocol.requests(for: mb).first)
+        #expect(mbRequest.url?.absoluteString == "https://\(mb)/ws/2/artist/\(artistMBID)?inc=url-rels&fmt=json")
+        #expect(mbRequest.value(forHTTPHeaderField: "User-Agent") == "Foyer/1.0 (iOS)")
+        #expect(mbRequest.value(forHTTPHeaderField: "X-Api-Key") == nil)
+        let dzRequest = try #require(StubURLProtocol.requests(for: dz).first)
+        #expect(dzRequest.url?.absoluteString == "https://\(dz)/artist/27")
+    }
+
+    @Test func resolvesAlbumThroughReleaseGroup() async throws {
+        StubURLProtocol.register(host: mb) { _ in .response(status: 200, body: mbReleases([[], ["https://www.deezer.com/album/9"]])) }
+        StubURLProtocol.register(host: dz) { _ in
+            .response(status: 200, body: Data(#"{"id":9,"cover_big":"https://cdn.test/images/cover/md5/500x500.jpg"}"#.utf8))
+        }
+        let url = try await resolver().resolve(.album(groupMBID))
+        #expect(url?.absoluteString == "https://cdn.test/images/cover/md5/500x500.jpg")
+        let mbRequest = try #require(StubURLProtocol.requests(for: mb).first)
+        #expect(mbRequest.url?.absoluteString == "https://\(mb)/ws/2/release?release-group=\(groupMBID)&inc=url-rels&fmt=json&limit=100")
+        #expect(StubURLProtocol.requests(for: dz).first?.url?.absoluteString == "https://\(dz)/album/9")
+    }
+
+    @Test func cachesAcrossResolvers() async throws {
+        serveArtist()
+        _ = try await resolver().resolve(.artist(artistMBID))
+        let again = try await resolver().resolve(.artist(artistMBID))
+        #expect(again != nil)
+        #expect(StubURLProtocol.requests(for: mb).count == 1)
+        #expect(StubURLProtocol.requests(for: dz).count == 1)
+    }
+
+    @Test func noDeezerLinkIsRememberedAsNoArt() async throws {
+        serveArtist(links: [])
+        #expect(try await resolver().resolve(.artist(artistMBID)) == nil)
+        #expect(try await resolver().resolve(.artist(artistMBID)) == nil)
+        #expect(StubURLProtocol.requests(for: mb).count == 1)
+        #expect(StubURLProtocol.requests(for: dz).isEmpty)
+    }
+
+    @Test func switchedOffSendsNothing() async throws {
+        serveArtist()
+        defaults.set(false, forKey: ExternalArtResolver.enabledKey)
+        #expect(try await resolver().resolve(.artist(artistMBID)) == nil)
+        #expect(StubURLProtocol.requests(for: mb).isEmpty)
+        #expect(StubURLProtocol.requests(for: dz).isEmpty)
+    }
+
+    @Test func networkFailureIsNotCached() async throws {
+        StubURLProtocol.register(host: mb) { _ in .response(status: 503, body: Data()) }
+        await #expect(throws: (any Error).self) { try await resolver().resolve(.artist(artistMBID)) }
+        serveArtist()
+        #expect(try await resolver().resolve(.artist(artistMBID)) != nil)
+    }
+
+    @Test func spacesMusicBrainzRequests() async throws {
+        serveArtist()
+        let resolver = resolver(gap: .milliseconds(300))
+        let start = ContinuousClock.now
+        async let first = resolver.resolve(.artist(artistMBID))
+        async let second = resolver.resolve(.artist("1a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"))
+        _ = try await (first, second)
+        #expect(ContinuousClock.now - start >= .milliseconds(300))
+        #expect(StubURLProtocol.requests(for: mb).count == 2)
+    }
+}

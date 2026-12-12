@@ -244,9 +244,12 @@ Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issue
 
 ### Standing rules from the person
 - Plain names. No trailing "…" on buttons or menu items.
+- In-progress status text (toasts like "Searching X…") keeps its trailing "…", the Apple convention (the person, 2026-12-12).
+- No cached data at launch: lists (library, queue, calendar) always load fresh so it is clear they are up to date; only images are cached (the person, 2026-12-12, declining brainstorm idea 8).
 - Bottom action buttons float. No blur bar behind them.
 - Status colours follow Sonarr and Radarr wherever that makes sense (see "Decisions made while building").
 - Posters and backdrops come only from the server. No TMDB or other fallback.
+  - One exception (the person, 2026-12-12): music art Lidarr has none for comes from Deezer, matched by MusicBrainz ID only, with a Settings switch (on by default). Only the IDs are sent. See the Lidarr spec, "Missing art from Deezer".
 - Each phase gets a plan before code. Replies name the skills used.
 - Each phase is fast-forwarded to main once its CI is green and the person has said they're happy with the branch's test build (no pull request). Fixes found while testing stay on the same branch until then. The push itself builds the IPA, so no manual build is started (a manual run cancels the push run and starts over).
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links.

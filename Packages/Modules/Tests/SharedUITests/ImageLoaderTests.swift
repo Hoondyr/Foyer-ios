@@ -92,6 +92,41 @@ import UIKit
         #expect(StubURLProtocol.requests(for: remoteHost).first?.value(forHTTPHeaderField: "X-Api-Key") == nil)
     }
 
+    @Test func deezerLookupIsTriedLastWithoutServerHeaders() async throws {
+        let mb = uniqueHost(), dz = uniqueHost(), cdn = uniqueHost()
+        let mbid = "f0d1a1a6-0f0b-4a2b-9f5c-1c2d3e4f5a6b"
+        StubURLProtocol.register(host: host) { _ in .response(status: 404, body: Data()) }
+        StubURLProtocol.register(host: mb) { _ in
+            .response(status: 200, body: Data(#"{"relations":[{"url":{"resource":"https://www.deezer.com/artist/27"}}]}"#.utf8))
+        }
+        StubURLProtocol.register(host: dz) { _ in
+            .response(status: 200, body: Data(#"{"id":27,"picture_big":"https://\#(cdn)/images/artist/md5/500x500.jpg"}"#.utf8))
+        }
+        StubURLProtocol.register(host: cdn) { _ in
+            .response(status: 200, body: Self.posterPNG, headers: ["Content-Type": "image/png"])
+        }
+        let art = ExternalArtResolver(
+            session: StubURLProtocol.session(), defaults: UserDefaults(suiteName: "art-\(UUID().uuidString)")!,
+            musicBrainz: URL(string: "https://\(mb)/ws/2/")!, deezer: URL(string: "https://\(dz)/")!, gap: .zero
+        )
+        let deezer = try #require(ExternalArt.source(.artist(mbid)))
+        let chained = ImageSource(url: source.url, headers: source.headers, fallbacks: [deezer])
+        let loader = ImageLoader(session: StubURLProtocol.session(), art: art)
+        _ = try await loader.image(for: chained, maxPixelSize: 300)
+        #expect(StubURLProtocol.requests(for: host).count == 1)
+        let image = try #require(StubURLProtocol.requests(for: cdn).first)
+        #expect(image.value(forHTTPHeaderField: "X-Api-Key") == nil)
+    }
+
+    @Test func deezerLookupWithNoArtFails() async {
+        let defaults = UserDefaults(suiteName: "art-\(UUID().uuidString)")!
+        defaults.set(false, forKey: ExternalArtResolver.enabledKey)
+        let art = ExternalArtResolver(session: StubURLProtocol.session(), defaults: defaults)
+        let deezer = ExternalArt.source(.artist("f0d1a1a6-0f0b-4a2b-9f5c-1c2d3e4f5a6b"))!
+        let loader = ImageLoader(session: StubURLProtocol.session(), art: art)
+        await #expect(throws: ImageLoadError.noArt) { try await loader.image(for: deezer, maxPixelSize: 300) }
+    }
+
     @Test func throwsWhenEveryFallbackFails() async {
         let remoteHost = uniqueHost()
         StubURLProtocol.register(host: host) { _ in .response(status: 404, body: Data()) }
