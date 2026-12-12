@@ -30,7 +30,9 @@ public enum SearchSettle {
         try? await Task.sleep(for: delays[min(poll, delays.count - 1)])
     }
 
+    /// Polls up to `polls` times. Runs on the caller's actor, so the checks can touch its state.
     public static func wait(
+        isolation: isolated (any Actor)? = #isolation,
         polls: Int = delays.count,
         pause: @Sendable (Int) async -> Void,
         isDone: () async throws(APIError) -> Bool,
