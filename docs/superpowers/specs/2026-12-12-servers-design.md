@@ -1,0 +1,180 @@
+# Servers tab (Beszel, Portainer, SSH): design
+
+Roadmap step 14 (tail): "Then the Servers tab (Beszel, Portainer, SSH)". Follows `docs/superpowers/specs/2026-12-11-navigation-design.md` (decisions 5 and 6, "How each later service slots in") and `docs/modules/adding-a-service.md`.
+
+**Status:** design sketch approved by the person on 2026-12-12, with one expansion from them: Portainer is a full manager, not a container list (see "Portainer"). This document writes that up.
+
+## Why
+
+The person runs their media stack on their own machines. Today, checking whether a machine is healthy means opening Beszel's web UI; managing Docker means Portainer's web UI; fixing something by hand means an SSH app. They want those in Foyer, in one place, and native:
+- **Beszel** is for **glancing**: is every machine up, and how loaded is it.
+- **Portainer** is for **doing** (the person, 2026-12-12: "it is gonna be a much more doing"): stacks and containers managed as in Portainer's web UI, including editing a stack's compose file, redeploying it and recreating one container.
+- **SSH** is for **doing**: a real terminal on the server.
+
+## Decisions made with the person
+
+1. **One thread, one branch** (`feat/servers`), because all three share the Servers tab, the machine card and the server form (the person, 2026-12-12). Test builds come one after another (see "Delivery").
+2. **Servers is the fifth tab**: Library, Calendar, Activity, Servers, Settings (navigation spec, goals).
+3. **A card per machine** with Beszel's status, its Docker containers (Portainer) and a terminal (SSH) a tap away (navigation spec decision 5; the person approved the sketch 2026-12-12).
+4. **SSH signs in with a private key** kept in the Keychain (navigation spec decision 6).
+5. **One SSH library and SwiftTerm** are the only third-party code (the person, 2026-12-11 and 2026-12-12). SwiftTerm draws the terminal: colours, cursor, full-screen tools such as `htop` and `nano`.
+6. **Portainer is a full manager** (the person, 2026-12-12): stack management like the web UI (edit the compose file, redeploy, start and stop, create, delete), one container recreated on its own, and the rest of the web UI's Docker functions. Scope below.
+7. **Beszel details** (the person, 2026-12-12): every per-device stat Beszel exposes can be drilled into, for example read and write for each drive (see "The machine screen", Details).
+8. **Prior art: YOMO**, which the person says does SSH very well. Its terminal, key handling and connection habits are the model for ours (see "SSH").
+
+## Machines: what a card is
+
+A **machine** is one computer. Each source knows machines its own way:
+- a **Beszel system** (one hub watches many systems);
+- a **Portainer environment** (one Portainer server manages many environments; each is a Docker host);
+- an **SSH host** (one Foyer SSH server entry per host).
+
+The Servers tab shows one card per machine. Cards are built like this:
+- Every Beszel system is a machine.
+- Each Portainer environment joins the Beszel system with the same name or host (case-insensitive name match first, then the host part of the environment's URL against the system's host). One that matches nothing gets its own card.
+- Each SSH host joins a machine through a **Machine** picker in its server form (listing the machines known so far, default: the one whose Beszel host matches the SSH address). With none picked it gets its own card.
+- A card's long-press menu has **Link Portainer Environment** to fix a wrong or missing automatic match by hand. Hand links are kept on the phone and win over the automatic match.
+
+Several Beszel hubs, Portainer servers and SSH hosts can be set up; all machines from all of them are shown together. A hub or server that can't be reached shows in a banner (`ServerFailuresBanner`) and doesn't hide the rest.
+
+## The Servers tab
+
+```
+Servers                                   ⟳
+┌──────────────────────────────────────┐
+│ ● nas                     up 12 days │
+│ CPU  ▇▇▇▁▁▁▁▁  31%   Temp 54°        │
+│ Mem  ▇▇▇▇▇▁▁▁  64%                   │
+│ Disk ▇▇▇▇▇▇▁▁  78%                   │
+│ 🐳 23 running · 2 stopped    >_      │
+└──────────────────────────────────────┘
+┌──────────────────────────────────────┐
+│ ○ backup-pi                    down  │
+│ Last seen 14 min ago                 │
+└──────────────────────────────────────┘
+```
+
+- Status dot coloured as Beszel's web UI does (up green, down red, paused grey, pending orange).
+- CPU, memory and disk as bars, the hottest temperature sensor, uptime. A machine with no Beszel shows only its name and what it has.
+- The Docker line when Portainer manages the machine: running and stopped counts; red when a container is unhealthy or exited with an error.
+- `>_` when an SSH host is linked: opens the terminal straight away.
+- Tap the card: the machine screen. Long-press: Open Terminal, Containers, Stacks, Open in Beszel, Open in Portainer, Link Portainer Environment.
+- Sorted: down machines first, then by name. *(Builder's call.)*
+- Pull to refresh. While the tab is on screen it also refreshes every 30 seconds (Beszel's agents report about once a minute). *(Builder's call.)*
+- With nothing set up: "No Servers. Add Beszel, Portainer or an SSH host in Settings."
+
+## The machine screen
+
+Top to bottom:
+1. **Header:** status, uptime, OS and kernel, CPU model and core count (Beszel's system info).
+2. **Charts** (Beszel's history, drawn with Swift Charts): CPU, memory, disk use, disk I/O, network, temperatures, plus GPU when present. A range picker: 1 hour, 12 hours, 24 hours, 1 week (mapped to Beszel's stored record types). *(Builder's call: these four ranges.)*
+3. **Details** (the person, 2026-12-12: "some way to go into the details to see more detailed info it exposes, i.e. read/write of all drives"). Each chart opens a detail screen with everything Beszel stores for that part, current values plus charts over the same ranges. Rows appear only when the machine reports them:
+   - **CPU:** total, each core, the split (user, system, I/O wait, steal, IRQ, nice), load average (1, 5 and 15 minutes).
+   - **Memory:** used, buffers and cache, ZFS ARC, swap.
+   - **Disks:** the root disk and **each extra disk or filesystem** on its own row: size, used, read and write speed, total read and written, utilisation and wait times. Tap a disk for its charts.
+   - **ZFS pools:** size, allocated, health, read and write speed.
+   - **Network:** total, and **each interface**: upload and download speed and totals. Wi-Fi signal when reported.
+   - **Temperatures:** every sensor, with its chart.
+   - **GPUs:** each GPU's use, memory, power and engines.
+   - **Fans and batteries** when reported.
+   - **Containers:** Beszel's per-container CPU, memory and network.
+4. **Docker** (Portainer): Containers, Stacks, Images, Volumes, Networks rows, each with a count, each opening its screen for this machine's environment. Without Portainer, Beszel's own per-container CPU and memory list is shown instead (read only).
+5. **Terminal** button when an SSH host is linked.
+6. Beszel alerts set for this machine, read only. *(Builder's call; editing alerts stays in Beszel's web UI.)*
+
+## Beszel
+
+- **Sign-in.** The latest Beszel release (v0.21.2) has no API keys; its sign-in is email and password (PocketBase). API keys exist in Beszel's unreleased main code (`POST /api/beszel/api-keys`, static tokens). So the Beszel server form has **Email and Password**, with an **API Key** choice for when the person's Beszel has keys. The password is kept in the Keychain like API keys are. Foyer signs in, keeps the session token in memory, and signs in again when it expires. *(Builder's call, confirmed against Beszel's source on 2026-12-12.)*
+- An account that uses OAuth only, or has a one-time-code step, can't sign in with a password; the form says so and points to API keys. *(Builder's call.)*
+- Read only in Foyer. Adding systems, alert rules and Beszel's settings stay in its web UI (web links in Settings).
+
+## Portainer
+
+Signs in with a Portainer **access token** (`X-API-Key`), the same model as the arr keys. Scope is **Docker standalone environments**, every environment the token can see.
+
+### Stacks (the web UI's Stacks pages)
+- **List:** name, status (active or inactive), type (from a compose file, from Git), number of containers, and whether Portainer can manage it (stacks started outside Portainer show "Limited" as the web UI does: no edit, view only).
+- **Actions:** Start, Stop, Redeploy, Delete (asks first). Git stacks: **Pull and Redeploy**.
+- **Editor:** the compose file in a full-screen monospaced editor (no autocorrect, no smart quotes), and the stack's **environment variables** as name–value rows (add, edit, remove). **Update the Stack** opens options as in the web UI: **Re-pull images and redeploy**, **Prune services**. It asks first, then follows the deploy in the banner. A swipe down never throws away an edit.
+- **Create Stack:** a name, the compose editor and environment variables, then Deploy. *(Builder's call: from a typed or pasted compose file. Creating from Git or from a template stays in the web UI.)*
+- A stack's screen lists its containers, with the same actions as the container list.
+
+### Containers
+- **List:** name, stack, image, state (running, exited, paused, restarting) and health; grouped by stack, with a running or stopped filter and search. *(Builder's call: grouped by stack.)*
+- **Actions** (long-press, and on the container screen): Start, Stop, Restart, Kill, Pause or Resume, **Recreate** (with a "Pull latest image" switch, as the web UI does), Rename, Remove (asks first, with "Remove volumes" as the web UI offers).
+- **Container screen:** status and health, image, created and started times, restart policy, ports (tap to open in Safari), environment variables, labels, mounts and volumes, networks and IPs, and live CPU, memory and network use.
+- **Logs:** the last 100 lines by default (100, 500, 1000, all), follow on or off, timestamps on or off, search, and share.
+- **Console:** a shell inside the container (`/bin/sh` or `/bin/bash`), in the same terminal screen as SSH.
+- Not in Foyer: the web UI's container create and "Duplicate/Edit" form (dozens of fields). It's linked to the web UI from the container screen. *(Builder's call, for the person to check.)*
+
+### Images, volumes and networks
+- **Images:** list with tags, size, created, and "Unused". Pull an image by name, remove (asks first), and Remove Unused.
+- **Volumes:** list with driver, mount point and "Unused". Remove (asks first) and Remove Unused.
+- **Networks:** list with driver, subnet and connected containers. Remove (asks first; Docker's built-in networks can't be removed).
+
+### Not in scope for Portainer
+Kubernetes and Swarm environments, Edge agents, app templates, registries, users and teams, Portainer's own settings. They stay in Portainer's web UI through web links in Settings. *(Builder's call: the person runs plain Docker; Swarm and Kubernetes can come later if wanted.)*
+
+## SSH
+
+- **Server form:** name, address and port (default 22), fallback address (LAN and remote, like other servers), username, the **Machine** picker, and a **key** picked from the SSH Keys list.
+- **SSH Keys** (Settings): paste one, import a file, or **Generate Key** (Ed25519), which shows the public key with a Copy button for `authorized_keys`. Optional passphrase. Keys and passphrases live in the Keychain; hosts can share a key. *(Builder's call: Ed25519 and RSA keys accepted; password sign-in not offered.)*
+- **Host key:** checked on the first connect, shown as a fingerprint to accept, then remembered. A changed host key stops the connection with a red warning; the person can accept the new key from there.
+- **Terminal screen:** full screen, SwiftTerm, with a key bar above the keyboard (Esc, Ctrl, Tab, arrows, `|`, `~`, `/`, `-`), pinch to change the font size, copy and paste, and the screen sized to the phone and redrawn on rotation.
+- **Sessions:** a session stays open while you move around the app. iOS closes it soon after the app goes to the background; coming back shows "Disconnected" with **Reconnect**. *(Builder's call: one session per host.)*
+- Not in this phase: SFTP and file browsing, port forwarding, saved command snippets, Mosh. Snippets are noted for later.
+
+## Changes to the shared parts
+
+- **Sign-in kinds.** `ServiceKind` says how a kind signs in: API key (today's arr kinds and Portainer), email and password or API key (Beszel), or SSH key (SSH). The server form shows the matching fields. Today's saved servers keep working unchanged.
+- **A Servers hook.** `ServiceModule` gains an optional hook (default `nil`) through which a kind supplies its machines and the screens behind them. `Core` and `SharedUI` never import Beszel, Portainer or SSH targets.
+- **Long jobs** such as a stack deploy are followed with `FeedbackCenter.run`; Portainer answers when the deploy has finished.
+- **Reachability:** Beszel uses `/api/health`, Portainer `/api/system/status`, SSH a TCP connect to the port; fallback addresses work as for other servers.
+
+## Goals (summed up)
+- A Servers tab that tells at a glance which machines are up and how loaded they are.
+- Portainer stacks and containers managed from the phone as in the web UI, including compose edits, redeploys and recreating one container.
+- A real terminal over SSH, and a console inside a container.
+
+## Non-goals
+- Anything listed under "Not in scope" above.
+- Notifications for alerts or a down machine (Beszel's own notifications do this).
+- Home screen widgets for the Servers tab (could come with the widgets step).
+
+## Anti-goals
+- A Servers tab that's slow to show the picture: cards draw from what they have and fill in as each source answers.
+- Destructive Docker actions with one tap: removing, stopping a stack and redeploying always ask first.
+- Losing a compose edit or a stack's settings Foyer doesn't model: writes send the stack's own values back with only the changed ones replaced.
+
+## Constraints
+- All standing rules: no swipe actions, plain button names, X for negatives, `FeedbackCenter`, test first on CI, floating bottom buttons.
+- Third-party code: only the SSH library and SwiftTerm.
+- Swift Charts (Apple's) for the charts.
+
+## Approaches (how it's built)
+- **Chosen: one module per service plus a shared Servers screen.** `BeszelCore/UI`, `PortainerCore/UI` and `SSHCore/UI`, each with its own client. `SharedUI` owns the Servers tab and merges machines from every module through the new hook. Matches how the Library and add-ons already work.
+- Dropped: one "Servers" module holding all three. It would tie Portainer's large manager to Beszel's read-only views and break the one-service-per-module rule in `adding-a-service.md`.
+- Dropped: Portainer as a Library section. It isn't a media library, and the navigation spec gives it the Servers tab.
+
+## Delivery
+One branch, `feat/servers`, test builds in this order. Each gets its own plan in `docs/superpowers/plans/`.
+1. **S1: Servers tab and Beszel.** Sign-in kinds, the Servers hook, cards, machine screen with charts and the per-device detail screens.
+2. **S2: Portainer containers.** Containers list and screen, actions including Recreate, logs; Docker line on cards.
+3. **S3: Portainer stacks.** Stack list, editor, redeploy, create, delete; Git pull and redeploy.
+4. **S4: Portainer images, volumes and networks.**
+5. **S5: SSH.** Keys, host keys, the terminal; then the container console on the same terminal screen.
+
+Main is fast-forwarded once the person is happy with the branch's builds.
+
+## Settled after the builder check (2026-12-12)
+- **Versions.** Beszel: the latest release, v0.21.2, which already reports every per-device stat listed under Details (checked against its source). Portainer: Community Edition, current releases (2.45 at the time of writing) back to the 2.27 LTS; stacks are created with `POST /api/stacks/create/standalone/string`, and updates send both `RepullImageAndRedeploy` and the older `PullImage`. Recreate is `POST /api/docker/{environmentId}/containers/{id}/recreate` (Portainer's own route). *(Builder's call.)*
+- **Container console with an access token.** Portainer's `/api/websocket/exec` uses the same sign-in check as the rest of the API, which accepts `X-API-Key` (checked in Portainer's source). No Portainer password is needed. The plan's first S5 step confirms it against a live server.
+- **The SSH library's own dependencies are allowed.** Citadel brings Apple's SwiftNIO, SwiftNIO SSH and Swift Crypto, plus swift-log and BigInt. These count as the one SSH library. *(Builder's call, for the person to check.)* The SSH and SwiftTerm code lives only in the Apple-only targets, so the Linux test job is unaffected; `SSHCore` holds only Foundation logic (host key store, key parsing rules, matching).
+- **SSH keys are a shared list**, as YOMO does: Settings has an **SSH Keys** screen (generate, paste, import, copy public key, delete), and each host picks a key. *(Builder's call.)*
+- **Machine matching also uses Docker's host name.** A Portainer environment added the default way is called "local" and has no host in its URL, so the match also compares the Docker host's name (`Name` from `/docker/info`) with the Beszel system's name and host. Hand links still win. *(Builder's call.)*
+
+## Left to the builder
+- Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
+- Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.
+- How Beszel record types map to the four chart ranges.
+- The compose editor's exact look, as long as it is monospaced, has no autocorrect and keeps edits on swipe down.
