@@ -143,7 +143,6 @@ public struct BazarrClient: BazarrServicing {
         return BazarrPage(items: reply.data.map(\.wanted), total: reply.total ?? reply.data.count)
     }
 }
-}
 
 extension BazarrClient {
     static func searchEndpoint(_ item: BazarrItem, language: BazarrLanguage) -> Endpoint<EmptyResponse> {
