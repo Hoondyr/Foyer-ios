@@ -67,7 +67,7 @@ import TestSupport
             let id = try await importer(kind).importAutomatically(folder: "/data/dl/x")
             #expect(id == 77)
             let body = try JSONDecoder().decode(JSONValue.self, from: try #require(StubURLProtocol.lastBody(host: host, "POST /api/v3/command")))
-            #expect(body == .object(["name": .string(name), "path": .string("/data/dl/x")]))
+            #expect(body == .object(["name": .string(name), "path": .string("/data/dl/x"), "importMode": .string("copy")]))
         }
     }
 

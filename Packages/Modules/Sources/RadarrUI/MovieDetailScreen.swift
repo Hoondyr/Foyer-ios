@@ -19,6 +19,7 @@ struct MovieDetailScreen: View {
     @State private var editRequest: FileEditRequest?
     @State private var renaming: RenameRequest?
     @State private var editing = false
+    @State private var profiles: [QualityProfile] = []
     @State private var history: ItemHistoryModel
     @State private var selectedEvent: HistoryItem?
     @State private var pendingFailure: HistoryItem?
@@ -180,6 +181,8 @@ struct MovieDetailScreen: View {
             if case .idle = model.movie { await model.load() }
             // On its own check, so a history load cut short by leaving the screen runs again on return.
             if case .idle = history.state { await history.load() }
+            // Names the profile in the header chip; the chip stays hidden if this fails.
+            if profiles.isEmpty { profiles = (try? await session.client.qualityProfiles()) ?? [] }
         }
     }
 
@@ -229,6 +232,10 @@ struct MovieDetailScreen: View {
                             .compactMap { $0 }.joined(separator: " · "))
                             .font(.subheadline)
                             .lineLimit(2)
+                        if let profile = QualityProfile.name(of: movie.qualityProfileId, in: profiles) {
+                            ProfileChip(name: profile) { editing = true }
+                                .padding(.top, 2)
+                        }
                     }
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.6), radius: 3, y: 1)

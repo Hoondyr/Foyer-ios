@@ -20,6 +20,7 @@ struct SeriesDetailScreen: View {
     @State private var filesScope: FilesScope?
     @State private var renaming: RenameRequest?
     @State private var editing = false
+    @State private var profiles: [QualityProfile] = []
     @State private var history: ItemHistoryModel
     @State private var selectedEvent: HistoryItem?
     @State private var pendingFailure: HistoryItem?
@@ -202,6 +203,8 @@ struct SeriesDetailScreen: View {
             }
             // On its own check, so a history load cut short by leaving the screen runs again on return.
             if case .idle = history.state { await history.load() }
+            // Names the profile in the header chip; the chip stays hidden if this fails.
+            if profiles.isEmpty { profiles = (try? await session.client.qualityProfiles()) ?? [] }
         }
     }
 
@@ -229,6 +232,10 @@ struct SeriesDetailScreen: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(series.title).font(.title2.bold()).lineLimit(2)
                         Text(facts(series)).font(.subheadline).lineLimit(2)
+                        if let profile = QualityProfile.name(of: series.qualityProfileId, in: profiles) {
+                            ProfileChip(name: profile) { editing = true }
+                                .padding(.top, 2)
+                        }
                     }
                     .foregroundStyle(.white)
                     .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
