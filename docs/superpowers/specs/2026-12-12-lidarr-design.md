@@ -101,3 +101,7 @@ Media Management, Profiles, Quality, Custom Formats, Indexers, Download Clients,
 ## Decisions made while building
 *(Recorded here as they are made.)*
 - 14a plan: `docs/superpowers/plans/2026-12-12-lidarr-14a.md` (2026-12-12). Calendar and Activity history rows open the album. The Music section sits after Movies.
+- The person approved the builder's calls on 2026-12-12 ("Looks good"): the Unmapped Files web link in place of Library Import, the two new History events (Import Incomplete in red, File Retagged), and Calendar and History rows opening the album.
+- 14a built 2026-12-12. The Music toolbar has + and Sort and Filter only; Select and Missing arrive with 14b. Artist images use the same 2:3 poster frame as series and movies; album covers are square.
+- History's Failed filter is Download Failed only, as in Lidarr's own menu; Import Incomplete shows under All.
+- The album screen is pushed from the artist screen, so monitoring an album there updates the artist's rows at once (found in the 14a review).
