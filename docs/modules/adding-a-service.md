@@ -4,7 +4,7 @@ This is the rule book for a thread asked to add a new service (Prowlarr, qBittor
 
 If the service has the *arr API shape (`api/v1` or `api/v3`, `X-Api-Key`, `/ping`, `command`), also read [arr-shaped-services.md](arr-shaped-services.md). That guide says what you can reuse as is.
 
-> **Where a service shows up and how it signs in were settled in the navigation step** (roadmap step 12, built as 12a and 12b; see `docs/superpowers/specs/2026-12-11-navigation-design.md`). A library service adds a section to the one Library tab. Bazarr adds sections inside the Sonarr and Radarr screens. Beszel, Portainer and SSH get a Servers tab in their own phase. A service that fits none of these, such as Prowlarr or qBittorrent, has no agreed home: stop and ask the person. Don't invent an answer.
+> **Where a service shows up and how it signs in were settled in the navigation step** (roadmap step 12, built as 12a and 12b; see `docs/superpowers/specs/2026-12-11-navigation-design.md`). A library service adds a section to the one Library tab. An add-on service such as Bazarr adds parts inside another kind's screens through the add-on hooks below (built in step 14, `docs/superpowers/specs/2026-12-12-bazarr-design.md`). Beszel, Portainer and SSH get a Servers tab in their own phase. A service that fits none of these, such as Prowlarr or qBittorrent, has no agreed home: stop and ask the person. Don't invent an answer.
 
 ## Before you start
 
@@ -49,8 +49,13 @@ What a service shows comes from these `ServiceModule` hooks:
 - `historySource(for:context:)`: rows in Activity's History.
 - `detailView(mediaID:instance:context:)`: an item screen opened from the calendar.
 - `manualImportView(for:instance:context:onImported:)`: a sheet opened from a queue item.
+- **Add-on hooks** (Bazarr is the example, `Sources/BazarrUI/BazarrModule.swift`). An add-on kind sets `links` on its `ServiceKind` (the kind ids it attaches to, for example `["sonarr", "radarr"]`). Its server form then shows a "<Kind> Server" picker per linked kind, saved in `ServiceInstance.links` (kind id → server id; the only server of a kind is picked by default). Host screens call `AppEnvironment.addOns(for: hostServer)` (`Sources/SharedUI/AddOns.swift`) and place what the add-on's module returns. `instance` in these hooks is the add-on's own server:
+  - `movieSection(movieID:instance:context:)`: a section below Files on a movie (Radarr's detail screen).
+  - `seriesAddOn(seriesID:instance:context:)`: a `SeriesAddOn` with tags for episode rows (`EpisodeTagView`), an episode sheet (long-press an episode) and a series or season screen (the ⋯ menu and a season's long-press menu). It loads next to the series, never before it.
+  - `extraLists(instance:hostKind:context:destination:)`: lists next to Missing in the host's Library section; with any, Missing becomes a "Lists" menu. `destination` is the host's own detail screen for a `MediaRef`, so the add-on never needs the host's routes.
+  A host kind that should show add-ons calls these from its screens, as `MovieDetailScreen`, `SeriesDetailScreen` and the two list screens do.
 
-Return `nil` for what doesn't apply. A service with no library gets its place from its own phase, as the navigation spec says. Bazarr's hook into the detail screens is designed in the Bazarr spec, and the Servers card hook in the Servers phase. Anything else, such as qBittorrent, has no agreed home yet: ask the person.
+Return `nil` for what doesn't apply. A service with no library gets its place from its own phase, as the navigation spec says. The Servers card hook comes in the Servers phase. Anything else, such as qBittorrent, has no agreed home yet: ask the person.
 
 ## Step 3: Instances, keys and addresses
 
@@ -69,7 +74,7 @@ You get these for free. Don't rebuild them.
 **⚠ Decided in the navigation step:** sign-in that isn't an API key. Today these parts assume an API key:
 - `Connection` holds an `apiKey`.
 - `HTTPClient` sends it as the `X-Api-Key` header.
-- `URLProber` checks reachability with `GET /ping`.
+- `URLProber` checks reachability with `GET /ping`. A service whose `ping` lives elsewhere sets `ServiceKind.probePrefix` (Bazarr: `api/system`, so `<base>/api/system/ping`); the fallback-URL check and Test Connection use it.
 - `testConnection(baseURL:apiKey:context:)` takes a key.
 - The server form has an "API Key" field (`Sources/SharedUI/InstanceEditor.swift`).
 
@@ -84,6 +89,7 @@ qBittorrent (username, password and a cookie) and other services need a change h
    - `.raw` returns a `JSONValue`.
    - `.empty` is for replies with no body.
    Send it with `http.send(_:on:)`. Paths are relative to the base URL, so a URL base like `/sonarr` keeps working.
+   A service whose writes take form fields instead of JSON (Bazarr) uses `Endpoint.form(_:_:_:timeout:)`, which sends an `application/x-www-form-urlencoded` body. `HTTPMethod` has `.patch`.
 4. **Decoding is lenient.** A new value from the server must never break a whole list.
    - Enums the server owns conform to `LenientEnum` (`Sources/Core/JSON/LenientEnum.swift`) and have an `.unknown` case.
    - Optional fields are optional.

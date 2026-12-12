@@ -67,4 +67,18 @@ The plan re-checks each request's exact parameters (query vs form) against the s
 - The exact hook shape and type names, as long as `SharedUI` stays neutral.
 - Tag styling, within "matches the episode row".
 - How the Subtitles card shows "Bazarr not reachable" (an error line inside the card).
-- How long Search waits: Bazarr's single-language search answers when done; search-missing starts a background job, so show "Searching…" then reload the card after it returns.
+- How long Search waits: see "Decisions made while building".
+
+## Decisions made while building
+
+- **Bazarr queues its work (checked in its source, 2026-12-12).** Searches, search-missing, manual downloads and sync are put in Bazarr's job queue, and the request answers 204 straight away. So after a search the app polls the item with backoff (about 45 seconds in all), and checks Bazarr's job queue (`GET api/system/jobs?status=pending|running`):
+  - The subtitles arrived: a tick.
+  - The queue is empty and they're still missing: an X ("No English subtitles found").
+  - Bazarr is still busy when the app stops waiting: a short neutral note, "Bazarr is still searching", with no tick or X.
+  Sync says "Bazarr is syncing …" because the app can't see when it ends.
+- **Writes send form fields** (`application/x-www-form-urlencoded`), as Bazarr's own web UI does. Reads use the query string.
+- **Bazarr's `ping`** is at `api/system/ping`. `ServiceKind.probePrefix` makes the fallback-URL check and Test Connection use it.
+- **Linking** is stored on the Bazarr server (`ServiceInstance.links`, kind id → server id). The server form has a "Sonarr Server" and a "Radarr Server" picker.
+- **The Lists menu** (Missing plus Missing Subtitles) uses buttons that push a screen. A NavigationLink inside a toolbar menu doesn't push reliably.
+- **Missing Subtitles rows** open the series or movie through the host section's own detail screen, which the hook passes in as `destination`. Bazarr never needs Sonarr's or Radarr's routes.
+- **Episode tags** keep the last answer while Bazarr reloads, so they don't blink.
