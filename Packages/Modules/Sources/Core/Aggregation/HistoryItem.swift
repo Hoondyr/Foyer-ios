@@ -2,7 +2,7 @@ import Foundation
 
 /// What happened in one history event, shared by every service.
 public enum HistoryEvent: Hashable, Sendable, CaseIterable {
-    case grabbed, imported, downloadFailed, fileDeleted, fileMissing, fileRenamed, ignored, unknown
+    case grabbed, imported, downloadFailed, fileDeleted, fileMissing, fileRenamed, ignored, importIncomplete, retagged, unknown
 
     /// Maps a server's `eventType` (Sonarr and Radarr names) and, for deletions, `data.reason`.
     public init(serverValue: String, reason: String?) {
@@ -26,9 +26,14 @@ public enum HistoryEvent: Hashable, Sendable, CaseIterable {
         case .fileMissing: "File Missing"
         case .fileRenamed: "File Renamed"
         case .ignored: "Ignored"
+        case .importIncomplete: "Unknown"
+        case .retagged: "Unknown"
         case .unknown: "Unknown"
         }
     }
+
+    /// Shown in red, as the servers do.
+    public var isFailure: Bool { self == .downloadFailed || self == .importIncomplete }
 
     /// Only a grab can be marked as failed.
     public var canMarkFailed: Bool { self == .grabbed }

@@ -44,3 +44,29 @@ import Testing
         #expect(HistoryFilter.allCases.map(\.title) == ["All", "Grabbed", "Imported", "Failed", "Deleted", "Renamed", "Ignored"])
     }
 }
+
+@Suite struct LidarrHistoryEventTests {
+    @Test func lidarrNames() {
+        let cases: [(String, HistoryEvent)] = [
+            ("trackFileImported", .imported),
+            ("artistFolderImported", .imported),
+            ("downloadImported", .imported),
+            ("trackFileDeleted", .fileDeleted),
+            ("trackFileRenamed", .fileRenamed),
+            ("albumImportIncomplete", .importIncomplete),
+            ("trackFileRetagged", .retagged),
+            ("downloadIgnored", .ignored),
+            ("downloadFailed", .downloadFailed),
+        ]
+        for (value, event) in cases {
+            #expect(HistoryEvent(serverValue: value, reason: nil) == event, "\(value)")
+        }
+        #expect(HistoryEvent(serverValue: "trackFileDeleted", reason: "MissingFromDisk") == .fileMissing)
+    }
+
+    @Test func newLabels() {
+        #expect(HistoryEvent.importIncomplete.label == "Import Incomplete")
+        #expect(HistoryEvent.retagged.label == "File Retagged")
+        #expect(!HistoryEvent.importIncomplete.canMarkFailed)
+    }
+}

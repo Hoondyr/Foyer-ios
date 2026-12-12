@@ -33,7 +33,7 @@ public struct SystemStatus: Codable, Sendable {
 }
 
 public enum CoverType: String, LenientEnum, Codable {
-    case poster, fanart, banner, unknown
+    case poster, fanart, banner, cover, disc, logo, unknown
 }
 
 public struct MediaImage: Codable, Hashable, Sendable {

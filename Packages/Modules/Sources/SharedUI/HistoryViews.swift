@@ -20,12 +20,14 @@ extension HistoryEvent {
         case .fileMissing: "questionmark.folder"
         case .fileRenamed: "pencil"
         case .ignored: "nosign"
+        case .importIncomplete: "exclamationmark.triangle"
+        case .retagged: "tag"
         case .unknown: "questionmark.circle"
         }
     }
 
     /// Sonarr and Radarr draw every event in grey except a failed download, in red.
-    var color: Color { self == .downloadFailed ? .red : .secondary }
+    var color: Color { isFailure ? .red : .secondary }
 }
 
 extension HistoryItem {
@@ -66,7 +68,7 @@ public struct HistoryRow: View {
 
     /// The event under the headline, with the episode in Activity: "Grabbed · S01E05 · Home".
     private var eventLine: Text? {
-        let event = Text(item.event.label).foregroundStyle(item.event == .downloadFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+        let event = Text(item.event.label).foregroundStyle(item.event.isFailure ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
         switch scope {
         case .all:
             guard let episode = item.episode else { return event }
@@ -89,7 +91,7 @@ public struct HistoryRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(headline)
                         .font(.headline)
-                        .foregroundStyle(scope == .movie && item.event == .downloadFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                        .foregroundStyle(scope == .movie && item.event.isFailure ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     Text(item.shortDate)
@@ -177,7 +179,7 @@ struct HistoryDetailSheet: View {
                             Image(systemName: item.event.symbol)
                             Text(item.event.label)
                         }
-                        .foregroundStyle(item.event == .downloadFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(item.event.isFailure ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                     }
                     LabeledContent("Date", value: item.date.formatted(date: .abbreviated, time: .shortened))
                     LabeledContent("Title", value: item.mediaTitle)
