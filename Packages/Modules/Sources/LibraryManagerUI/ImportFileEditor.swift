@@ -13,6 +13,7 @@ struct ImportFileEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var media: ImportMediaChoice?
     @State private var season: Int?
+    @State private var album: ImportAlbum?
     @State private var episodeIDs: Set<Int>
     @State private var quality: QualityOption?
     @State private var languageIDs: Set<Int>
@@ -25,6 +26,7 @@ struct ImportFileEditor: View {
         self.onSave = onSave
         _media = State(initialValue: file.mediaID.map { ImportMediaChoice(id: $0, title: file.mediaTitle ?? "", year: file.mediaYear) })
         _season = State(initialValue: file.seasonNumber)
+        _album = State(initialValue: file.albumID.map { ImportAlbum(id: $0, title: file.albumTitle ?? "", year: nil) })
         _episodeIDs = State(initialValue: Set(file.episodes.map(\.id)))
         _languageIDs = State(initialValue: file.languageIDs)
         _releaseGroup = State(initialValue: file.releaseGroup ?? "")
@@ -53,14 +55,18 @@ struct ImportFileEditor: View {
                             if choice.id != media?.id {
                                 media = choice
                                 season = nil
+                                album = nil
                                 episodeIDs = []
                             }
                         }
                     } label: {
-                        LabeledContent(kind == .series ? "Series" : "Movie", value: mediaText)
+                        LabeledContent(kind.mediaNoun, value: mediaText)
                     }
                     if kind == .series, let seriesID = media?.id {
                         seasonAndEpisodes(seriesID: seriesID)
+                    }
+                    if kind == .artist, let artistID = media?.id {
+                        albumAndTracks(artistID: artistID)
                     }
                 }
 
@@ -70,10 +76,12 @@ struct ImportFileEditor: View {
                     } label: {
                         LabeledContent("Quality", value: quality?.name ?? file.qualityName)
                     }
-                    NavigationLink {
-                        LanguagePickerList(data: data, selection: $languageIDs)
-                    } label: {
-                        LabeledContent("Languages", value: languageText)
+                    if kind != .artist {
+                        NavigationLink {
+                            LanguagePickerList(data: data, selection: $languageIDs)
+                        } label: {
+                            LabeledContent("Languages", value: languageText)
+                        }
                     }
                     TextField("Release Group", text: $releaseGroup)
                         .autocorrectionDisabled()
@@ -92,11 +100,15 @@ struct ImportFileEditor: View {
                 }
             }
             .task {
-                await data.loadLanguages()
+                if kind != .artist { await data.loadLanguages() }
                 if let seriesID = media?.id, kind == .series { await data.loadEpisodes(seriesID: seriesID) }
             }
             .task(id: media?.id) {
                 if kind == .series, let seriesID = media?.id { await data.loadEpisodes(seriesID: seriesID) }
+                if kind == .artist, let artistID = media?.id { await data.loadAlbums(artistID: artistID) }
+            }
+            .task(id: album?.id) {
+                if kind == .artist, let albumID = album?.id { await data.loadTracks(albumID: albumID) }
             }
         }
     }
@@ -126,6 +138,39 @@ struct ImportFileEditor: View {
         }
     }
 
+    /// Lidarr: the album, then its tracks. A new album leaves the tracks to the server's re-check.
+    @ViewBuilder
+    private func albumAndTracks(artistID: Int) -> some View {
+        NavigationLink {
+            AlbumPickerList(data: data, artistID: artistID, selectedID: album?.id) { choice in
+                guard choice.id != album?.id else { return }
+                album = choice
+                episodeIDs = []
+            }
+        } label: {
+            LabeledContent("Album", value: album.map { $0.title.isEmpty ? "#\($0.id)" : $0.title } ?? "Choose")
+        }
+        if let album {
+            NavigationLink {
+                EpisodePickerList(episodes: data.tracks[album.id] ?? file.episodes, selection: $episodeIDs, noun: "Track")
+            } label: {
+                LabeledContent("Tracks", value: trackText(albumID: album.id))
+            }
+        }
+    }
+
+    private func trackText(albumID: Int) -> String {
+        let all = data.tracks[albumID] ?? file.episodes
+        let numbers = all.filter { episodeIDs.contains($0.id) }.map(\.episodeNumber).sorted()
+        return numbers.isEmpty ? "None" : numbers.map(String.init).joined(separator: ", ")
+    }
+
+    /// Where the chosen episodes (or tracks) come from.
+    private var episodePool: [ImportEpisode] {
+        let loaded = kind == .artist ? album.flatMap { data.tracks[$0.id] } : media.flatMap { data.episodes[$0.id] }
+        return (loaded ?? []) + file.episodes
+    }
+
     private var mediaText: String {
         guard let media else { return "Choose" }
         return media.title.isEmpty ? "#\(media.id)" : media.title
@@ -152,8 +197,11 @@ struct ImportFileEditor: View {
         if let season, season != file.seasonNumber || media?.id != file.mediaID {
             edits.append(.season(season))
         }
+        if kind == .artist, let album, album.id != file.albumID || media?.id != file.mediaID {
+            edits.append(.album(id: album.id, title: album.title))
+        }
         if episodeIDs != Set(file.episodes.map(\.id)) || !edits.isEmpty, !episodeIDs.isEmpty {
-            let pool = (media.flatMap { data.episodes[$0.id] } ?? []) + file.episodes
+            let pool = episodePool
             var seen = Set<Int>()
             let chosen = pool.filter { episodeIDs.contains($0.id) && seen.insert($0.id).inserted }
             edits.append(.episodes(chosen))
@@ -173,10 +221,11 @@ struct ImportFileEditor: View {
     }
 }
 
-/// Picks any number of episodes from one season.
+/// Picks any number of episodes from one season (or tracks from one album).
 struct EpisodePickerList: View {
     let episodes: [ImportEpisode]
     @Binding var selection: Set<Int>
+    var noun = "Episode"
 
     var body: some View {
         List(episodes.sorted { $0.episodeNumber < $1.episodeNumber }) { episode in
@@ -188,7 +237,7 @@ struct EpisodePickerList: View {
                         .font(.title3)
                         .foregroundStyle(selection.contains(episode.id) ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Episode \(episode.episodeNumber)").foregroundStyle(.primary)
+                        Text("\(noun) \(episode.episodeNumber)").foregroundStyle(.primary)
                         if let title = episode.title { Text(title).font(.caption).foregroundStyle(.secondary) }
                     }
                     Spacer()
@@ -199,9 +248,9 @@ struct EpisodePickerList: View {
             }
         }
         .overlay {
-            if episodes.isEmpty { ContentUnavailableView("No Episodes", systemImage: "tv") }
+            if episodes.isEmpty { ContentUnavailableView("No \(noun)s", systemImage: noun == "Track" ? "music.note" : "tv") }
         }
-        .navigationTitle("Episodes")
+        .navigationTitle("\(noun)s")
         .navigationBarTitleDisplayMode(.inline)
     }
 }

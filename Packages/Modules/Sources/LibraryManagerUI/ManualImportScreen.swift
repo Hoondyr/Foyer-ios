@@ -7,7 +7,7 @@ import SwiftUI
 /// editor for each. Shown as a sheet from Activity.
 public struct ManualImportScreen: View {
     private enum BulkField: String, Identifiable {
-        case media, season, quality, languages
+        case media, season, album, quality, languages
         var id: String { rawValue }
     }
 
@@ -193,13 +193,22 @@ public struct ManualImportScreen: View {
                         Button("Select None", systemImage: "circle") { update { $0.selectNone() }; feedback.selection() }
                     }
                     Section("Set for Selected") {
-                        Button(model.kind == .series ? "Series…" : "Movie…", systemImage: model.kind == .series ? "tv" : "film") { bulk = .media }
-                        if model.kind == .series {
+                        switch model.kind {
+                        case .series:
+                            Button("Series…", systemImage: "tv") { bulk = .media }
                             Button("Season…", systemImage: "number") { bulk = .season }
+                                .disabled(sharedSeriesID(model) == nil)
+                        case .movie:
+                            Button("Movie…", systemImage: "film") { bulk = .media }
+                        case .artist:
+                            Button("Artist", systemImage: "music.mic") { bulk = .media }
+                            Button("Album", systemImage: "square.stack") { bulk = .album }
                                 .disabled(sharedSeriesID(model) == nil)
                         }
                         Button("Quality…", systemImage: "sparkles.tv") { bulk = .quality }
-                        Button("Languages…", systemImage: "globe") { bulk = .languages }
+                        if model.kind != .artist {
+                            Button("Languages…", systemImage: "globe") { bulk = .languages }
+                        }
                     }
                     .disabled(model.selection.isEmpty)
                 } label: {
@@ -226,6 +235,13 @@ public struct ManualImportScreen: View {
                     Task { await applyAndRecheck([.season(season)], to: ids) }
                 }
             }
+        case .album:
+            if let artistID = sharedSeriesID(model) {
+                AlbumPickerList(data: data, artistID: artistID, selectedID: nil) { album in
+                    Task { await applyAndRecheck([.album(id: album.id, title: album.title)], to: ids) }
+                }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { bulk = nil } } }
+            }
         case .quality:
             QualityPickerList(data: data, selectedID: nil) { quality in
                 Task { await applyAndRecheck([.quality(quality)], to: ids) }
@@ -238,7 +254,7 @@ public struct ManualImportScreen: View {
         }
     }
 
-    /// The series every selected file is matched to, if they all share one.
+    /// The series (or artist) every selected file is matched to, if they all share one.
     private func sharedSeriesID(_ model: ManualImportModel) -> Int? {
         let ids = Set(model.selectedFiles.map(\.mediaID))
         guard ids.count == 1, let only = ids.first else { return nil }

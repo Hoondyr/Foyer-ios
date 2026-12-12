@@ -44,6 +44,9 @@ final class ImportPickerData: QualityLanguageLists {
     private(set) var languages: [LanguageOption]?
     private(set) var media: [ImportMediaChoice]?
     private(set) var episodes: [Int: [ImportEpisode]] = [:]
+    /// Lidarr: albums by artist id, tracks by album id.
+    private(set) var albums: [Int: [ImportAlbum]] = [:]
+    private(set) var tracks: [Int: [ImportEpisode]] = [:]
     private(set) var error: APIError?
 
     init(importer: any ManualImporting) {
@@ -68,6 +71,16 @@ final class ImportPickerData: QualityLanguageLists {
     func loadEpisodes(seriesID: Int) async {
         guard episodes[seriesID] == nil else { return }
         do throws(APIError) { episodes[seriesID] = try await importer.episodes(seriesID: seriesID) } catch { self.error = error }
+    }
+
+    func loadAlbums(artistID: Int) async {
+        guard albums[artistID] == nil else { return }
+        do throws(APIError) { albums[artistID] = try await importer.albums(artistID: artistID) } catch { self.error = error }
+    }
+
+    func loadTracks(albumID: Int) async {
+        guard tracks[albumID] == nil else { return }
+        do throws(APIError) { tracks[albumID] = try await importer.tracks(albumID: albumID) } catch { self.error = error }
     }
 
     func seasons(seriesID: Int) -> [Int] {
@@ -133,7 +146,7 @@ struct MediaPickerList: View {
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
         }
-        .navigationTitle(kind == .series ? "Series" : "Movie")
+        .navigationTitle(kind.mediaNoun)
         .navigationBarTitleDisplayMode(.inline)
         .task { await data.loadMedia() }
     }
@@ -142,6 +155,50 @@ struct MediaPickerList: View {
         let term = query.trimmingCharacters(in: .whitespaces)
         guard !term.isEmpty else { return choices }
         return choices.filter { $0.title.localizedStandardContains(term) }
+    }
+}
+
+/// Picks one of an artist's albums (Lidarr).
+struct AlbumPickerList: View {
+    let data: ImportPickerData
+    let artistID: Int
+    let selectedID: Int?
+    let onPick: (ImportAlbum) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        PickerContent(items: data.albums[artistID], error: data.error) { albums in
+            List(filtered(albums)) { album in
+                Button {
+                    onPick(album)
+                    dismiss()
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(album.title).foregroundStyle(.primary)
+                            if let year = album.year { Text(String(year)).font(.caption).foregroundStyle(.secondary) }
+                        }
+                        Spacer()
+                        if album.id == selectedID { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                }
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+            .overlay {
+                if albums.isEmpty { ContentUnavailableView("No Albums", systemImage: "square.stack") }
+            }
+        }
+        .navigationTitle("Album")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await data.loadAlbums(artistID: artistID) }
+    }
+
+    private func filtered(_ albums: [ImportAlbum]) -> [ImportAlbum] {
+        let term = query.trimmingCharacters(in: .whitespaces)
+        guard !term.isEmpty else { return albums }
+        return albums.filter { $0.title.localizedStandardContains(term) }
     }
 }
 

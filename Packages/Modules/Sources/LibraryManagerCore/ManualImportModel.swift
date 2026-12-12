@@ -5,6 +5,8 @@ import Foundation
 public enum ImportEdit: Sendable {
     case media(id: Int, title: String, year: Int?)
     case season(Int)
+    /// Lidarr: the album, by id. The server then picks the edition and matches the tracks.
+    case album(id: Int, title: String)
     case episodes([ImportEpisode])
     case quality(QualityOption)
     case languages([LanguageOption])
@@ -33,6 +35,7 @@ public struct ManualImportModel: Sendable {
             switch kind {
             case .movie: file.mediaID == nil
             case .series: file.mediaID == nil || file.seasonNumber == nil || file.episodes.isEmpty
+            case .artist: file.mediaID == nil || file.albumID == nil || file.albumReleaseID == nil || file.episodes.isEmpty
             }
         }
     }
@@ -42,7 +45,11 @@ public struct ManualImportModel: Sendable {
         let count = blockedFiles.count
         guard count > 0 else { return nil }
         let files = count == 1 ? "1 file" : "\(count) files"
-        return kind == .series ? "Pick episodes for \(files)" : "Pick a movie for \(files)"
+        switch kind {
+        case .series: return "Pick episodes for \(files)"
+        case .movie: return "Pick a movie for \(files)"
+        case .artist: return "Pick tracks for \(files)"
+        }
     }
 
     public var canImport: Bool { !selection.isEmpty && blockedFiles.isEmpty }
@@ -80,6 +87,14 @@ public struct ManualImportModel: Sendable {
             file.mediaTitle = title
             file.mediaYear = year
             file.seasonNumber = nil
+            file.albumID = nil
+            file.albumTitle = nil
+            file.albumReleaseID = nil
+            file.episodes = []
+        case let .album(id, title):
+            file.albumID = id
+            file.albumTitle = title
+            file.albumReleaseID = nil
             file.episodes = []
         case let .season(number):
             file.seasonNumber = number
@@ -108,8 +123,19 @@ public struct ManualImportModel: Sendable {
                 file.mediaTitle = reply.mediaTitle
                 file.mediaYear = reply.mediaYear
             }
-            if file.seasonNumber == nil, file.mediaID == reply.mediaID { file.seasonNumber = reply.seasonNumber }
-            if file.episodes.isEmpty, file.seasonNumber == reply.seasonNumber { file.episodes = reply.episodes }
+            if kind == .artist {
+                if file.albumID == nil, file.mediaID == reply.mediaID {
+                    file.albumID = reply.albumID
+                    file.albumTitle = reply.albumTitle
+                }
+                if file.albumID == reply.albumID {
+                    if file.albumReleaseID == nil { file.albumReleaseID = reply.albumReleaseID }
+                    if file.episodes.isEmpty { file.episodes = reply.episodes }
+                }
+            } else {
+                if file.seasonNumber == nil, file.mediaID == reply.mediaID { file.seasonNumber = reply.seasonNumber }
+                if file.episodes.isEmpty, file.seasonNumber == reply.seasonNumber { file.episodes = reply.episodes }
+            }
             if file.quality == nil { file.quality = reply.quality }
             if file.languageNames.isEmpty, !reply.languageNames.isEmpty { file.languages = reply.languages }
             if file.releaseGroup == nil { file.releaseGroup = reply.releaseGroup }
