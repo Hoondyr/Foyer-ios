@@ -142,8 +142,9 @@ func keys(_ value: JSONValue) -> Set<String> {
     }
 
     @Test func importModes() {
-        #expect(ImportMode.allCases.map(\.rawValue) == ["auto", "move", "copy"])
-        #expect(ImportMode.allCases.map(\.title) == ["Auto", "Move", "Copy"])
+        // Same two choices as Radarr's and Sonarr's own Manual Import, and no "Auto".
+        #expect(ImportMode.allCases.map(\.rawValue) == ["move", "copy"])
+        #expect(ImportMode.allCases.map(\.title) == ["Move Files", "Hardlink/Copy Files"])
         #expect(ImportKind.series.mediaKey == "seriesId")
         #expect(ImportKind.movie.mediaKey == "movieId")
     }

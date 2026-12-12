@@ -15,11 +15,35 @@ import TestSupport
     @Test func cleanFilesStartSelected() throws {
         let model = try model()
         #expect(model.selection == [mainPath])
-        #expect(model.mode == .auto)
+        #expect(model.mode == nil)
+    }
+
+    @Test func importWaitsForAModeChoice() throws {
+        var model = try model()
+        #expect(!model.canImport)
+        #expect(model.blockReason == "Choose Move or Hardlink/Copy")
+        model.mode = .copy
+        #expect(model.canImport)
+        #expect(model.blockReason == nil)
+    }
+
+    @Test func matchProblemsComeBeforeTheModeReminder() throws {
+        var model = try model()
+        model.selectAll()
+        #expect(model.blockReason == "Pick episodes for 1 file")
+    }
+
+    @Test func importFailureDropsTheServerExceptionName() {
+        let raw = "NzbDrone.Core.MediaFiles.MovieImport.Aggregation.AugmentingFailedException: Unable to parse movie info from path: /data/a.mkv"
+        #expect(ImportFeedback.result(.failed(raw), count: 1)
+            == .init(text: "Import failed: Unable to parse movie info from path: /data/a.mkv", isFailure: true))
+        #expect(ImportFeedback.result(.failed("Disk full: try later"), count: 1)
+            == .init(text: "Import failed: Disk full: try later", isFailure: true))
     }
 
     @Test func importTitleCounts() throws {
         var model = try model()
+        model.mode = .move
         #expect(model.importTitle == "Import 1 File")
         #expect(model.canImport)
         model.selectAll()
@@ -186,6 +210,7 @@ import TestSupport
 
     @Test func fileWithoutEpisodesBlocksImport() throws {
         var model = try model()
+        model.mode = .move
         model.selectAll()
         #expect(model.blockedFiles.map(\.path) == [samplePath])
         #expect(!model.canImport)
