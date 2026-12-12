@@ -1,7 +1,7 @@
 import Core
 import Foundation
 
-/// The file resources the servers expose: episode files on Sonarr, movie files on Radarr.
+/// The file resources the servers expose: episode files on Sonarr, movie files on Radarr, track files on Lidarr.
 public enum FileResource: Sendable {
     case episodeFile, movieFile, trackFile
 
@@ -9,7 +9,7 @@ public enum FileResource: Sendable {
         switch self {
         case .episodeFile: "api/v3/episodefile"
         case .movieFile: "api/v3/moviefile"
-        case .trackFile: "api/v3/trackfile"
+        case .trackFile: "api/v1/trackfile"
         }
     }
 
@@ -18,22 +18,22 @@ public enum FileResource: Sendable {
         switch self {
         case .episodeFile: "episodeFileIds"
         case .movieFile: "movieFileIds"
-        case .trackFile: "movieFileIds"
+        case .trackFile: "trackFileIds"
         }
     }
 }
 
-/// Endpoints that are identical on Sonarr and Radarr.
+/// Endpoints that are identical on every arr. Sonarr and Radarr use the v3 default; Lidarr passes `.v1`.
 public enum ManagerAPI {
-    public static func systemStatus(version: APIVersion = .v3) -> Endpoint<SystemStatus> { .json(.get, "api/v3/system/status") }
-    public static func qualityProfiles(version: APIVersion = .v3) -> Endpoint<[QualityProfile]> { .json(.get, "api/v3/qualityprofile") }
-    public static func rootFolders(version: APIVersion = .v3) -> Endpoint<[RootFolder]> { .json(.get, "api/v3/rootfolder") }
+    public static func systemStatus(version: APIVersion = .v3) -> Endpoint<SystemStatus> { .json(.get, "\(version.prefix)/system/status") }
+    public static func qualityProfiles(version: APIVersion = .v3) -> Endpoint<[QualityProfile]> { .json(.get, "\(version.prefix)/qualityprofile") }
+    public static func rootFolders(version: APIVersion = .v3) -> Endpoint<[RootFolder]> { .json(.get, "\(version.prefix)/rootfolder") }
 
     /// POST api/v3/command with a body such as `{"name": "SeriesSearch", "seriesId": 1}`.
-    public static func command(_ body: JSONValue, version: APIVersion = .v3) -> Endpoint<JSONValue> { .raw(.post, "api/v3/command", body: body) }
+    public static func command(_ body: JSONValue, version: APIVersion = .v3) -> Endpoint<JSONValue> { .raw(.post, "\(version.prefix)/command", body: body) }
 
     public static func deleteQueueItem(id: Int, blocklist: Bool, version: APIVersion = .v3) -> Endpoint<EmptyResponse> {
-        .empty(.delete, "api/v3/queue/\(id)", query: [
+        .empty(.delete, "\(version.prefix)/queue/\(id)", query: [
             URLQueryItem(name: "removeFromClient", value: "true"),
             URLQueryItem(name: "blocklist", value: blocklist ? "true" : "false"),
         ])
@@ -41,19 +41,19 @@ public enum ManagerAPI {
 
     /// GET api/v3/release: asks the server to search every indexer now, so it can take a while.
     public static func releases(_ query: [URLQueryItem], version: APIVersion = .v3) -> Endpoint<[Release]> {
-        var endpoint = Endpoint<[Release]>.json(.get, "api/v3/release", query: query)
+        var endpoint = Endpoint<[Release]>.json(.get, "\(version.prefix)/release", query: query)
         endpoint.timeout = 120
         return endpoint
     }
 
     /// POST api/v3/release sends a release from the server's search cache to the download client.
     public static func grab(_ release: Release, version: APIVersion = .v3) -> Endpoint<JSONValue> {
-        .raw(.post, "api/v3/release", body: JSONValue.object([
+        .raw(.post, "\(version.prefix)/release", body: JSONValue.object([
             "guid": .string(release.guid), "indexerId": .number(Double(release.indexerId)),
         ]))
     }
 
-    public static func commandStatus(id: Int, version: APIVersion = .v3) -> Endpoint<CommandStatus> { .json(.get, "api/v3/command/\(id)") }
+    public static func commandStatus(id: Int, version: APIVersion = .v3) -> Endpoint<CommandStatus> { .json(.get, "\(version.prefix)/command/\(id)") }
 
     /// The id in a command POST reply, if the server sent one.
     public static func commandID(from reply: JSONValue) -> Int? {
@@ -70,14 +70,14 @@ public enum ManagerAPI {
             // A folder may hold files already in the library; the web UI hides those too.
             [URLQueryItem(name: "folder", value: path), URLQueryItem(name: "filterExistingFiles", value: "true")]
         }
-        var endpoint = Endpoint<[ManualImportFile]>.json(.get, "api/v3/manualimport", query: query)
+        var endpoint = Endpoint<[ManualImportFile]>.json(.get, "\(version.prefix)/manualimport", query: query)
         endpoint.timeout = 120
         return endpoint
     }
 
     /// GET api/v3/filesystem: the folders inside `path` on the server.
     public static func fileSystem(path: String, version: APIVersion = .v3) -> Endpoint<FolderListing> {
-        .json(.get, "api/v3/filesystem", query: [
+        .json(.get, "\(version.prefix)/filesystem", query: [
             URLQueryItem(name: "path", value: path),
             URLQueryItem(name: "includeFiles", value: "false"),
             URLQueryItem(name: "allowFoldersWithoutTrailingSlashes", value: "true"),
@@ -86,11 +86,11 @@ public enum ManagerAPI {
 
     /// POST api/v3/manualimport: re-checks edited files and returns them with fresh rejections.
     public static func reprocess(_ items: [JSONValue], version: APIVersion = .v3) -> Endpoint<[ManualImportFile]> {
-        .json(.post, "api/v3/manualimport", body: JSONValue.array(items))
+        .json(.post, "\(version.prefix)/manualimport", body: JSONValue.array(items))
     }
 
-    public static func qualityDefinitions(version: APIVersion = .v3) -> Endpoint<[QualityOption]> { .json(.get, "api/v3/qualitydefinition") }
-    public static func languages(version: APIVersion = .v3) -> Endpoint<[LanguageOption]> { .json(.get, "api/v3/language") }
+    public static func qualityDefinitions(version: APIVersion = .v3) -> Endpoint<[QualityOption]> { .json(.get, "\(version.prefix)/qualitydefinition") }
+    public static func languages(version: APIVersion = .v3) -> Endpoint<[LanguageOption]> { .json(.get, "\(version.prefix)/language") }
 
     /// DELETE one file from disk.
     public static func deleteFile(_ resource: FileResource, id: Int) -> Endpoint<EmptyResponse> {
@@ -112,11 +112,11 @@ public enum ManagerAPI {
         .raw(.put, "\(resource.path)/bulk", body: JSONValue.array(files))
     }
 
-    public static func tags(version: APIVersion = .v3) -> Endpoint<[MediaTag]> { .json(.get, "api/v3/tag") }
-    public static func createTag(label: String, version: APIVersion = .v3) -> Endpoint<MediaTag> { .json(.post, "api/v3/tag", body: JSONValue.object(["label": .string(label)])) }
+    public static func tags(version: APIVersion = .v3) -> Endpoint<[MediaTag]> { .json(.get, "\(version.prefix)/tag") }
+    public static func createTag(label: String, version: APIVersion = .v3) -> Endpoint<MediaTag> { .json(.post, "\(version.prefix)/tag", body: JSONValue.object(["label": .string(label)])) }
 
     /// POST history/failed/{id}: marks a grab as failed, so the server blocklists the release.
-    public static func markHistoryFailed(id: Int, version: APIVersion = .v3) -> Endpoint<EmptyResponse> { .empty(.post, "api/v3/history/failed/\(id)") }
+    public static func markHistoryFailed(id: Int, version: APIVersion = .v3) -> Endpoint<EmptyResponse> { .empty(.post, "\(version.prefix)/history/failed/\(id)") }
 
     public static func get(_ path: String) -> Endpoint<JSONValue> { .raw(.get, path) }
     public static func put(_ path: String, _ body: JSONValue) -> Endpoint<JSONValue> { .raw(.put, path, body: body) }

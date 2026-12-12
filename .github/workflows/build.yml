@@ -55,6 +55,7 @@ jobs:
             -only-testing:SharedUITests/TickedConnectionsTests \
             -only-testing:SonarrCoreTests/SeriesMultiServerTests \
             -only-testing:RadarrCoreTests/MovieMultiServerTests \
+            -only-testing:LidarrCoreTests/ArtistMultiServerTests \
             -only-testing:LibraryManagerCoreTests/MissingListMultiServerTests \
             -only-testing:LibraryManagerCoreTests/MissingMergeTests \
             -only-testing:CoreTests/HistoryFeedTests \

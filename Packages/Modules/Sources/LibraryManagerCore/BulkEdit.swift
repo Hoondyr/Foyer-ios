@@ -25,11 +25,11 @@ public struct MediaDeletePrompt: Hashable, Sendable {
 extension ManagerAPI {
     /// PUT api/v3/{series|movie}/editor: changes the same fields on many items at once.
     public static func editor(_ kind: String, _ body: JSONValue, version: APIVersion = .v3) -> Endpoint<JSONValue> {
-        .raw(.put, "api/v3/\(kind)/editor", body: body)
+        .raw(.put, "\(version.prefix)/\(kind)/editor", body: body)
     }
 
     /// DELETE api/v3/{series|movie}/editor: removes many items from the library at once.
     public static func deleteEditor(_ kind: String, _ body: JSONValue, version: APIVersion = .v3) -> Endpoint<EmptyResponse> {
-        .empty(.delete, "api/v3/\(kind)/editor", body: body)
+        .empty(.delete, "\(version.prefix)/\(kind)/editor", body: body)
     }
 }

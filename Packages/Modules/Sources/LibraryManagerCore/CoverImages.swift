@@ -6,7 +6,7 @@ public enum CoverImages {
     /// the public remote URL. The key is only ever sent to the server's own host.
     public static func source(_ images: [MediaImage], type: CoverType, connection: Connection, version: APIVersion = .v3) -> ImageSource? {
         guard let image = images.first(where: { $0.coverType == type }) else { return nil }
-        if let path = image.url.map(apiPath), !path.isEmpty, let url = resolve(path, against: connection.baseURL) {
+        if let path = image.url.map({ apiPath($0, version: version) }), !path.isEmpty, let url = resolve(path, against: connection.baseURL) {
             let headers = sameServer(url, connection.baseURL) ? ["X-Api-Key": connection.apiKey] : [:]
             return ImageSource(url: url, headers: headers)
         }
@@ -21,7 +21,11 @@ public enum CoverImages {
     /// file under the API ("api/v3/mediacover/12/poster.jpg") accepts the API key instead.
     static func apiPath(_ path: String, version: APIVersion = .v3) -> String {
         guard URL(string: path)?.scheme == nil, let range = path.range(of: "MediaCover/", options: .caseInsensitive) else { return path }
-        return "api/v3/mediacover/" + path[range.upperBound...]
+        let rest = path[range.upperBound...]
+        guard version == .v1 else { return "\(version.prefix)/mediacover/" + rest }
+        // Lidarr: album covers sit under "Albums/{id}", artist covers directly under "{id}".
+        if rest.lowercased().hasPrefix("albums/") { return "api/v1/mediacover/album/" + rest.dropFirst("albums/".count) }
+        return "api/v1/mediacover/artist/" + rest
     }
 
     /// Server paths may or may not already include the URL base (`/sonarr/MediaCover/...`).

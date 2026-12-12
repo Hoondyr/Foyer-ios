@@ -4,14 +4,17 @@ import Foundation
 public enum HistoryEvent: Hashable, Sendable, CaseIterable {
     case grabbed, imported, downloadFailed, fileDeleted, fileMissing, fileRenamed, ignored, importIncomplete, retagged, unknown
 
-    /// Maps a server's `eventType` (Sonarr and Radarr names) and, for deletions, `data.reason`.
+    /// Maps a server's `eventType` (Sonarr, Radarr and Lidarr names) and, for deletions, `data.reason`.
     public init(serverValue: String, reason: String?) {
         switch serverValue.lowercased() {
         case "grabbed": self = .grabbed
-        case "seriesfolderimported", "downloadfolderimported", "moviefolderimported": self = .imported
+        case "seriesfolderimported", "downloadfolderimported", "moviefolderimported",
+             "trackfileimported", "artistfolderimported", "downloadimported": self = .imported
         case "downloadfailed": self = .downloadFailed
-        case "episodefiledeleted", "moviefiledeleted": self = reason == "MissingFromDisk" ? .fileMissing : .fileDeleted
-        case "episodefilerenamed", "moviefilerenamed": self = .fileRenamed
+        case "episodefiledeleted", "moviefiledeleted", "trackfiledeleted": self = reason == "MissingFromDisk" ? .fileMissing : .fileDeleted
+        case "episodefilerenamed", "moviefilerenamed", "trackfilerenamed": self = .fileRenamed
+        case "albumimportincomplete": self = .importIncomplete
+        case "trackfileretagged": self = .retagged
         case "downloadignored": self = .ignored
         default: self = .unknown
         }
@@ -26,8 +29,8 @@ public enum HistoryEvent: Hashable, Sendable, CaseIterable {
         case .fileMissing: "File Missing"
         case .fileRenamed: "File Renamed"
         case .ignored: "Ignored"
-        case .importIncomplete: "Unknown"
-        case .retagged: "Unknown"
+        case .importIncomplete: "Import Incomplete"
+        case .retagged: "File Retagged"
         case .unknown: "Unknown"
         }
     }

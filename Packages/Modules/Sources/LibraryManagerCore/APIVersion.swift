@@ -5,5 +5,5 @@ public enum APIVersion: String, Sendable {
     case v1, v3
 
     /// "api/v1" or "api/v3", with no trailing slash.
-    public var prefix: String { "api/v3" }
+    public var prefix: String { "api/\(rawValue)" }
 }

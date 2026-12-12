@@ -9,6 +9,7 @@ var products: [Product] = [
     .library(name: "LibraryManagerCore", targets: ["LibraryManagerCore"]),
     .library(name: "SonarrCore", targets: ["SonarrCore"]),
     .library(name: "RadarrCore", targets: ["RadarrCore"]),
+    .library(name: "LidarrCore", targets: ["LidarrCore"]),
 ]
 
 var targets: [Target] = [
@@ -16,12 +17,14 @@ var targets: [Target] = [
     .target(name: "LibraryManagerCore", dependencies: ["Core"]),
     .target(name: "SonarrCore", dependencies: ["LibraryManagerCore"]),
     .target(name: "RadarrCore", dependencies: ["LibraryManagerCore"]),
+    .target(name: "LidarrCore", dependencies: ["LibraryManagerCore"]),
     // Shared test helpers (URL stubbing, fixtures). Not a product; only test targets use it.
     .target(name: "TestSupport", path: "Tests/TestSupport"),
     .testTarget(name: "CoreTests", dependencies: ["Core", "TestSupport"]),
     .testTarget(name: "LibraryManagerCoreTests", dependencies: ["LibraryManagerCore", "Core", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "SonarrCoreTests", dependencies: ["SonarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "RadarrCoreTests", dependencies: ["RadarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
+    .testTarget(name: "LidarrCoreTests", dependencies: ["LidarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
 ]
 
 #if !os(Linux)
