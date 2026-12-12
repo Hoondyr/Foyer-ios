@@ -65,12 +65,15 @@ public struct Artist: Decodable, Identifiable, Hashable, Sendable {
     public var added: Date?
     public var statistics: ArtistStatistics?
     public var foreignArtistId: String?
+    /// The newest released album (Lidarr's `lastAlbum`), kept only for its art.
+    public var lastAlbum: AlbumArt?
 
     public init(
         id: Int, artistName: String, sortName: String? = nil, status: ArtistStatus = .continuing, overview: String? = nil,
         artistType: String? = nil, disambiguation: String? = nil, images: [MediaImage] = [], path: String? = nil,
         qualityProfileId: Int = 1, metadataProfileId: Int = 1, monitored: Bool = true, monitorNewItems: NewAlbumMonitoring = .all,
-        genres: [String] = [], tags: [Int] = [], added: Date? = nil, statistics: ArtistStatistics? = nil, foreignArtistId: String? = nil
+        genres: [String] = [], tags: [Int] = [], added: Date? = nil, statistics: ArtistStatistics? = nil, foreignArtistId: String? = nil,
+        lastAlbum: AlbumArt? = nil
     ) {
         self.id = id
         self.artistName = artistName
@@ -90,6 +93,7 @@ public struct Artist: Decodable, Identifiable, Hashable, Sendable {
         self.added = added
         self.statistics = statistics
         self.foreignArtistId = foreignArtistId
+        self.lastAlbum = lastAlbum
     }
 
     public init(from decoder: any Decoder) throws {
@@ -112,12 +116,32 @@ public struct Artist: Decodable, Identifiable, Hashable, Sendable {
         added = try? c.decodeIfPresent(Date.self, forKey: .added)
         statistics = try? c.decodeIfPresent(ArtistStatistics.self, forKey: .statistics)
         foreignArtistId = try? c.decodeIfPresent(String.self, forKey: .foreignArtistId)
+        lastAlbum = try? c.decodeIfPresent(AlbumArt.self, forKey: .lastAlbum)
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, artistName, sortName, status, overview, artistType, disambiguation, images, path
-        case qualityProfileId, metadataProfileId, monitored, monitorNewItems, genres, tags, added, statistics, foreignArtistId
+        case qualityProfileId, metadataProfileId, monitored, monitorNewItems, genres, tags, added, statistics, foreignArtistId, lastAlbum
     }
+}
+
+/// An album's art and MusicBrainz id, without the rest of the album.
+public struct AlbumArt: Decodable, Hashable, Sendable {
+    public var foreignAlbumId: String?
+    public var images: [MediaImage]
+
+    public init(foreignAlbumId: String? = nil, images: [MediaImage] = []) {
+        self.foreignAlbumId = foreignAlbumId
+        self.images = images
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        foreignAlbumId = try? c.decodeIfPresent(String.self, forKey: .foreignAlbumId)
+        images = (try? c.decodeArray(MediaImage.self, forKey: .images)) ?? []
+    }
+
+    private enum CodingKeys: String, CodingKey { case foreignAlbumId, images }
 }
 
 /// How the artist screen groups albums, in Lidarr's primary album types.

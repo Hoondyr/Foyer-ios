@@ -15,17 +15,31 @@ public enum LidarrCovers {
         ])
     }
 
-    /// Lidarr's small copy, then the public copy, then Deezer (only reached when both fail or Lidarr has none).
+    /// Lidarr's small copy, then the public copy, then Deezer, then the newest album's cover
+    /// (each only reached when everything before it fails or is missing).
     public static func artistPoster(_ artist: Artist, connection: Connection) -> ImageSource? {
         chain([
             CoverImages.source(artist.images, type: .poster, connection: connection, version: .v1, resizedHeight: smallHeight),
             artist.foreignArtistId.flatMap { ExternalArt.source(.artist($0)) },
+            newestCover(artist, connection: connection),
+        ])
+    }
+
+    /// The cover of the artist's newest album: Lidarr's metadata copy, then Deezer's.
+    static func newestCover(_ artist: Artist, connection: Connection) -> ImageSource? {
+        guard let album = artist.lastAlbum else { return nil }
+        return chain([
+            CoverImages.source(album.images, type: .cover, connection: connection, version: .v1),
+            album.foreignAlbumId.flatMap { ExternalArt.source(.album($0)) },
         ])
     }
 
     /// One source that tries each given source (and its own fallbacks) in order.
     static func chain(_ sources: [ImageSource?]) -> ImageSource? {
-        let flat = sources.compactMap { $0 }.flatMap { [ImageSource(url: $0.url, headers: $0.headers)] + $0.fallbacks }
+        var seen = Set<URL>()
+        let flat = sources.compactMap { $0 }
+            .flatMap { [ImageSource(url: $0.url, headers: $0.headers)] + $0.fallbacks }
+            .filter { seen.insert($0.url).inserted }
         guard let first = flat.first else { return nil }
         return ImageSource(url: first.url, headers: first.headers, fallbacks: Array(flat.dropFirst()))
     }
@@ -42,9 +56,12 @@ public enum LidarrCovers {
         CoverImages.source(artist.images, type: .fanart, connection: connection, version: .v1)
     }
 
-    /// For an artist Lidarr has no background for: the Deezer picture, shown blurred.
-    public static func artistBackdropFallback(_ artist: Artist) -> ImageSource? {
-        artist.foreignArtistId.flatMap { ExternalArt.source(.artist($0)) }
+    /// For an artist Lidarr has no background for, shown blurred: the Deezer picture, then the newest album's cover.
+    public static func artistBackdropFallback(_ artist: Artist, connection: Connection) -> ImageSource? {
+        chain([
+            artist.foreignArtistId.flatMap { ExternalArt.source(.artist($0)) },
+            newestCover(artist, connection: connection),
+        ])
     }
 }
 

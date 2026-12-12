@@ -198,12 +198,12 @@ struct ArtistDetailScreen: View {
         .padding(.vertical, 8)
     }
 
-    /// Lidarr's background, or else the artist's Deezer picture, blurred so a square photo can fill the header.
+    /// Lidarr's background, or else the Deezer picture or newest album cover, blurred so a square picture can fill the header.
     @ViewBuilder private func backdrop(_ artist: Artist) -> some View {
         if let fanart = LidarrCovers.artistBackdrop(artist, connection: session.connection) {
             BackdropView(source: fanart, height: 220)
         } else {
-            BackdropView(source: LidarrCovers.artistBackdropFallback(artist), height: 220)
+            BackdropView(source: LidarrCovers.artistBackdropFallback(artist, connection: session.connection), height: 220)
                 .blur(radius: 24, opaque: true)
                 .clipped()
         }

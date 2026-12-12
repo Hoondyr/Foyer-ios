@@ -193,11 +193,39 @@ import Testing
         ])
     }
 
-    @Test func backdropFallbackIsDeezerOnly() {
-        let artist = Artist(id: 3, artistName: "A", images: [], foreignArtistId: Self.artistMBID)
+    static var newest: AlbumArt {
+        AlbumArt(foreignAlbumId: groupMBID, images: [
+            MediaImage(coverType: .cover, url: "https://coverartarchive.org/release/x/1.jpg", remoteUrl: URL(string: "https://coverartarchive.org/release/x/1.jpg")),
+        ])
+    }
+
+    @Test func backdropFallbackIsDeezerThenNewestCover() {
+        let artist = Artist(id: 3, artistName: "A", images: [], foreignArtistId: Self.artistMBID, lastAlbum: Self.newest)
         #expect(LidarrCovers.artistBackdrop(artist, connection: connection) == nil)
-        #expect(LidarrCovers.artistBackdropFallback(artist)?.url.absoluteString == "foyer-art://deezer/artist/\(Self.artistMBID)")
-        #expect(LidarrCovers.artistBackdropFallback(Artist(id: 4, artistName: "B", images: [])) == nil)
+        let source = LidarrCovers.artistBackdropFallback(artist, connection: connection)
+        #expect(source?.url.absoluteString == "foyer-art://deezer/artist/\(Self.artistMBID)")
+        #expect(source?.fallbacks.map(\.url.absoluteString) == [
+            "https://coverartarchive.org/release/x/1.jpg",
+            "foyer-art://deezer/album/\(Self.groupMBID)",
+        ])
+        #expect(LidarrCovers.artistBackdropFallback(Artist(id: 4, artistName: "B", images: []), connection: connection) == nil)
+    }
+
+    /// No poster from Lidarr or Deezer: the newest album's cover, no server key sent to its public host.
+    @Test func artistPosterEndsWithNewestAlbumCover() throws {
+        let artist = Artist(id: 3, artistName: "A", images: [], foreignArtistId: Self.artistMBID, lastAlbum: Self.newest)
+        let source = try #require(LidarrCovers.artistPoster(artist, connection: connection))
+        #expect(source.url.absoluteString == "foyer-art://deezer/artist/\(Self.artistMBID)")
+        #expect(source.fallbacks.first?.url.absoluteString == "https://coverartarchive.org/release/x/1.jpg")
+        #expect(source.fallbacks.first?.headers.isEmpty == true)
+        #expect(source.fallbacks.last?.url.absoluteString == "foyer-art://deezer/album/\(Self.groupMBID)")
+    }
+
+    @Test func decodesLastAlbumArt() throws {
+        let json = #"{"id":1,"artistName":"A","lastAlbum":{"id":9,"title":"T","foreignAlbumId":"g","images":[{"coverType":"cover","url":"https://c/1.jpg","remoteUrl":"https://c/1.jpg"}]}}"#
+        let artist = try JSONDecoder().decode(Artist.self, from: Data(json.utf8))
+        #expect(artist.lastAlbum?.foreignAlbumId == "g")
+        #expect(artist.lastAlbum?.images.first?.coverType == .cover)
     }
 
     @Test func albumCoverChainKeepsLidarrFirst() throws {
