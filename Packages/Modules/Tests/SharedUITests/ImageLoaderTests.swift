@@ -119,9 +119,9 @@ import UIKit
     }
 
     @Test func deezerLookupWithNoArtFails() async {
-        let defaults = UserDefaults(suiteName: "art-\(UUID().uuidString)")!
-        defaults.set(false, forKey: ExternalArtResolver.enabledKey)
-        let art = ExternalArtResolver(session: StubURLProtocol.session(), defaults: defaults)
+        let suite = "art-\(UUID().uuidString)"
+        UserDefaults(suiteName: suite)!.set(false, forKey: ExternalArtResolver.enabledKey)
+        let art = ExternalArtResolver(session: StubURLProtocol.session(), defaults: UserDefaults(suiteName: suite)!)
         let deezer = ExternalArt.source(.artist("f0d1a1a6-0f0b-4a2b-9f5c-1c2d3e4f5a6b"))!
         let loader = ImageLoader(session: StubURLProtocol.session(), art: art)
         await #expect(throws: ImageLoadError.noArt) { try await loader.image(for: deezer, maxPixelSize: 300) }

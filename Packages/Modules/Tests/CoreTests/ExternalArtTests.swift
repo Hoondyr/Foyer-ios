@@ -65,11 +65,11 @@ private func mbReleases(_ links: [[String]]) -> Data {
 @Suite struct ExternalArtResolverTests {
     let mb = uniqueHost()
     let dz = uniqueHost()
-    let defaults = UserDefaults(suiteName: "art-\(UUID().uuidString)")!
+    let suite = "art-\(UUID().uuidString)"
 
     func resolver(gap: Duration = .zero) -> ExternalArtResolver {
         ExternalArtResolver(
-            session: StubURLProtocol.session(), defaults: defaults,
+            session: StubURLProtocol.session(), defaults: UserDefaults(suiteName: suite)!,
             musicBrainz: URL(string: "https://\(mb)/ws/2/")!, deezer: URL(string: "https://\(dz)/")!, gap: gap
         )
     }
@@ -124,7 +124,7 @@ private func mbReleases(_ links: [[String]]) -> Data {
 
     @Test func switchedOffSendsNothing() async throws {
         serveArtist()
-        defaults.set(false, forKey: ExternalArtResolver.enabledKey)
+        UserDefaults(suiteName: suite)!.set(false, forKey: ExternalArtResolver.enabledKey)
         #expect(try await resolver().resolve(.artist(artistMBID)) == nil)
         #expect(StubURLProtocol.requests(for: mb).isEmpty)
         #expect(StubURLProtocol.requests(for: dz).isEmpty)
