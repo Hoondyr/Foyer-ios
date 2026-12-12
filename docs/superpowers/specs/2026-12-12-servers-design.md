@@ -121,8 +121,27 @@ Kubernetes and Swarm environments, Edge agents, app templates, registries, users
 - **SSH Keys** (Settings): paste one, import a file, or **Generate Key** (Ed25519), which shows the public key with a Copy button for `authorized_keys`. Optional passphrase. Keys and passphrases live in the Keychain; hosts can share a key. *(Builder's call: Ed25519 and RSA keys accepted; password sign-in not offered.)*
 - **Host key:** checked on the first connect, shown as a fingerprint to accept, then remembered. A changed host key stops the connection with a red warning; the person can accept the new key from there.
 - **Terminal screen:** full screen, SwiftTerm, with a key bar above the keyboard (Esc, Ctrl, Tab, arrows, `|`, `~`, `/`, `-`), pinch to change the font size, copy and paste, and the screen sized to the phone and redrawn on rotation.
-- **Sessions:** a session stays open while you move around the app. iOS closes it soon after the app goes to the background; coming back shows "Disconnected" with **Reconnect**. *(Builder's call: one session per host.)*
-- Not in this phase: SFTP and file browsing, port forwarding, saved command snippets, Mosh. Snippets are noted for later.
+- **Sessions:** several sessions can be open at once (any hosts). A **floating terminal button** with the number of open sessions sits above the tab bar on every screen while any are open; it opens the session list. iOS closes connections soon after the app goes to the background; coming back shows "Disconnected" with **Reconnect**. *(From YOMO, the person, 2026-12-12.)*
+
+### Easy key setup (the person, 2026-12-12: "it just works")
+- The SSH Keys screen and a host's form offer **Copy Install Command**: one line to paste into the server once, which adds Foyer's public key to `~/.ssh/authorized_keys` with the right permissions. After that, connecting just works.
+
+### Server tools over SSH (from the person's YOMO screenshots, 2026-12-12)
+Reached from the machine screen when an SSH host is linked. Actions that need root run `sudo` in a temporary terminal so the password is typed there, never stored (as YOMO does).
+- **Systemd:** Services, Timers, Sockets and All; counts of active, failed, inactive and masked; system and user units; search and filter. A unit screen: state badges; Restart, Stop or Start, Reload, Enable or Disable, Mask or Unmask; **Journal Logs** (severity, time range, follow live); **Unit File and Drop-ins**; runtime details (state, boot state, PID, memory, started).
+- **System Logs:** System, SSH and Auth, Kernel; All, Warnings and up, Errors with counts; search lines or process; follow live.
+- **Cron Jobs:** the user's crontab, editable (add, edit, delete, with a schedule helper); the system cron read only; each job's schedule in words ("Every day at 03:00") and its next run; search.
+- **Authorized Keys:** the server's `authorized_keys` entries with type and fingerprint, which of Foyer's keys are installed; add one of Foyer's keys, remove an entry (asks first).
+- **tmux:** list sessions, create, attach in the terminal, rename, kill (asks first). Starting a session in tmux keeps work running after the phone disconnects.
+- **Snippets:** saved commands, grouped, for one host or all. Run in a terminal, or run and show the output in a sheet.
+
+### Proposed additions (my proposals, for the person to confirm)
+- **Processes:** a top-style list (CPU, memory, user, command) sorted and searchable, with Kill and Force Kill (asks first).
+- **Updates:** pending package updates (apt, dnf or pacman, detected), with Upgrade All run in a temporary terminal; a "Restart required" note.
+- **Power:** Reboot and Shut Down on the machine screen (ask first, `sudo` in a temporary terminal).
+- **Files (later, optional):** an SFTP file browser with a text editor for config and compose files. Large; offered as its own build after the rest.
+
+Not planned: port forwarding, Mosh, jump hosts, broadcast input to several terminals. They can be asked for later.
 
 ## Changes to the shared parts
 
@@ -162,7 +181,10 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 2. **S2: Portainer containers.** Containers list and screen, actions including Recreate, logs; Docker line on cards.
 3. **S3: Portainer stacks.** Stack list, editor, redeploy, create, delete; Git pull and redeploy.
 4. **S4: Portainer images, volumes and networks.**
-5. **S5: SSH.** Keys, host keys, the terminal; then the container console on the same terminal screen.
+5. **S5: SSH terminal.** Keys, install command, host keys, the terminal, several sessions with the floating button, and the container console on the same terminal screen.
+6. **S6: Server tools.** Systemd, System Logs, Cron Jobs, Authorized Keys, tmux (plus Processes, Updates and Power if confirmed).
+7. **S7: Snippets.**
+8. *(Optional)* **S8: Files** over SFTP.
 
 **Main is fast-forwarded after each build the person approves** (the person, 2026-12-12), so S1 lands in main before S2 is built on top. The branch keeps its name throughout.
 
