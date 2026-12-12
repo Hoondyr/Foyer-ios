@@ -44,15 +44,10 @@ jobs:
           echo "Using $DEST"
           echo "DEST=$DEST" >> "$GITHUB_ENV"
 
-      - name: Test Modules package
-        working-directory: Packages/Modules
-        run: |
-          set -o pipefail
-          xcodebuild test -scheme Modules-Package -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
-
       - name: Test multi-server loading in Release
         # The app ships optimised; these run the code that pairs servers with their items the
         # same way, since a Debug-only pass missed a mix-up between two servers (12b).
+        working-directory: Packages/Modules
         run: |
           set -o pipefail
           xcodebuild test -scheme Modules-Package -destination "$DEST" -configuration Release ENABLE_TESTABILITY=YES \
@@ -60,6 +55,12 @@ jobs:
             -only-testing:SharedUITests/TickedConnectionsTests \
             -only-testing:SonarrCoreTests/SeriesMultiServerTests \
             | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
+
+      - name: Test Modules package
+        working-directory: Packages/Modules
+        run: |
+          set -o pipefail
+          xcodebuild test -scheme Modules-Package -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
 
       - name: Test app
         run: |
