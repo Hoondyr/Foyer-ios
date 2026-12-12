@@ -193,6 +193,13 @@ import Testing
         ])
     }
 
+    @Test func backdropFallbackIsDeezerOnly() {
+        let artist = Artist(id: 3, artistName: "A", images: [], foreignArtistId: Self.artistMBID)
+        #expect(LidarrCovers.artistBackdrop(artist, connection: connection) == nil)
+        #expect(LidarrCovers.artistBackdropFallback(artist)?.url.absoluteString == "foyer-art://deezer/artist/\(Self.artistMBID)")
+        #expect(LidarrCovers.artistBackdropFallback(Artist(id: 4, artistName: "B", images: [])) == nil)
+    }
+
     @Test func albumCoverChainKeepsLidarrFirst() throws {
         let album = Album(id: 7, title: "B", artistId: 3, foreignAlbumId: Self.groupMBID, images: [
             MediaImage(coverType: .cover, url: "/MediaCover/Albums/7/cover.jpg", remoteUrl: URL(string: "https://r/c.jpg")),

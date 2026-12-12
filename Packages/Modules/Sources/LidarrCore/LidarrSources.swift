@@ -41,6 +41,11 @@ public enum LidarrCovers {
     public static func artistBackdrop(_ artist: Artist, connection: Connection) -> ImageSource? {
         CoverImages.source(artist.images, type: .fanart, connection: connection, version: .v1)
     }
+
+    /// For an artist Lidarr has no background for: the Deezer picture, shown blurred.
+    public static func artistBackdropFallback(_ artist: Artist) -> ImageSource? {
+        artist.foreignArtistId.flatMap { ExternalArt.source(.artist($0)) }
+    }
 }
 
 public struct LidarrCalendarSource: CalendarSource {

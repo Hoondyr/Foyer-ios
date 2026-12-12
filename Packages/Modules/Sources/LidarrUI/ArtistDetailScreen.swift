@@ -167,7 +167,7 @@ struct ArtistDetailScreen: View {
     private func header(_ artist: Artist) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ZStack(alignment: .bottomLeading) {
-                BackdropView(source: LidarrCovers.artistBackdrop(artist, connection: session.connection), height: 220)
+                backdrop(artist)
                     .overlay(LinearGradient(colors: [.black.opacity(0.2), .black.opacity(0.35), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom))
                 HStack(alignment: .bottom, spacing: 14) {
                     PosterView(source: LidarrCovers.artistPoster(artist, connection: session.connection), width: 96)
@@ -196,6 +196,17 @@ struct ArtistDetailScreen: View {
             }
         }
         .padding(.vertical, 8)
+    }
+
+    /// Lidarr's background, or else the artist's Deezer picture, blurred so a square photo can fill the header.
+    @ViewBuilder private func backdrop(_ artist: Artist) -> some View {
+        if let fanart = LidarrCovers.artistBackdrop(artist, connection: session.connection) {
+            BackdropView(source: fanart, height: 220)
+        } else {
+            BackdropView(source: LidarrCovers.artistBackdropFallback(artist), height: 220)
+                .blur(radius: 24, opaque: true)
+                .clipped()
+        }
     }
 
     private func facts(_ artist: Artist) -> String {
