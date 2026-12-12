@@ -201,7 +201,7 @@ public actor ExternalArtResolver {
         if let deezerID = ExternalArt.deezerID(in: links, kind: ref.kind), let found = try await deezerPicture(ref, id: deezerID) {
             return found
         }
-        // Artists only: Apple Music's public artist page, by the id MusicBrainz links (the person, 2026-12-12).
+        // Artists only: Apple Music's public artist page, by the id MusicBrainz links.
         guard case .artist = ref, let apple = ExternalArt.appleArtist(in: links) else { return nil }
         let page = URL(string: "\(apple.storefront)/artist/\(apple.id)", relativeTo: appleMusic)!.absoluteURL
         guard let html = try await getPage(page) else { return nil }
