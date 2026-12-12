@@ -11,6 +11,7 @@ var products: [Product] = [
     .library(name: "RadarrCore", targets: ["RadarrCore"]),
     .library(name: "LidarrCore", targets: ["LidarrCore"]),
     .library(name: "BazarrCore", targets: ["BazarrCore"]),
+    .library(name: "BeszelCore", targets: ["BeszelCore"]),
 ]
 
 var targets: [Target] = [
@@ -20,6 +21,7 @@ var targets: [Target] = [
     .target(name: "RadarrCore", dependencies: ["LibraryManagerCore"]),
     .target(name: "LidarrCore", dependencies: ["LibraryManagerCore"]),
     .target(name: "BazarrCore", dependencies: ["Core"]),
+    .target(name: "BeszelCore", dependencies: ["Core"]),
     // Shared test helpers (URL stubbing, fixtures). Not a product; only test targets use it.
     .target(name: "TestSupport", path: "Tests/TestSupport"),
     .testTarget(name: "CoreTests", dependencies: ["Core", "TestSupport"]),
@@ -28,6 +30,7 @@ var targets: [Target] = [
     .testTarget(name: "RadarrCoreTests", dependencies: ["RadarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "LidarrCoreTests", dependencies: ["LidarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "BazarrCoreTests", dependencies: ["BazarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
+    .testTarget(name: "BeszelCoreTests", dependencies: ["BeszelCore", "TestSupport"], resources: [.copy("Fixtures")]),
 ]
 
 #if !os(Linux)
@@ -38,6 +41,7 @@ products += [
     .library(name: "RadarrUI", targets: ["RadarrUI"]),
     .library(name: "LidarrUI", targets: ["LidarrUI"]),
     .library(name: "BazarrUI", targets: ["BazarrUI"]),
+    .library(name: "BeszelUI", targets: ["BeszelUI"]),
 ]
 targets += [
     .target(name: "SharedUI", dependencies: ["Core"]),
@@ -46,6 +50,7 @@ targets += [
     .target(name: "RadarrUI", dependencies: ["RadarrCore", "LibraryManagerUI"]),
     .target(name: "LidarrUI", dependencies: ["LidarrCore", "LibraryManagerUI"]),
     .target(name: "BazarrUI", dependencies: ["BazarrCore", "SharedUI"]),
+    .target(name: "BeszelUI", dependencies: ["BeszelCore", "SharedUI"]),
     .testTarget(name: "SharedUITests", dependencies: ["SharedUI", "TestSupport"]),
 ]
 #endif

@@ -48,6 +48,12 @@ public struct InstanceEditor: View {
     /// For an add-on kind (Bazarr): which server of each linked kind it serves.
     @State private var links: [String: UUID] = [:]
     @State private var linksReady = false
+    /// For an `.emailPassword` kind (Beszel): sign in with a password, or paste an API key.
+    @State private var usesPassword = true
+    @State private var email = ""
+    @State private var password = ""
+    /// The password saved for this server, kept when the field is left empty.
+    @State private var savedLogin: (email: String, password: String)?
 
     public init(mode: Mode) {
         self.mode = mode
@@ -64,10 +70,24 @@ public struct InstanceEditor: View {
     private var isEditing: Bool { mode.existing != nil }
     private var trimmedKey: String { apiKey.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// What to save and test with: the API key, or a `LoginSecret` for an email sign-in.
+    /// Empty when nothing new was typed (editing keeps the saved secret).
+    private var enteredSecret: String {
+        guard mode.kind.signIn == .emailPassword, usesPassword else { return trimmedKey }
+        let mail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !mail.isEmpty else { return "" }
+        if !password.isEmpty { return LoginSecret.password(email: mail, password: password).encoded() }
+        // A changed email with the saved password.
+        if let savedLogin, savedLogin.email != mail {
+            return LoginSecret.password(email: mail, password: savedLogin.password).encoded()
+        }
+        return ""
+    }
+
     private var fallback: ServerURL.OptionalAddress { ServerURL.optional(fallbackAddress) }
 
     private var canSave: Bool {
-        normalizedURL != nil && fallback != .invalid && !name.trimmingCharacters(in: .whitespaces).isEmpty && (isEditing || !trimmedKey.isEmpty)
+        normalizedURL != nil && fallback != .invalid && !name.trimmingCharacters(in: .whitespaces).isEmpty && (isEditing || !enteredSecret.isEmpty)
     }
 
     private var addressPrompt: String {
@@ -106,28 +126,11 @@ public struct InstanceEditor: View {
                     }
                 }
 
-                Section {
-                    HStack {
-                        Group {
-                            if revealKey {
-                                TextField("API Key", text: $apiKey)
-                            } else {
-                                SecureField("API Key", text: $apiKey)
-                            }
-                        }
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .fontDesign(.monospaced)
-                        Button(revealKey ? "Hide" : "Show", systemImage: revealKey ? "eye.slash" : "eye") {
-                            revealKey.toggle()
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonStyle(.borderless)
-                    }
-                } footer: {
-                    Text(isEditing
-                         ? "Leave empty to keep the saved key. Keys are stored in the Keychain."
-                         : "Find it in \(mode.kind.displayName) under Settings → General. Keys are stored in the Keychain.")
+                if mode.kind.signIn == .emailPassword {
+                    signInSection
+                }
+                if mode.kind.signIn == .apiKey || !usesPassword {
+                    apiKeySection
                 }
 
                 if !mode.kind.links.isEmpty {
@@ -156,7 +159,7 @@ public struct InstanceEditor: View {
                             }
                         }
                     }
-                    .disabled(normalizedURL == nil || test == .testing || (trimmedKey.isEmpty && !isEditing))
+                    .disabled(normalizedURL == nil || test == .testing || (enteredSecret.isEmpty && !isEditing))
                     if isEditing {
                         Toggle("Enabled", isOn: $isEnabled)
                     }
@@ -193,11 +196,81 @@ public struct InstanceEditor: View {
             .onChange(of: address) { test = .idle }
             .onChange(of: fallbackAddress) { fallbackTest = .idle; switchCheck = [] }
             .onChange(of: apiKey) { test = .idle; fallbackTest = .idle }
+            .onChange(of: email) { test = .idle; fallbackTest = .idle }
+            .onChange(of: password) { test = .idle; fallbackTest = .idle }
+            .onChange(of: usesPassword) { test = .idle; fallbackTest = .idle }
             .onAppear {
                 guard !linksReady else { return }
                 linksReady = true
+                if mode.kind.signIn == .emailPassword, let existing = mode.existing,
+                   let saved = try? environment.instances.apiKey(for: existing.id) {
+                    switch LoginSecret.decode(saved) {
+                    case let .password(mail, pass):
+                        usesPassword = true
+                        email = mail
+                        savedLogin = (mail, pass)
+                    case .token:
+                        usesPassword = false
+                    }
+                }
                 links = mode.existing.map { $0.links ?? [:] }
                     ?? InstanceLinks.defaults(for: mode.kind, among: environment.instances.instances)
+            }
+        }
+    }
+
+    @ViewBuilder private var apiKeySection: some View {
+        Section {
+            HStack {
+                Group {
+                    if revealKey {
+                        TextField("API Key", text: $apiKey)
+                    } else {
+                        SecureField("API Key", text: $apiKey)
+                    }
+                }
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .fontDesign(.monospaced)
+                Button(revealKey ? "Hide" : "Show", systemImage: revealKey ? "eye.slash" : "eye") {
+                    revealKey.toggle()
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+            }
+        } footer: {
+            if isEditing {
+                Text("Leave empty to keep the saved key. Keys are stored in the Keychain.")
+            } else if mode.kind.signIn == .emailPassword {
+                Text("Create one in \(mode.kind.displayName) under Settings → API Keys, on versions that have them. Keys are stored in the Keychain.")
+            } else {
+                Text("Find it in \(mode.kind.displayName) under Settings → General. Keys are stored in the Keychain.")
+            }
+        }
+    }
+
+    /// Email and password, or a switch to an API key (Beszel).
+    @ViewBuilder private var signInSection: some View {
+        Section {
+            Picker("Sign In With", selection: $usesPassword) {
+                Text("Password").tag(true)
+                Text("API Key").tag(false)
+            }
+            .pickerStyle(.segmented)
+            if usesPassword {
+                TextField("Email", text: $email)
+                    .keyboardType(.emailAddress)
+                    .textContentType(.username)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                SecureField("Password", text: $password)
+                    .textContentType(.password)
+            }
+        } footer: {
+            if usesPassword {
+                Text(savedLogin != nil
+                     ? "Leave the password empty to keep the saved one. It's stored in the Keychain and only sent to sign in."
+                     : "Your \(mode.kind.displayName) login. The password is stored in the Keychain and only sent to sign in.")
             }
         }
     }
@@ -254,8 +327,8 @@ public struct InstanceEditor: View {
     private func runTest() async {
         guard let url = normalizedURL, let module = environment.registry.module(for: mode.kind.id) else { return }
         let key: String
-        if !trimmedKey.isEmpty {
-            key = trimmedKey
+        if !enteredSecret.isEmpty {
+            key = enteredSecret
         } else if let existing = mode.existing, let saved = try? environment.instances.apiKey(for: existing.id) {
             key = saved
         } else {
@@ -302,17 +375,19 @@ public struct InstanceEditor: View {
                 instance.fallbackURL = fallbackURL
                 instance.isEnabled = isEnabled
                 if !mode.kind.links.isEmpty { instance.links = links }
-                try environment.instances.update(instance, apiKey: trimmedKey.isEmpty ? nil : trimmedKey)
+                try environment.instances.update(instance, apiKey: enteredSecret.isEmpty ? nil : enteredSecret)
             } else {
                 let instance = ServiceInstance(
                     kindID: mode.kind.id, name: trimmedName, baseURL: url, fallbackURL: fallbackURL,
                     links: mode.kind.links.isEmpty ? nil : links
                 )
-                try environment.instances.add(instance, apiKey: trimmedKey)
+                try environment.instances.add(instance, apiKey: enteredSecret)
             }
             dismiss()
         } catch {
-            saveError = "The API key couldn't be saved to the Keychain."
+            saveError = mode.kind.signIn == .emailPassword && usesPassword
+                ? "The login couldn't be saved to the Keychain."
+                : "The API key couldn't be saved to the Keychain."
         }
     }
 }

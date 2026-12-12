@@ -8,11 +8,13 @@ struct RootView: View {
     @State private var tab = "library"
     /// Bumped when Library is tapped while already shown, so its section goes back to the list.
     @State private var libraryReselects = 0
+    @State private var serversReselects = 0
 
     /// Notices a tap on the tab that's already shown (the setter gets the same value).
     private var selection: Binding<String> {
         Binding(get: { tab }, set: { new in
             if new == tab, new == "library" { libraryReselects += 1 }
+            if new == tab, new == "servers" { serversReselects += 1 }
             tab = new
         })
     }
@@ -30,6 +32,10 @@ struct RootView: View {
                 NavigationStack { ActivityScreen(downloadingCount: $downloading) }
             }
             .badge(downloading)
+            Tab("Servers", systemImage: "server.rack", value: "servers") {
+                ServersScreen()
+                    .environment(\.serversPopToRoot, serversReselects)
+            }
             Tab("Settings", systemImage: "gearshape", value: "settings") {
                 NavigationStack { SettingsScreen() }
             }

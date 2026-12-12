@@ -24,6 +24,16 @@ actor FakeMachineSource: MachineSource {
     var isHeld: Bool { held != nil }
 }
 
+/// Waits up to two seconds for `condition`, so a broken model fails the test instead of hanging it.
+func waitUntil(_ condition: () async -> Bool) async -> Bool {
+    let deadline = ContinuousClock.now + .seconds(2)
+    while ContinuousClock.now < deadline {
+        if await condition() { return true }
+        try? await Task.sleep(for: .milliseconds(5))
+    }
+    return false
+}
+
 private func machine(_ name: String, _ status: MachineStatus, server: ServerTag) -> MachineSummary {
     MachineSummary(id: MachineID(server: server.id, key: name), name: name, status: status, kindID: "beszel", serverName: server.name)
 }
@@ -68,9 +78,10 @@ private func machine(_ name: String, _ status: MachineStatus, server: ServerTag)
         let b = FakeMachineSource(.success([machine("nas", .up, server: hubB)]))
         let model = MachinesModel(sources: [(hubA, a), (hubB, b)])
         let load = Task { await model.load() }
-        while await !a.isHeld { await Task.yield() }
+        let held = await waitUntil { await a.isHeld }
         await a.release()
         await load.value
+        #expect(held)
         #expect(model.failures.map(\.server) == [hubA])
         #expect(model.machines.value?.map(\.serverName) == ["Hub B"])
     }
@@ -96,7 +107,8 @@ private func machine(_ name: String, _ status: MachineStatus, server: ServerTag)
         await a.set(.success([machine("nas", .down, server: hubA)]))
         await a.hold()
         let refresh = Task { await model.load() }
-        while await !a.isHeld { await Task.yield() }
+        let held = await waitUntil { await a.isHeld }
+        #expect(held)
         #expect(model.machines.value?.first?.status == .up)
         await a.release()
         await refresh.value

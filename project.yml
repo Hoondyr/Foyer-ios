@@ -30,6 +30,8 @@ targets:
         product: LidarrUI
       - package: Modules
         product: BazarrUI
+      - package: Modules
+        product: BeszelUI
     info:
       path: App/Info.plist
       properties:

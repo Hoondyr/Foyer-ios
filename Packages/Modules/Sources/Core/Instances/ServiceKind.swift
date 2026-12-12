@@ -16,11 +16,13 @@ public struct ServiceKind: Hashable, Sendable, Identifiable {
     public let probe: ProbeRule
     /// How its servers sign in; the server form shows the matching fields.
     public let signIn: SignIn
+    /// A machine's page in the web UI, with `{id}` for the machine's key (Beszel: "system/{id}").
+    public let machineLink: String?
 
     public init(
         id: String, displayName: String, systemImage: String, defaultPort: Int?,
         webLinks: [WebLink] = [], links: [String] = [], probePrefix: String = "",
-        signIn: SignIn = .apiKey, probe: ProbeRule? = nil
+        signIn: SignIn = .apiKey, probe: ProbeRule? = nil, machineLink: String? = nil
     ) {
         self.id = id
         self.displayName = displayName
@@ -31,5 +33,6 @@ public struct ServiceKind: Hashable, Sendable, Identifiable {
         self.probePrefix = probePrefix
         self.probe = probe ?? .arrPing(prefix: probePrefix)
         self.signIn = signIn
+        self.machineLink = machineLink
     }
 }
