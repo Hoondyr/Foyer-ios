@@ -400,4 +400,5 @@ These record what was actually built or agreed after the design above. Where the
 **Bazarr (step 14, the person, 2026-12-12)**
 - Movies: a Subtitles card directly below the Files card, same card style.
 - Series: subtitle tags on episode rows (red X for a missing wanted language) with a long-press Subtitles sheet, plus a Subtitles screen from the ⋯ menu (whole series) and a season's long-press menu (that season).
+- The series Subtitles screen starts with the series' on/off switch (Bazarr's language profile; None = off, since Bazarr has no monitor flag of its own) and Search All Missing (the person, 2026-12-12).
 - Spec: `docs/superpowers/specs/2026-12-12-bazarr-design.md`. Branch `feat/bazarr`.

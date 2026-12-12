@@ -78,6 +78,7 @@ struct SeriesSubtitlesScreen: View {
                      emptyTitle: "No Episodes in Bazarr", emptySystemImage: "captions.bubble",
                      retry: { await model.load() }) { _ in
             List {
+                controls
                 ForEach(seasons, id: \.self) { number in
                     Section(number == 0 ? "Specials" : "Season \(number)") {
                         ForEach(model.episodes(inSeason: number)) { episode in
@@ -91,19 +92,55 @@ struct SeriesSubtitlesScreen: View {
         .refreshable { await model.load() }
         .navigationTitle(season.map { $0 == 0 ? "Specials Subtitles" : "Season \($0) Subtitles" } ?? "Subtitles")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            let missing = model.missingCount(inSeason: season)
-            if missing > 0 {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Search Missing", systemImage: "magnifyingglass") { searchAll() }
-                }
-            }
-        }
         .sheet(item: $sheet) { request in
             EpisodeSubtitlesSheet(model: model, episodeID: request.id, title: request.title)
         }
         .task {
             if case .idle = model.episodes { await model.load() }
+        }
+    }
+
+    /// The series' on/off switch (its language profile) and Search All, above the episodes.
+    @ViewBuilder private var controls: some View {
+        let missing = model.missingCount(inSeason: season)
+        let wholeSeries = season == nil
+        Section {
+            if wholeSeries, model.profileKnown, !model.profiles.isEmpty {
+                Picker("Language Profile", selection: Binding(get: { model.profileID }, set: { setProfile($0) })) {
+                    Text("None").tag(Int?.none)
+                    ForEach(model.profiles) { profile in
+                        Text(profile.name).tag(Int?.some(profile.id))
+                    }
+                    if let id = model.profileID, !model.profiles.contains(where: { $0.id == id }) {
+                        Text("Profile \(id)").tag(Int?.some(id))
+                    }
+                }
+            }
+            Button {
+                searchAll()
+            } label: {
+                LabeledContent {
+                    Text(missing == 0 ? "None missing" : "\(missing) missing")
+                } label: {
+                    Label(wholeSeries ? "Search All Missing" : "Search Season Missing", systemImage: "magnifyingglass")
+                }
+            }
+            .disabled(missing == 0 || (wholeSeries && model.profileKnown && model.profileID == nil))
+        } footer: {
+            if wholeSeries, model.profileKnown {
+                Text(model.profileID == nil
+                     ? "Subtitles are off for this series: Bazarr won't look for any. Pick a profile to turn them on."
+                     : "Bazarr looks for the profile's languages. None turns subtitles off for this series.")
+            }
+        }
+    }
+
+    private func setProfile(_ id: Int?) {
+        let name = id.flatMap { id in model.profiles.first { $0.id == id }?.name } ?? "None"
+        Task {
+            await feedback.run("Changing language profile…", success: "Language profile: \(name)") { () async throws(APIError) in
+                try await model.setProfile(id)
+            }
         }
     }
 

@@ -46,14 +46,29 @@ public final class SeriesSubtitlesModel {
             episodes = .loaded(try await client.episodes(seriesID: seriesID))
         } catch .cancelled {
             episodes = .restoring(previous)
+            return
         } catch {
             episodes = .failed(error, previous: previous)
+            return
         }
+        await loadProfile()
+    }
+
+    /// Best effort: without an answer the picker stays hidden, the episodes still show.
+    private func loadProfile() async {
+        do throws(APIError) {
+            profileID = try await client.seriesProfileID(seriesID: seriesID)
+            profileKnown = true
+        } catch {}
+        if profiles.isEmpty, let list = try? await client.profiles() { profiles = list }
     }
 
     /// Sets the series' language profile and reloads, since Bazarr recounts what's missing.
     public func setProfile(_ id: Int?) async throws(APIError) {
-        // RED stub
+        // The client sets a profile on the episode's series; the episode id isn't used.
+        try await client.setProfile(id, for: .episode(seriesID: seriesID, episodeID: 0))
+        profileID = id
+        try await refresh()
     }
 
     /// Have-tags first, then missing ones, each text once. Empty when Bazarr didn't answer.
