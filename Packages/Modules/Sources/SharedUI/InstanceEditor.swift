@@ -45,6 +45,9 @@ public struct InstanceEditor: View {
     /// What the automatic address check saw for each URL, so a failing switch can be explained.
     @State private var switchCheck: [String] = []
     @State private var saveError: String?
+    /// For an add-on kind (Bazarr): which server of each linked kind it serves.
+    @State private var links: [String: UUID] = [:]
+    @State private var linksReady = false
 
     public init(mode: Mode) {
         self.mode = mode
@@ -127,6 +130,10 @@ public struct InstanceEditor: View {
                          : "Find it in \(mode.kind.displayName) under Settings → General. Keys are stored in the Keychain.")
                 }
 
+                if !mode.kind.links.isEmpty {
+                    linkSection
+                }
+
                 Section {
                     Button {
                         Task { await runTest() }
@@ -182,6 +189,31 @@ public struct InstanceEditor: View {
             .onChange(of: address) { test = .idle }
             .onChange(of: fallbackAddress) { fallbackTest = .idle; switchCheck = [] }
             .onChange(of: apiKey) { test = .idle; fallbackTest = .idle }
+            .onAppear {
+                guard !linksReady else { return }
+                linksReady = true
+                links = mode.existing.map { $0.links ?? [:] }
+                    ?? InstanceLinks.defaults(for: mode.kind, among: environment.instances.instances)
+            }
+        }
+    }
+
+    /// One picker per linked kind: "Sonarr Server", "Radarr Server", each with None.
+    @ViewBuilder private var linkSection: some View {
+        Section {
+            ForEach(mode.kind.links, id: \.self) { kindID in
+                let kindName = environment.registry.module(for: kindID)?.kind.displayName ?? kindID.capitalized
+                Picker("\(kindName) Server", selection: Binding(get: { links[kindID] }, set: { links[kindID] = $0 })) {
+                    Text("None").tag(UUID?.none)
+                    ForEach(environment.instances.instances(ofKind: kindID)) { server in
+                        Text(server.name).tag(UUID?.some(server.id))
+                    }
+                }
+            }
+        } header: {
+            Text("Linked Servers")
+        } footer: {
+            Text("\(mode.kind.displayName) shows its parts on these servers' screens.")
         }
     }
 
@@ -233,8 +265,9 @@ public struct InstanceEditor: View {
             // First, the same /ping check with the same time limits the app uses to pick an
             // address, before the full test warms up the connection.
             let prober = HTTPProber()
-            async let home = prober.check(url, timeout: .seconds(2))
-            async let away = prober.check(fallbackURL, timeout: .seconds(8))
+            let prefix = mode.kind.probePrefix
+            async let home = prober.check(prefix.isEmpty ? url : url.appending(path: prefix), timeout: .seconds(2))
+            async let away = prober.check(prefix.isEmpty ? fallbackURL : fallbackURL.appending(path: prefix), timeout: .seconds(8))
             let (homeResult, awayResult) = await (home, away)
             switchCheck = ["Address: \(homeResult.detail)", "Fallback: \(awayResult.detail)"]
             test = await Self.check(url, key: key, module: module, context: environment.context)
@@ -264,9 +297,13 @@ public struct InstanceEditor: View {
                 instance.baseURL = url
                 instance.fallbackURL = fallbackURL
                 instance.isEnabled = isEnabled
+                if !mode.kind.links.isEmpty { instance.links = links }
                 try environment.instances.update(instance, apiKey: trimmedKey.isEmpty ? nil : trimmedKey)
             } else {
-                let instance = ServiceInstance(kindID: mode.kind.id, name: trimmedName, baseURL: url, fallbackURL: fallbackURL)
+                let instance = ServiceInstance(
+                    kindID: mode.kind.id, name: trimmedName, baseURL: url, fallbackURL: fallbackURL,
+                    links: mode.kind.links.isEmpty ? nil : links
+                )
                 try environment.instances.add(instance, apiKey: trimmedKey)
             }
             dismiss()

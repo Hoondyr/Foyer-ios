@@ -46,6 +46,19 @@ public protocol ServiceModule {
         for item: ActivityItem, instance: ServiceInstance, context: ServiceContext,
         onImported: @escaping @MainActor () -> Void
     ) -> AnyView?
+
+    // Add-on hooks: a server linked to another kind's server (Bazarr → Sonarr, Radarr) adds
+    // parts to that kind's screens. `instance` is the add-on's own server, not the host.
+    /// A section for a movie's detail screen, placed below Files.
+    func movieSection(movieID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView?
+    /// Parts for one series' screen.
+    func seriesAddOn(seriesID: Int, instance: ServiceInstance, context: ServiceContext) -> (any SeriesAddOn)?
+    /// Lists next to Missing in the host's Library section. `destination` is the host's own
+    /// detail screen for an item, so a row can open it without knowing the host's routes.
+    func extraLists(
+        instance: ServiceInstance, hostKind: String, context: ServiceContext,
+        destination: @escaping @MainActor (MediaRef) -> AnyView
+    ) -> [ExtraList]
 }
 
 extension ServiceModule {
@@ -57,6 +70,15 @@ extension ServiceModule {
         for item: ActivityItem, instance: ServiceInstance, context: ServiceContext,
         onImported: @escaping @MainActor () -> Void
     ) -> AnyView? { nil }
+
+    public func movieSection(movieID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
+
+    public func seriesAddOn(seriesID: Int, instance: ServiceInstance, context: ServiceContext) -> (any SeriesAddOn)? { nil }
+
+    public func extraLists(
+        instance: ServiceInstance, hostKind: String, context: ServiceContext,
+        destination: @escaping @MainActor (MediaRef) -> AnyView
+    ) -> [ExtraList] { [] }
 }
 
 /// What a library tab reloads on: the chosen instance and the store's revision, so a new
