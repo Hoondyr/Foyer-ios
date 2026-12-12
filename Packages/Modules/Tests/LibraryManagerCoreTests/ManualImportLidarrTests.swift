@@ -85,7 +85,7 @@ import TestSupport
         var second = ManualImportModel(kind: .artist, files: [noRelease])
         second.selectAll()
         #expect(!second.canImport)
-        #expect(second.blockReason == "Pick tracks for 1 file")
+        #expect(second.blockReason == "Waiting for Lidarr to match 1 file")
     }
 
     @Test func recheckFillsAlbumReleaseAndTracks() throws {
