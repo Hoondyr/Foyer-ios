@@ -26,6 +26,7 @@ struct LazyBazarrClient: BazarrServicing {
     func download(_ result: BazarrProviderResult, for item: BazarrItem) async throws(APIError) { try await client().download(result, for: item) }
     func delete(_ subtitle: BazarrSubtitle, of item: BazarrItem) async throws(APIError) { try await client().delete(subtitle, of: item) }
     func sync(_ subtitle: BazarrSubtitle, of item: BazarrItem) async throws(APIError) { try await client().sync(subtitle, of: item) }
+    func busyJobs() async throws(APIError) -> Int { try await client().busyJobs() }
     func profiles() async throws(APIError) -> [BazarrProfile] { try await client().profiles() }
     func setProfile(_ id: Int?, for item: BazarrItem) async throws(APIError) { try await client().setProfile(id, for: item) }
     func wantedEpisodes(start: Int, length: Int) async throws(APIError) -> BazarrPage<BazarrWantedEpisode> { try await client().wantedEpisodes(start: start, length: length) }
@@ -33,13 +34,16 @@ struct LazyBazarrClient: BazarrServicing {
 }
 
 extension FeedbackCenter {
-    /// A search whose result is checked after a reload: an X when nothing was found.
-    /// Bazarr answers only when a search is done; when that takes longer than the timeout the
-    /// search goes on in Bazarr, so it says so instead of showing a failure.
-    func subtitleSearch(_ working: String, notFound: String, success: String, _ search: () async throws(APIError) -> Bool) async {
+    /// A search Bazarr queues: a tick when the subtitles arrived, an X when Bazarr finished
+    /// without finding them, and a short neutral note when it's still busy.
+    func subtitleSearch(_ working: String, notFound: String, success: String, _ search: () async throws(APIError) -> SearchOutcome) async {
         begin(working)
         do throws(APIError) {
-            if try await search() { succeed(success) } else { fail(notFound) }
+            switch try await search() {
+            case .found: succeed(success)
+            case .notFound: fail(notFound)
+            case .stillSearching: stillSearching()
+            }
         } catch .cancelled {
             dismiss()
         } catch .timedOut {

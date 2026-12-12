@@ -23,10 +23,17 @@ public final class SubtitleCardModel {
 
     @ObservationIgnored public let item: BazarrItem
     @ObservationIgnored private let client: any BazarrServicing
+    @ObservationIgnored private let polls: Int
+    @ObservationIgnored private let pause: @Sendable (Int) async -> Void
 
-    public init(item: BazarrItem, client: any BazarrServicing) {
+    public init(
+        item: BazarrItem, client: any BazarrServicing,
+        polls: Int = SearchSettle.delays.count, pause: @escaping @Sendable (Int) async -> Void = SearchSettle.sleep
+    ) {
         self.item = item
         self.client = client
+        self.polls = polls
+        self.pause = pause
     }
 
     public func load() async {
@@ -47,18 +54,19 @@ public final class SubtitleCardModel {
         if let list = try? await client.profiles() { profiles = list }
     }
 
-    /// Searches one language and reloads. True when it's no longer missing.
-    public func search(_ language: BazarrLanguage) async throws(APIError) -> Bool {
+    /// Searches one language, then follows Bazarr's queued search until the language arrives,
+    /// the queue empties, or the app stops waiting.
+    public func search(_ language: BazarrLanguage) async throws(APIError) -> SearchOutcome {
         try await client.search(item, language: language)
         try await reload()
-        return content.value?.state?.missing.contains(language) == false
+        return .stillSearching // RED stub
     }
 
-    /// Searches every missing language and reloads. Returns how many are still missing.
-    public func searchMissing() async throws(APIError) -> Int {
+    /// Searches every missing language and follows it the same way. Found when at least one arrived.
+    public func searchMissing() async throws(APIError) -> SearchOutcome {
         try await client.searchMissing(item)
         try await reload()
-        return content.value?.state?.missing.count ?? 0
+        return .stillSearching // RED stub
     }
 
     public func delete(_ subtitle: BazarrSubtitle) async throws(APIError) {

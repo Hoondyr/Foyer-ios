@@ -7,7 +7,7 @@ import Testing
 @Suite struct SubtitleCardModelTests {
     let fake = FakeBazarr()
 
-    func card(_ item: BazarrItem = .movie(radarrID: 7)) -> SubtitleCardModel { SubtitleCardModel(item: item, client: fake) }
+    func card(_ item: BazarrItem = .movie(radarrID: 7)) -> SubtitleCardModel { SubtitleCardModel(item: item, client: fake, polls: 3, pause: { _ in }) }
 
     func movie(have: [BazarrSubtitle] = [englishFile], missing: [BazarrLanguage] = [frenchForced], profile: Int? = 2) -> BazarrSubtitleState {
         BazarrSubtitleState(subtitles: have, missing: missing, profileID: profile)
@@ -78,7 +78,7 @@ import Testing
         await fake.set(findable: ["fr"])
         let model = card()
         await model.load()
-        #expect(try await model.search(frenchForced))
+        #expect(try await model.search(frenchForced) == .found)
         #expect(model.content.value?.state?.missing.isEmpty == true)
         #expect(await fake.calls.contains("search/movie(radarrID: 7)/FR F"))
     }
@@ -87,7 +87,7 @@ import Testing
         await fake.set(movie: movie())
         let model = card()
         await model.load()
-        #expect(try await model.search(frenchForced) == false)
+        #expect(try await model.search(frenchForced) == .notFound)
     }
 
     @Test func searchMissingReturnsStillMissing() async throws {
@@ -95,7 +95,25 @@ import Testing
         await fake.set(findable: ["en"])
         let model = card()
         await model.load()
-        #expect(try await model.searchMissing() == 1)
+        #expect(try await model.searchMissing() == .found)
+        #expect(model.content.value?.state?.missing == [frenchForced])
+    }
+
+    @Test func busyQueueGivesUpAsStillSearching() async throws {
+        await fake.set(movie: movie())
+        await fake.set(busy: 1)
+        let model = card()
+        await model.load()
+        #expect(try await model.search(frenchForced) == .stillSearching)
+        // Polled the item each time, without blocking on the queue.
+        #expect(await fake.calls.filter { $0 == "movie/7" }.count == 4)
+    }
+
+    @Test func searchMissingNothingFoundIsNotFound() async throws {
+        await fake.set(movie: movie())
+        let model = card()
+        await model.load()
+        #expect(try await model.searchMissing() == .notFound)
     }
 
     @Test func deleteReloads() async throws {

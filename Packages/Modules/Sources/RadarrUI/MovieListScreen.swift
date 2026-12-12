@@ -19,6 +19,7 @@ struct MovieListScreen: View {
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(AppEnvironment.self) private var environment
+    @State private var listChoice: ListChoice?
     @State private var addTarget: RadarrSession?
     @State private var justAdded: MovieRoute?
     @State private var bulkSheet: MovieBulkSheet?
@@ -106,8 +107,15 @@ struct MovieListScreen: View {
             await model.load()
         }
         .navigationTitle("Movies")
-        .navigationDestination(for: ExtraListRoute.self) { route in
-            extraLists.first { $0.id == route.id }?.content
+        // The Lists menu uses buttons and this destination: a NavigationLink inside a toolbar
+        // menu doesn't always push.
+        .navigationDestination(item: $listChoice) { choice in
+            switch choice {
+            case .missing:
+                MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
+            case let .extra(id):
+                extraLists.first { $0.id == id }?.content
+            }
         }
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
@@ -145,13 +153,9 @@ struct MovieListScreen: View {
                 } else {
                     // Missing plus lists from add-ons (Bazarr's Missing Subtitles).
                     Menu("Lists", systemImage: "exclamationmark.magnifyingglass") {
-                        NavigationLink(value: MissingRoute()) {
-                            Label("Missing", systemImage: "exclamationmark.magnifyingglass")
-                        }
+                        Button("Missing", systemImage: "exclamationmark.magnifyingglass") { listChoice = .missing }
                         ForEach(lists) { list in
-                            NavigationLink(value: ExtraListRoute(id: list.id)) {
-                                Label(list.title, systemImage: list.systemImage)
-                            }
+                            Button(list.title, systemImage: list.systemImage) { listChoice = .extra(list.id) }
                         }
                     }
                 }
@@ -510,4 +514,10 @@ extension MovieFileState {
 enum MovieBulkSheet: String, Identifiable {
     case profile, rootFolder, availability, tags, delete
     var id: String { rawValue }
+}
+
+/// A pick in the Lists menu: Missing, or an add-on's list by id.
+private enum ListChoice: Hashable {
+    case missing
+    case extra(String)
 }

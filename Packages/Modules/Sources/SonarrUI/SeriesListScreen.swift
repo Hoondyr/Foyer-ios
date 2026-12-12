@@ -19,6 +19,7 @@ struct SeriesListScreen: View {
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(AppEnvironment.self) private var environment
+    @State private var listChoice: ListChoice?
     @State private var addTarget: SonarrSession?
     @State private var justAdded: SeriesRoute?
     @State private var bulkSheet: SeriesBulkSheet?
@@ -106,8 +107,15 @@ struct SeriesListScreen: View {
             await model.load()
         }
         .navigationTitle("Series")
-        .navigationDestination(for: ExtraListRoute.self) { route in
-            extraLists.first { $0.id == route.id }?.content
+        // The Lists menu uses buttons and this destination: a NavigationLink inside a toolbar
+        // menu doesn't always push.
+        .navigationDestination(item: $listChoice) { choice in
+            switch choice {
+            case .missing:
+                MissingEpisodesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
+            case let .extra(id):
+                extraLists.first { $0.id == id }?.content
+            }
         }
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingEpisodesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
@@ -145,13 +153,9 @@ struct SeriesListScreen: View {
                 } else {
                     // Missing plus lists from add-ons (Bazarr's Missing Subtitles).
                     Menu("Lists", systemImage: "exclamationmark.magnifyingglass") {
-                        NavigationLink(value: MissingRoute()) {
-                            Label("Missing", systemImage: "exclamationmark.magnifyingglass")
-                        }
+                        Button("Missing", systemImage: "exclamationmark.magnifyingglass") { listChoice = .missing }
                         ForEach(lists) { list in
-                            NavigationLink(value: ExtraListRoute(id: list.id)) {
-                                Label(list.title, systemImage: list.systemImage)
-                            }
+                            Button(list.title, systemImage: list.systemImage) { listChoice = .extra(list.id) }
                         }
                     }
                 }
@@ -525,4 +529,10 @@ extension SeriesProgressKind {
 enum SeriesBulkSheet: String, Identifiable {
     case profile, rootFolder, seriesType, tags, delete
     var id: String { rawValue }
+}
+
+/// A pick in the Lists menu: Missing, or an add-on's list by id.
+private enum ListChoice: Hashable {
+    case missing
+    case extra(String)
 }

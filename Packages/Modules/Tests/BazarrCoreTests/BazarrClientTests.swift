@@ -219,6 +219,17 @@ import FoundationNetworking
         #expect(BazarrClient.providersEndpoint(.movie(radarrID: 7)).timeout == 300)
     }
 
+    @Test func busyJobsCountsPendingAndRunning() async throws {
+        StubURLProtocol.register(host: host) { request in
+            let query = request.url?.query ?? ""
+            let body = query.contains("status=pending") ? #"{"data": [{"job_id": 1, "status": "pending"}]}"#
+                : query.contains("status=running") ? #"{"data": [{"job_id": 2, "status": "running"}, {"job_id": 3, "status": "running"}]}"#
+                : #"{"data": []}"#
+            return .response(status: 200, body: Data(body.utf8))
+        }
+        #expect(try await client.busyJobs() == 3)
+    }
+
     @Test func badKeyIsUnauthorized() async {
         StubURLProtocol.route(host: host, ["GET /bazarr/api/movies": .response(status: 401, body: Data())])
         await #expect(throws: APIError.unauthorized) { try await client.movie(radarrID: 7) }

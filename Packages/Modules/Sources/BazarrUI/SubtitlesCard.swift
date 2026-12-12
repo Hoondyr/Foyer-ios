@@ -27,24 +27,30 @@ struct SubtitlesCard: View {
         Section {
             rows
         } header: {
-            HStack {
-                Text("Subtitles")
-                Spacer()
-                if let state = model.content.value?.state {
-                    HStack(spacing: 14) {
-                        if !state.missing.isEmpty {
-                            Button("Search", systemImage: "magnifyingglass") { searchMissing(state) }
-                        }
-                        Button("Manual Search", systemImage: "list.bullet.rectangle") { manualSearch = true }
-                    }
-                    .labelStyle(.iconOnly)
-                    .font(.footnote)
-                    .textCase(nil)
-                }
-            }
+            header
         } footer: {
             if let profileNote, model.content.value?.state != nil {
                 Text(profileNote)
+            }
+        }
+    }
+
+    /// The header carries the card's load and its sheet: modifiers on a Section in a List
+    /// would apply to each row.
+    private var header: some View {
+        HStack {
+            Text("Subtitles")
+            Spacer()
+            if let state = model.content.value?.state {
+                HStack(spacing: 14) {
+                    if !state.missing.isEmpty {
+                        Button("Search", systemImage: "magnifyingglass") { searchMissing(state) }
+                    }
+                    Button("Manual Search", systemImage: "list.bullet.rectangle") { manualSearch = true }
+                }
+                .labelStyle(.iconOnly)
+                .font(.footnote)
+                .textCase(nil)
             }
         }
         .task {
@@ -154,26 +160,25 @@ struct SubtitlesCard: View {
                 "Searching for \(language.name) subtitles…",
                 notFound: "No \(language.name) subtitles found",
                 success: "Downloaded \(language.name) subtitles"
-            ) { () async throws(APIError) -> Bool in try await model.search(language) }
+            ) { () async throws(APIError) -> SearchOutcome in try await model.search(language) }
             onChange()
         }
     }
 
     private func searchMissing(_ state: BazarrSubtitleState) {
-        let before = state.missing.count
         Task {
             await feedback.subtitleSearch(
                 "Searching for missing subtitles…",
                 notFound: "No subtitles found",
                 success: "Downloaded missing subtitles"
-            ) { () async throws(APIError) -> Bool in try await model.searchMissing() < before }
+            ) { () async throws(APIError) -> SearchOutcome in try await model.searchMissing() }
             onChange()
         }
     }
 
     private func sync(_ subtitle: BazarrSubtitle) {
         Task {
-            await feedback.run("Syncing \(subtitle.name) subtitles…", success: "Synced \(subtitle.name) subtitles") { () async throws(APIError) in
+            await feedback.run("Asking Bazarr to sync…", success: "Bazarr is syncing \(subtitle.name) subtitles") { () async throws(APIError) in
                 try await model.sync(subtitle)
             }
         }

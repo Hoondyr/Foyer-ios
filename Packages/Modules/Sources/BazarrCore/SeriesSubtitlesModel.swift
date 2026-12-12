@@ -21,10 +21,17 @@ public final class SeriesSubtitlesModel {
 
     @ObservationIgnored public let seriesID: Int
     @ObservationIgnored public let client: any BazarrServicing
+    @ObservationIgnored private let polls: Int
+    @ObservationIgnored private let pause: @Sendable (Int) async -> Void
 
-    public init(seriesID: Int, client: any BazarrServicing) {
+    public init(
+        seriesID: Int, client: any BazarrServicing,
+        polls: Int = SearchSettle.delays.count, pause: @escaping @Sendable (Int) async -> Void = SearchSettle.sleep
+    ) {
         self.seriesID = seriesID
         self.client = client
+        self.polls = polls
+        self.pause = pause
     }
 
     public func load() async {
@@ -61,7 +68,7 @@ public final class SeriesSubtitlesModel {
     }
 
     /// Whole series (nil) uses Bazarr's series search; a season searches each episode with gaps.
-    public func searchMissing(season: Int?) async throws(APIError) {
+    public func searchMissing(season: Int?) async throws(APIError) -> SearchOutcome {
         if let season {
             for episode in episodes(inSeason: season) where !episode.state.missing.isEmpty {
                 try await client.searchMissing(.episode(seriesID: seriesID, episodeID: episode.id))
@@ -70,10 +77,12 @@ public final class SeriesSubtitlesModel {
             try await client.searchMissing(seriesID: seriesID)
         }
         await load()
+        return .stillSearching // RED stub
     }
 
-    public func searchMissing(episodeID: Int) async throws(APIError) {
+    public func searchMissing(episodeID: Int) async throws(APIError) -> SearchOutcome {
         try await client.searchMissing(.episode(seriesID: seriesID, episodeID: episodeID))
         await load()
+        return .stillSearching // RED stub
     }
 }

@@ -95,7 +95,7 @@ struct SeriesSubtitlesScreen: View {
             let missing = model.missingCount(inSeason: season)
             if missing > 0 {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Search Missing", systemImage: "magnifyingglass") { searchAll(missing) }
+                    Button("Search Missing", systemImage: "magnifyingglass") { searchAll() }
                 }
             }
         }
@@ -154,22 +154,20 @@ struct SeriesSubtitlesScreen: View {
                 "Searching subtitles for \(label)…",
                 notFound: "No subtitles found for \(label)",
                 success: "Downloaded subtitles for \(label)"
-            ) { () async throws(APIError) -> Bool in
+            ) { () async throws(APIError) -> SearchOutcome in
                 try await model.searchMissing(episodeID: episode.id)
-                return model.episodes(inSeason: nil).first { $0.id == episode.id }?.state.missing.isEmpty ?? true
             }
         }
     }
 
-    private func searchAll(_ before: Int) {
+    private func searchAll() {
         Task {
             await feedback.subtitleSearch(
                 "Searching for missing subtitles…",
                 notFound: "No subtitles found",
                 success: "Downloaded missing subtitles"
-            ) { () async throws(APIError) -> Bool in
+            ) { () async throws(APIError) -> SearchOutcome in
                 try await model.searchMissing(season: season)
-                return model.missingCount(inSeason: season) < before
             }
         }
     }

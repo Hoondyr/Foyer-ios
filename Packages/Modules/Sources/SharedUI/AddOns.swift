@@ -109,12 +109,3 @@ extension AppEnvironment {
         }
     }
 }
-
-/// A route to an `ExtraList` by its id, for a Library section's navigation stack.
-public struct ExtraListRoute: Hashable, Sendable {
-    public let id: String
-
-    public init(id: String) {
-        self.id = id
-    }
-}

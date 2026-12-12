@@ -20,6 +20,8 @@ public protocol BazarrServicing: Sendable {
     func download(_ result: BazarrProviderResult, for item: BazarrItem) async throws(APIError)
     func delete(_ subtitle: BazarrSubtitle, of item: BazarrItem) async throws(APIError)
     func sync(_ subtitle: BazarrSubtitle, of item: BazarrItem) async throws(APIError)
+    /// How many jobs Bazarr has pending or running.
+    func busyJobs() async throws(APIError) -> Int
     func profiles() async throws(APIError) -> [BazarrProfile]
     /// Nil clears the profile. An episode's profile is its series' profile.
     func setProfile(_ id: Int?, for item: BazarrItem) async throws(APIError)
@@ -118,6 +120,8 @@ public struct BazarrClient: BazarrServicing {
         ]
         _ = try await http.send(Endpoint<EmptyResponse>.form(.patch, "api/subtitles", fields, timeout: Self.slowTimeout), on: connection)
     }
+
+    public func busyJobs() async throws(APIError) -> Int { -1 } // RED stub
 
     public func profiles() async throws(APIError) -> [BazarrProfile] {
         try await http.send(Endpoint<[BazarrProfile]>.json(.get, "api/system/languages/profiles"), on: connection)

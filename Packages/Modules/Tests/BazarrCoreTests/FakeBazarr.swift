@@ -16,6 +16,10 @@ actor FakeBazarr: BazarrServicing {
     /// Languages a search "finds": they move from missing to subtitles.
     var findable: Set<String> = []
     var hold = false
+    /// Jobs Bazarr reports as pending or running.
+    var busy = 0
+    /// Episodes whose search times out.
+    var timeoutEpisodes: Set<Int> = []
     private var held: CheckedContinuation<Void, Never>?
     private(set) var calls: [String] = []
 
@@ -28,6 +32,8 @@ actor FakeBazarr: BazarrServicing {
     func set(profilesFailure: APIError?) { self.profilesFailure = profilesFailure }
     func set(findable: Set<String>) { self.findable = findable }
     func set(hold: Bool) { self.hold = hold }
+    func set(busy: Int) { self.busy = busy }
+    func set(timeoutEpisodes: Set<Int>) { self.timeoutEpisodes = timeoutEpisodes }
     var isHolding: Bool { held != nil }
     func release() { hold = false; held?.resume(); held = nil }
 
@@ -71,6 +77,7 @@ actor FakeBazarr: BazarrServicing {
     }
     func searchMissing(_ item: BazarrItem) async throws(APIError) {
         try write("search-missing/\(item)")
+        if case let .episode(_, id) = item, timeoutEpisodes.contains(id) { throw .timedOut }
         switch item {
         case .movie:
             if var state = movieState { for language in state.missing { find(language, in: &state) }; movieState = state }
@@ -87,6 +94,7 @@ actor FakeBazarr: BazarrServicing {
         if var state = movieState { state.subtitles.removeAll { $0 == subtitle }; movieState = state }
     }
     func sync(_ subtitle: BazarrSubtitle, of item: BazarrItem) async throws(APIError) { try write("sync/\(subtitle.code2)") }
+    func busyJobs() async throws(APIError) -> Int { busy }
     func profiles() async throws(APIError) -> [BazarrProfile] {
         try await read("profiles")
         if let profilesFailure { throw profilesFailure }

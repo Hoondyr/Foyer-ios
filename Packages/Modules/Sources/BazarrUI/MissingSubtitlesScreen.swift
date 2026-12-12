@@ -109,17 +109,22 @@ struct MissingSubtitlesScreen: View {
                 "Searching subtitles for \(label)…",
                 notFound: "No subtitles found for \(label)",
                 success: "Downloaded subtitles for \(label)"
-            ) { () async throws(APIError) -> Bool in
+            ) { () async throws(APIError) -> SearchOutcome in
                 try await client.searchMissing(row.item)
-                var stillMissing: [BazarrLanguage] = []
-                switch row.item {
-                case let .movie(radarrID):
-                    stillMissing = try await client.movie(radarrID: radarrID)?.missing ?? []
-                case let .episode(_, episodeID):
-                    stillMissing = try await client.episode(id: episodeID)?.state.missing ?? []
-                }
+                // Bazarr queues the search: follow the item until it changes or the queue is empty.
+                var stillMissing = row.missing
+                let result = try await SearchSettle.wait(pause: SearchSettle.sleep, isDone: { () async throws(APIError) -> Bool in
+                    switch row.item {
+                    case let .movie(radarrID):
+                        stillMissing = try await client.movie(radarrID: radarrID)?.missing ?? []
+                    case let .episode(_, episodeID):
+                        stillMissing = try await client.episode(id: episodeID)?.state.missing ?? []
+                    }
+                    return stillMissing.isEmpty
+                }, isIdle: { () async throws(APIError) -> Bool in try await client.busyJobs() == 0 })
                 if stillMissing.isEmpty { list.remove(row.id) }
-                return stillMissing.count < row.missing.count
+                if stillMissing.count < row.missing.count { return .found }
+                return result == .gaveUp ? .stillSearching : .notFound
             }
         }
     }
