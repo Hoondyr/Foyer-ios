@@ -302,7 +302,6 @@ struct SeriesListScreen: View {
         }
     }
 
-    @ViewBuilder
     /// Lists that add-on servers linked to the ticked servers offer next to Missing, named
     /// after their server when there are several.
     private var extraLists: [ExtraList] {
@@ -324,6 +323,7 @@ struct SeriesListScreen: View {
         }
     }
 
+    @ViewBuilder
     private func detail(_ route: SeriesRoute) -> some View {
         if let target = session(for: route.server) {
             SeriesDetailScreen(

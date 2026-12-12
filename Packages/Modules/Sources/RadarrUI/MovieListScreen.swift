@@ -298,7 +298,6 @@ struct MovieListScreen: View {
         }
     }
 
-    @ViewBuilder
     /// Lists that add-on servers linked to the ticked servers offer next to Missing, named
     /// after their server when there are several.
     private var extraLists: [ExtraList] {
@@ -320,6 +319,7 @@ struct MovieListScreen: View {
         }
     }
 
+    @ViewBuilder
     private func detail(_ route: MovieRoute) -> some View {
         if let target = session(for: route.server) {
             MovieDetailScreen(movieID: route.id, session: target, onChange: { model.replace($0, on: route.server) }, onDelete: { Task { await model.load() } })
