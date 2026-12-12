@@ -42,7 +42,8 @@ public struct PosterCard<Status: View>: View {
                             .foregroundStyle(AnyShapeStyle(Color.white), isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.black.opacity(0.4)))
                             .shadow(radius: 2)
                             .padding(4)
-                            .accessibilityLabel(isSelected ? "Selected" : "Not selected")
+                            // The card carries the selected trait instead (deferred #47).
+                            .accessibilityHidden(true)
                     }
                 }
             Text(title)
@@ -52,6 +53,8 @@ public struct PosterCard<Status: View>: View {
                 .font(.caption2)
         }
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected == true ? .isSelected : [])
     }
 }
 

@@ -16,7 +16,7 @@ public struct MissingPagingRow<Item: Identifiable & Sendable>: View where Item.I
         if let error = list.loadMoreError {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Couldn't load more").font(.subheadline)
+                    Text(list.loadMoreTitle).font(.subheadline)
                     Text(error.userMessage).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer()

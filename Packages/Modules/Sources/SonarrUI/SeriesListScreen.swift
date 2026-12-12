@@ -106,7 +106,7 @@ struct SeriesListScreen: View {
         }
         .navigationTitle("Series")
         .navigationDestination(for: MissingRoute.self) { _ in
-            MissingEpisodesScreen(sessions: sessions, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
+            MissingEpisodesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
         }
         .navigationDestination(for: SeriesRoute.self) { route in
             detail(route)

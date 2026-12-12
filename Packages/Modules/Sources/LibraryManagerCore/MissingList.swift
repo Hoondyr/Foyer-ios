@@ -16,7 +16,11 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID == I
     public var loadMoreError: APIError?
     /// The server whose page failed, for "Couldn't load more from …".
     public private(set) var loadMoreServer: ServerTag?
-    public var loadMoreTitle: String { "" }
+    /// "Couldn't load more", naming the server when several are ticked.
+    public var loadMoreTitle: String {
+        guard servers.count > 1, let loadMoreServer else { return "Couldn't load more" }
+        return "Couldn't load more from \(loadMoreServer.name)"
+    }
     /// Ticked servers that didn't answer the last reload, while others did.
     public private(set) var failures: [ServerFailure] = []
     /// Counts finished load-mores, so a list can ask again when a page added no rows.
@@ -62,6 +66,8 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID == I
         }
         let failed = results.compactMap { server, result in result.failure.map { ServerFailure(server: server, error: $0) } }
         if failed.count == servers.count, let first = failed.first {
+            // The error screen says it all; an older banner would sit above it.
+            failures = []
             state = .failed(first.error, previous: previous)
             return
         }
@@ -73,6 +79,7 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID == I
         failures = failed
         publish()
         loadMoreError = nil
+        loadMoreServer = nil
         reloads += 1
     }
 
@@ -84,6 +91,7 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID == I
         guard !asks.isEmpty else { return }
         isLoadingMore = true
         loadMoreError = nil
+        loadMoreServer = nil
         let results = await fetch(asks)
         guard current == generation else { return }
         isLoadingMore = false
@@ -96,7 +104,10 @@ public final class MissingList<Item: Identifiable & Sendable> where Item.ID == I
             case .failure(.cancelled):
                 break
             case let .failure(error):
-                loadMoreError = loadMoreError ?? error
+                if loadMoreError == nil {
+                    loadMoreError = error
+                    loadMoreServer = server
+                }
                 finished = true
             }
         }

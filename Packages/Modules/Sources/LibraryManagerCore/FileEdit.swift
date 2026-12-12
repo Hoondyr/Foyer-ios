@@ -49,6 +49,8 @@ public struct FileEditDraft: Equatable, Sendable {
         let qualityID: Int?
         let languageIDs: Set<Int>?
         let releaseGroup: String?
+        /// True when every file has the same group, including none at all.
+        let releaseGroupShared: Bool
         let releaseType: FileReleaseType?
     }
 
@@ -61,6 +63,7 @@ public struct FileEditDraft: Equatable, Sendable {
             qualityID: shared(\.qualityID) ?? nil,
             languageIDs: shared { Set($0.languageIDs) },
             releaseGroup: shared(\.releaseGroup) ?? nil,
+            releaseGroupShared: Set(files.map(\.releaseGroup)).count <= 1,
             releaseType: shared(\.releaseType) ?? nil
         )
         qualityID = start.qualityID
@@ -79,9 +82,19 @@ public struct FileEditDraft: Equatable, Sendable {
         case .quality: qualityID != start.qualityID
         case .languages: languageIDs != start.languageIDs
         // Spaces around the group aren't a change: they're trimmed when saving.
-        case .releaseGroup: releaseGroup?.trimmingCharacters(in: .whitespaces) != start.releaseGroup
+        case .releaseGroup: changedReleaseGroup != nil
         case .releaseType: releaseType != start.releaseType
         }
+    }
+
+    /// The trimmed group to save, or nil when it's no change. Spaces around it aren't a change,
+    /// and an empty group on files that have none leaves them unset. On files whose groups
+    /// differ, an empty group clears it on all of them.
+    private var changedReleaseGroup: String? {
+        guard let releaseGroup else { return nil }
+        let trimmed = releaseGroup.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty, start.releaseGroup == nil, start.releaseGroupShared { return nil }
+        return trimmed == start.releaseGroup ? nil : trimmed
     }
 
     /// Puts a field back where it started: the shared value, or "Unchanged" when the files differ.
@@ -103,10 +116,7 @@ public struct FileEditDraft: Equatable, Sendable {
         if let languageIDs, languageIDs != start.languageIDs {
             edit.languages = languages.filter { languageIDs.contains($0.id) }
         }
-        if let releaseGroup {
-            let trimmed = releaseGroup.trimmingCharacters(in: .whitespaces)
-            if trimmed != start.releaseGroup { edit.releaseGroup = trimmed }
-        }
+        edit.releaseGroup = changedReleaseGroup
         if let releaseType, releaseType != start.releaseType { edit.releaseType = releaseType }
         return edit
     }

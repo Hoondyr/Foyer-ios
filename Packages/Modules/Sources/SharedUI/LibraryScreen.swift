@@ -21,7 +21,11 @@ public struct LibrarySwitch: Equatable {
         Binding(get: { current }, set: { select($0) })
     }
 
-    public static func == (lhs: LibrarySwitch, rhs: LibrarySwitch) -> Bool { false }
+    /// What it shows, not the action: a fresh closure on every redraw would otherwise count as
+    /// a change and redraw both Library lists.
+    public static func == (lhs: LibrarySwitch, rhs: LibrarySwitch) -> Bool {
+        lhs.options == rhs.options && lhs.current == rhs.current
+    }
 }
 
 extension EnvironmentValues {

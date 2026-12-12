@@ -29,8 +29,12 @@ struct MissingMoviesScreen: View {
     let onChange: (Movie, UUID) -> Void
     let onDelete: () -> Void
 
-    init(sessions: [RadarrSession], onChange: @escaping (Movie, UUID) -> Void, onDelete: @escaping () -> Void) {
+    /// Ticked servers that couldn't be connected to at all, named in the banner (deferred #51).
+    let connectFailures: [ServerFailure]
+
+    init(sessions: [RadarrSession], connectFailures: [ServerFailure] = [], onChange: @escaping (Movie, UUID) -> Void, onDelete: @escaping () -> Void) {
         self.sessions = sessions
+        self.connectFailures = connectFailures
         self.onChange = onChange
         self.onDelete = onDelete
         let clients = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0.client) })
@@ -49,8 +53,8 @@ struct MissingMoviesScreen: View {
     var body: some View {
         LoadableView(list.state, isEmpty: { $0.isEmpty && !list.hasMore }, emptyTitle: "Nothing Missing", emptySystemImage: "checkmark.circle", retry: { await list.reload() }) { movies in
             List {
-                if !list.failures.isEmpty {
-                    ServerFailuresBanner(failures: list.failures)
+                if !(connectFailures + list.failures).isEmpty {
+                    ServerFailuresBanner(failures: connectFailures + list.failures)
                 }
                 ForEach(movies) { movie in
                     row(movie)

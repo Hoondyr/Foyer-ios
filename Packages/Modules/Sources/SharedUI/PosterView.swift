@@ -11,6 +11,9 @@ public struct PosterView: View {
     @Environment(\.displayScale) private var displayScale
     @State private var image: UIImage?
     @State private var measuredWidth: CGFloat = 0
+    /// The pixel size the shown image was loaded at, so a card that grows loads it sharper.
+    @State private var loadedPixels: Int?
+    @State private var loadedSource: ImageSource?
 
     public init(source: ImageSource?, width: CGFloat, aspectRatio: CGFloat = 2.0 / 3.0) {
         self.source = source
@@ -27,11 +30,14 @@ public struct PosterView: View {
 
     private var width: CGFloat { fixedWidth ?? measuredWidth }
 
-    /// Loads again only when the source changes or a filling poster first learns its width.
+    /// Loads again when the source changes or the poster's pixel size changes. The task
+    /// itself skips a load when the image it has is already sharp enough.
     private struct LoadKey: Hashable {
         let source: ImageSource?
-        let hasWidth: Bool
+        let pixels: Int
     }
+
+    private var wantedPixels: Int { PosterSizing.pixels(width: width, aspectRatio: aspectRatio, scale: displayScale) }
 
     public var body: some View {
         ZStack {
@@ -49,13 +55,23 @@ public struct PosterView: View {
         .modifier(PosterFrame(fixedWidth: fixedWidth, aspectRatio: aspectRatio, measuredWidth: $measuredWidth))
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .accessibilityHidden(true)
-        .task(id: LoadKey(source: source, hasWidth: width > 0)) {
+        .task(id: LoadKey(source: source, pixels: wantedPixels)) {
             if fixedWidth == nil, width == 0 { return }
-            image = nil
-            guard let source else { return }
-            let pixels = Int((max(width, width / aspectRatio) * displayScale * 1.5).rounded())
+            let pixels = wantedPixels
+            if source != loadedSource {
+                image = nil
+                loadedPixels = nil
+                loadedSource = source
+            }
+            guard let source, PosterSizing.needsSharper(loaded: loadedPixels, wanted: pixels) else { return }
             if let loaded = try? await ImageLoader.shared.image(for: source, maxPixelSize: pixels) {
-                withAnimation(.easeIn(duration: 0.15)) { image = loaded }
+                loadedPixels = pixels
+                // A sharper copy of the same poster swaps in without a fade.
+                if image == nil {
+                    withAnimation(.easeIn(duration: 0.15)) { image = loaded }
+                } else {
+                    image = loaded
+                }
             }
         }
     }
@@ -81,6 +97,14 @@ private struct PosterFrame: ViewModifier {
 
 /// How many pixels a poster needs, and when a loaded one is too small.
 enum PosterSizing {
-    static func pixels(width: CGFloat, aspectRatio: CGFloat, scale: CGFloat) -> Int { 0 }
-    static func needsSharper(loaded: Int?, wanted: Int) -> Bool { false }
+    /// The longer side in pixels, with some headroom: 100 pt wide at 2:3 on a 3x screen is 675.
+    static func pixels(width: CGFloat, aspectRatio: CGFloat, scale: CGFloat) -> Int {
+        Int((max(width, width / aspectRatio) * scale * 1.5).rounded())
+    }
+
+    /// Only a bigger poster needs a new load; a smaller one keeps the sharper image it has.
+    static func needsSharper(loaded: Int?, wanted: Int) -> Bool {
+        guard let loaded else { return true }
+        return wanted > loaded
+    }
 }

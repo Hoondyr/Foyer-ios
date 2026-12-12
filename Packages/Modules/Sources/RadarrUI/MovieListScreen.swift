@@ -106,7 +106,7 @@ struct MovieListScreen: View {
         }
         .navigationTitle("Movies")
         .navigationDestination(for: MissingRoute.self) { _ in
-            MissingMoviesScreen(sessions: sessions, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
+            MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
         }
         .navigationDestination(for: MovieRoute.self) { route in
             detail(route)

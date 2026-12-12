@@ -49,7 +49,9 @@ public final class SeriesLibraryModel {
             }
             failures = result.failures
             state = .loaded(result.items)
-            selection.prune(to: Set(result.items.map(\.id)))
+            // Picks on a server that didn't answer stay: their items weren't reloaded, not deleted.
+            let unanswered = Set(result.failures.map(\.server.id))
+            selection.prune(to: Set(result.items.map(\.id)).union(selection.ids.filter { unanswered.contains($0.server) }))
         } catch {
             state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }
@@ -127,6 +129,9 @@ public final class SeriesLibraryModel {
         let outcome = await MultiServerLoad.each(servers, ids: selection.ids, call)
         if let failure = outcome.failures.first {
             lastActionError = failure.error
+            // Only the picks on the servers that failed stay, so a retry doesn't resend the rest.
+            let failed = Set(outcome.failures.map(\.server.id))
+            selection.ids = selection.ids.filter { failed.contains($0.server) }
         } else {
             selection.end()
         }

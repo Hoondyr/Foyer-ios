@@ -30,8 +30,12 @@ struct MissingEpisodesScreen: View {
     let onChange: (Series, UUID) -> Void
     let onDelete: () -> Void
 
-    init(sessions: [SonarrSession], onChange: @escaping (Series, UUID) -> Void, onDelete: @escaping () -> Void) {
+    /// Ticked servers that couldn't be connected to at all, named in the banner (deferred #51).
+    let connectFailures: [ServerFailure]
+
+    init(sessions: [SonarrSession], connectFailures: [ServerFailure] = [], onChange: @escaping (Series, UUID) -> Void, onDelete: @escaping () -> Void) {
         self.sessions = sessions
+        self.connectFailures = connectFailures
         self.onChange = onChange
         self.onDelete = onDelete
         let clients = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0.client) })
@@ -50,8 +54,8 @@ struct MissingEpisodesScreen: View {
     var body: some View {
         LoadableView(list.state, isEmpty: { $0.isEmpty && !list.hasMore }, emptyTitle: "Nothing Missing", emptySystemImage: "checkmark.circle", retry: { await list.reload() }) { episodes in
             List {
-                if !list.failures.isEmpty {
-                    ServerFailuresBanner(failures: list.failures)
+                if !(connectFailures + list.failures).isEmpty {
+                    ServerFailuresBanner(failures: connectFailures + list.failures)
                 }
                 ForEach(episodes) { episode in
                     row(episode)
