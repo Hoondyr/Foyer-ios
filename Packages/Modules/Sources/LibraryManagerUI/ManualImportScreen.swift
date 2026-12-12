@@ -127,18 +127,21 @@ public struct ManualImportScreen: View {
         .safeAreaInset(edge: .bottom) { bottomBar(model) }
     }
 
+    /// Floating glass buttons with no bar behind them, styled like the folder sheet's.
     private func bottomBar(_ model: ManualImportModel) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             if let reason = model.blockReason {
                 Text(reason)
-                    .font(.footnote)
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(.orange)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .glassEffect()
             }
             bottomButtons(model)
         }
         .padding(.horizontal)
-        .padding(.vertical, 10)
-        .background(.bar)
+        .padding(.bottom, 8)
     }
 
     private func bottomButtons(_ model: ManualImportModel) -> some View {
@@ -151,13 +154,12 @@ public struct ManualImportScreen: View {
                     ForEach(ImportMode.allCases, id: \.self) { mode in Text(mode.title).tag(mode) }
                 }
             } label: {
-                HStack(spacing: 4) {
-                    Text(model.mode.title)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption)
-                }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 44)
+                // Short words so the label stays on one line; the menu shows the full names.
+                Label(model.mode == .copy ? "Hardlink/Copy" : "Move", systemImage: model.mode == .copy ? "link" : "arrow.right")
+                    .lineLimit(1)
+                    .fixedSize()
             }
+            .buttonStyle(.glass)
             .accessibilityLabel("Import mode: \(model.mode.title)")
 
             Button {
@@ -168,14 +170,15 @@ public struct ManualImportScreen: View {
                 }
             } label: {
                 Group {
-                    if isImporting { ProgressView() } else { Text(model.importTitle).bold() }
+                    if isImporting { ProgressView() } else { Text(model.importTitle) }
                 }
-                .frame(maxWidth: .infinity, minHeight: 32)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(.glassProminent)
             .disabled(!model.canImport || isImporting)
         }
+        .controlSize(.large)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
