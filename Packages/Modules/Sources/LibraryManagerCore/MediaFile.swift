@@ -137,6 +137,8 @@ public struct MediaFile: Decodable, Identifiable, Hashable, Sendable {
     public var revision: FileRevision
     public var releaseType: FileReleaseType?
     public var mediaInfo: MediaInfo?
+    /// Lidarr: the album the file belongs to.
+    public var albumID: Int?
     /// The quality definition's id, used to preselect it when editing.
     public var qualityID: Int?
     /// The ids of `languages`, in the same order.
@@ -196,10 +198,11 @@ public struct MediaFile: Decodable, Identifiable, Hashable, Sendable {
         qualityID = quality?.quality?.id
         releaseType = try? c.decodeIfPresent(FileReleaseType.self, forKey: .releaseType)
         mediaInfo = try? c.decodeIfPresent(MediaInfo.self, forKey: .mediaInfo)
+        albumID = try? c.decodeIfPresent(Int.self, forKey: .albumId)
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, size, quality, relativePath, path, seasonNumber, dateAdded, releaseGroup, sceneName, edition
-        case languages, customFormats, customFormatScore, releaseType, mediaInfo
+        case languages, customFormats, customFormatScore, releaseType, mediaInfo, albumId
     }
 }

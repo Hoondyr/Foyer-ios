@@ -17,6 +17,7 @@ public final class ArtistLibraryModel {
     public var lastActionError: APIError?
     /// Select mode for the mass editor (14b).
     public var selection = ItemSelection<ServedID>()
+    public private(set) var isBulkRunning = false
 
     @ObservationIgnored public let servers: [ServerClient<any LidarrServicing>]
     @ObservationIgnored private let writes = SerialQueue()
@@ -109,5 +110,56 @@ public final class ArtistLibraryModel {
         case .loading: state = .loading(previous: list)
         default: state = .loaded(list)
         }
+    }
+
+    // MARK: Mass editor
+
+    /// Selects every artist the search and filter show; earlier picks that are hidden stay selected.
+    public func selectAllVisible() {
+        selection.ids.formUnion(visible.map(\.id))
+    }
+
+    /// The selected artists: the shown ones in list order, then any hidden by search or filter.
+    public var selectedArtists: [Served<Artist>] {
+        let shown = visible.filter { selection.ids.contains($0.id) }
+        let shownIDs = Set(shown.map(\.id))
+        let hidden = (state.value ?? []).filter { selection.ids.contains($0.id) && !shownIDs.contains($0.id) }
+        return shown + hidden
+    }
+
+    /// The servers the selection is on. Profiles, folder and tags need exactly one.
+    public var selectedServers: Set<UUID> { Set(selection.ids.map(\.server)) }
+
+    /// Applies one change to every selected artist, one request per server. Select mode ends
+    /// when every server succeeded; either way the list reloads.
+    public func bulkEdit(_ edit: ArtistBulkEdit) async -> BulkOutcome? {
+        await bulk { (client: any LidarrServicing, ids: [Int]) async throws(APIError) in try await client.bulkEdit(ids: ids, edit) }
+    }
+
+    /// Removes every selected artist from the library.
+    public func bulkDelete(deleteFiles: Bool, addImportExclusion: Bool) async -> BulkOutcome? {
+        await bulk { (client: any LidarrServicing, ids: [Int]) async throws(APIError) in
+            try await client.bulkDelete(ids: ids, deleteFiles: deleteFiles, addImportListExclusion: addImportExclusion)
+        }
+    }
+
+    /// nil when another mass change is still running.
+    private func bulk(_ call: @escaping @Sendable (any LidarrServicing, [Int]) async throws(APIError) -> Void) async -> BulkOutcome? {
+        // One mass change at a time: a second one could land first and undo the first.
+        guard !isBulkRunning else { return nil }
+        guard !selection.ids.isEmpty else { return BulkOutcome() }
+        isBulkRunning = true
+        defer { isBulkRunning = false }
+        let outcome = await MultiServerLoad.each(servers, ids: selection.ids, call)
+        if let failure = outcome.failures.first {
+            lastActionError = failure.error
+            // Only the picks on the servers that failed stay, so a retry doesn't resend the rest.
+            let failed = Set(outcome.failures.map(\.server.id))
+            selection.ids = selection.ids.filter { failed.contains($0.server) }
+        } else {
+            selection.end()
+        }
+        await load()
+        return outcome
     }
 }

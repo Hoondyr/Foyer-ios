@@ -17,6 +17,8 @@ actor FakeLidarr: LidarrServicing {
     var albumList: [Album] = []
     var trackList: [Track] = []
     var metadataList: [MetadataProfile] = [MetadataProfile(id: 1, name: "Standard")]
+    var fileList: [MediaFile] = []
+    var missingList: [Album] = []
     var failure: APIError?
     /// Only writes fail; reads still answer.
     var writeFailure: APIError?
@@ -28,6 +30,8 @@ actor FakeLidarr: LidarrServicing {
     func set(albums: [Album]) { albumList = albums }
     func set(tracks: [Track]) { trackList = tracks }
     func set(metadata: [MetadataProfile]) { metadataList = metadata }
+    func set(files: [MediaFile]) { fileList = files }
+    func set(missing: [Album]) { missingList = missing }
     func set(failure: APIError?) { self.failure = failure }
     func set(writeFailure: APIError?) { self.writeFailure = writeFailure }
     func set(holdWrites: Bool) { self.holdWrites = holdWrites }
@@ -99,6 +103,32 @@ actor FakeLidarr: LidarrServicing {
     func markHistoryFailed(id: Int) async throws(APIError) { try await write("mark-failed/\(id)") }
     func tags() async throws(APIError) -> [MediaTag] { try record("tags"); return [] }
     func createTag(label: String) async throws(APIError) -> MediaTag { try record("create-tag/\(label)"); return MediaTag(id: 1, label: label) }
+
+    func qualities() async throws(APIError) -> [QualityOption] { try record("qualities"); return [] }
+    func languages() async throws(APIError) -> [LanguageOption] { [] }
+    func trackFiles(artistID: Int) async throws(APIError) -> [MediaFile] { try record("files-artist/\(artistID)"); return fileList }
+    func trackFiles(albumID: Int) async throws(APIError) -> [MediaFile] { try record("files-album/\(albumID)"); return fileList }
+    func updateTrackFiles(ids: [Int], _ edit: FileEdit) async throws(APIError) { try await write("update-files/\(ids.map(String.init).joined(separator: ","))") }
+    func deleteTrackFiles(ids: [Int]) async throws(APIError) {
+        try await write("delete-files/\(ids.map(String.init).joined(separator: ","))")
+        fileList.removeAll { ids.contains($0.id) }
+    }
+    func renamePreviews(artistID: Int) async throws(APIError) -> [RenamePreview] { try record("rename-preview/\(artistID)"); return [] }
+    func renameFiles(artistID: Int, fileIDs: [Int]) async throws(APIError) -> Int? { try record("rename/\(artistID)"); return 4 }
+    func refreshAlbum(id: Int) async throws(APIError) -> Int? { try record("refresh-album/\(id)"); return 5 }
+    func releases(albumID: Int) async throws(APIError) -> [Release] { try record("releases/\(albumID)"); return [] }
+    func grab(_ release: Release) async throws(APIError) { try await write("grab/\(release.guid)") }
+    func missing(page: Int, pageSize: Int) async throws(APIError) -> PagedRecords<Album> {
+        try record("missing/\(page)")
+        let start = (page - 1) * pageSize
+        let slice = start < missingList.count ? Array(missingList[start..<min(start + pageSize, missingList.count)]) : []
+        return PagedRecords(page: page, pageSize: pageSize, totalRecords: missingList.count, records: slice)
+    }
+    func searchAllMissing() async throws(APIError) -> Int? { try record("search-missing"); return 6 }
+    func bulkEdit(ids: [Int], _ edit: ArtistBulkEdit) async throws(APIError) { try await write("bulk-edit/\(ids.map(String.init).joined(separator: ","))") }
+    func bulkDelete(ids: [Int], deleteFiles: Bool, addImportListExclusion: Bool) async throws(APIError) {
+        try await write("bulk-delete/\(ids.map(String.init).joined(separator: ","))/\(deleteFiles)/\(addImportListExclusion)")
+    }
 }
 
 extension ArtistLibraryModel {

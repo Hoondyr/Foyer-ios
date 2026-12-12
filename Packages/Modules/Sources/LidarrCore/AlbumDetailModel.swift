@@ -10,6 +10,9 @@ public final class AlbumDetailModel {
     public private(set) var album: Loadable<Album> = .idle
     public private(set) var artist: Artist?
     public private(set) var tracks: [Track] = []
+    /// The album's track files (14b), newest track order.
+    public private(set) var files: [MediaFile] = []
+    public var fileSelection = FileSelection()
     public var lastActionError: APIError?
 
     @ObservationIgnored public let albumID: Int
@@ -52,6 +55,7 @@ public final class AlbumDetailModel {
             let (loaded, loadedTracks) = try await (albumTask, tracksTask)
             tracks = loadedTracks
             album = .loaded(loaded)
+            await loadFiles()
             // The album's own copy of its artist may be missing; the artist call has its monitored state.
             if let fetched = try? await client.artist(id: loaded.artistId) { artist = fetched }
         } catch let error as APIError {
@@ -76,6 +80,47 @@ public final class AlbumDetailModel {
         } catch {
             album = .loaded(original)
             lastActionError = error
+        }
+    }
+
+    // MARK: Files
+
+    /// Files in track order. A failure keeps the files shown before; the album still loads.
+    public func loadFiles() async {
+        guard let loaded = try? await client.trackFiles(albumID: albumID) else { return }
+        let position = Dictionary(tracks.compactMap { track in track.trackFileId.map { ($0, track.absoluteTrackNumber ?? Int.max) } },
+                                  uniquingKeysWith: min)
+        files = loaded.sorted { (position[$0.id] ?? Int.max, $0.id) < (position[$1.id] ?? Int.max, $1.id) }
+        fileSelection.prune(to: Set(files.map(\.id)))
+    }
+
+    /// "Track 3 · Title" for a file card.
+    public func fileLabel(_ file: MediaFile) -> String? {
+        TrackFileText.label(fileID: file.id, tracks: tracks)
+    }
+
+    /// Deletes files from disk, then reloads the album so its tracks lose their marks.
+    public func deleteFiles(ids: [Int]) async -> Bool {
+        do {
+            try await client.deleteTrackFiles(ids: ids)
+            fileSelection.end()
+            await load()
+            return true
+        } catch {
+            lastActionError = error
+            return false
+        }
+    }
+
+    public func updateFiles(ids: [Int], _ edit: FileEdit) async -> Bool {
+        do {
+            try await client.updateTrackFiles(ids: ids, edit)
+            fileSelection.end()
+            await loadFiles()
+            return true
+        } catch {
+            lastActionError = error
+            return false
         }
     }
 }

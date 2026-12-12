@@ -3,7 +3,7 @@ import Foundation
 import LibraryManagerCore
 
 /// Everything the Lidarr screens need. Views and models depend on this protocol so tests can fake it.
-public protocol LidarrServicing: TagSource {
+public protocol LidarrServicing: TagSource, QualityLanguageSource {
     func artists() async throws(APIError) -> [Artist]
     func artist(id: Int) async throws(APIError) -> Artist
     func albums(artistID: Int) async throws(APIError) -> [Album]
@@ -34,6 +34,21 @@ public protocol LidarrServicing: TagSource {
     /// The artist's history, or one album's when `albumID` is set.
     func history(artistID: Int, albumID: Int?) async throws(APIError) -> [LidarrHistoryRecord]
     func markHistoryFailed(id: Int) async throws(APIError)
+
+    // 14b: files, rename, releases, Missing and the mass editor.
+    func trackFiles(artistID: Int) async throws(APIError) -> [MediaFile]
+    func trackFiles(albumID: Int) async throws(APIError) -> [MediaFile]
+    func updateTrackFiles(ids: [Int], _ edit: FileEdit) async throws(APIError)
+    func deleteTrackFiles(ids: [Int]) async throws(APIError)
+    func renamePreviews(artistID: Int) async throws(APIError) -> [RenamePreview]
+    @discardableResult func renameFiles(artistID: Int, fileIDs: [Int]) async throws(APIError) -> Int?
+    @discardableResult func refreshAlbum(id: Int) async throws(APIError) -> Int?
+    func releases(albumID: Int) async throws(APIError) -> [Release]
+    func grab(_ release: Release) async throws(APIError)
+    func missing(page: Int, pageSize: Int) async throws(APIError) -> PagedRecords<Album>
+    @discardableResult func searchAllMissing() async throws(APIError) -> Int?
+    func bulkEdit(ids: [Int], _ edit: ArtistBulkEdit) async throws(APIError)
+    func bulkDelete(ids: [Int], deleteFiles: Bool, addImportListExclusion: Bool) async throws(APIError)
 }
 
 public struct LidarrClient: LidarrServicing {
