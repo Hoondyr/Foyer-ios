@@ -47,7 +47,7 @@ The person runs Lidarr next to Sonarr and Radarr and wants to manage their music
 ### Calendar and Activity
 - Calendar: monitored album releases (`calendar`, with the artist), "Artist – Album" rows with the album cover, opening the album screen.
 - Queue: Lidarr's queue as Activity rows ("Artist – Album", progress, time left, status colours as in Sonarr), with Remove and, from 14b, Manual Import.
-- History: Lidarr's history in Activity's History, with its events mapped to the shared events (Grabbed, Imported, Download Failed, File Deleted, File Renamed, Ignored). Events with no shared meaning (Import Incomplete, Retagged) show as their own label under the unknown case. Mark as Failed on grabs.
+- History: Lidarr's history in Activity's History, with its events mapped to the shared events (Grabbed, Imported, Download Failed, File Deleted, File Renamed, Ignored). Two Lidarr events have no shared meaning yet, so the shared list gains them: Import Incomplete (red, like Download Failed) and File Retagged. Mark as Failed on grabs.
 
 ### 14b
 - **Files:** track file cards (path, quality, size, date, audio codec, bitrate, sample rate, bit depth, channels, custom formats and score, release group). File Details, Copy Path, Edit (quality and release group; Lidarr files have no languages), Delete one or many, Select mode with floating Edit N / Delete N.
@@ -59,7 +59,7 @@ The person runs Lidarr next to Sonarr and Radarr and wants to manage their music
 - **Missing:** missing albums across ticked servers, newest release first, paged. Rows: cover, "Artist – Album", release date, have/total. Search button, long-press Search, Interactive Search, Unmonitor, Open Album. Search All (`MissingAlbumSearch`) asks first. Manual Import from a folder (`DownloadedAlbumsScan`, Hardlink/Copy by default as decided on 2026-12-12).
 
 ### Web UI links (Settings)
-Media Management, Profiles, Quality, Custom Formats, Indexers, Download Clients, Import Lists, Connect, Metadata, Tags, System, and Library Import. Paths checked against Lidarr's frontend routes in the plan.
+Media Management, Profiles, Quality, Custom Formats, Indexers, Download Clients, Import Lists, Connect, Metadata, Tags, System, and Unmapped Files. Paths checked against Lidarr's frontend routes in the plan (Lidarr has no Library Import page, so Unmapped Files takes its place).
 
 ## Non-goals
 - Adding a single album from search (decision 2).
@@ -100,3 +100,4 @@ Media Management, Profiles, Quality, Custom Formats, Indexers, Download Clients,
 
 ## Decisions made while building
 *(Recorded here as they are made.)*
+- 14a plan: `docs/superpowers/plans/2026-12-12-lidarr-14a.md` (2026-12-12). Calendar and Activity history rows open the album. The Music section sits after Movies.
