@@ -28,7 +28,7 @@ public struct ServersScreen: View {
         }
         .task(id: reloadKey) {
             if loadedFor != reloadKey {
-                model = MachinesModel(sources: sources.map { (ServerTag(id: $0.instance.id, name: $0.instance.name), $0.source) })
+                model = MachinesModel(sources: sources.map { (server: ServerTag(id: $0.instance.id, name: $0.instance.name), source: $0.source) })
                 loadedFor = reloadKey
             }
             // Beszel's agents report about once a minute; every 30 seconds keeps cards fresh.

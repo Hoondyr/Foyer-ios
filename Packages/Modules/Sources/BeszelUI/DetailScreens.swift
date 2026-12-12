@@ -30,7 +30,7 @@ struct CPUDetailScreen: View {
             Section {
                 MetricChart(title: "Usage", points: ChartSeries.cpu(records), unit: .percent, maxPercent: true)
                     .listRowInsets(EdgeInsets())
-                ValueRow(title: "Usage", value: cpu.usage.map(Format.percent))
+                ValueRow(title: "Usage", value: cpu.usage.map(BeszelFormat.percent))
                 ValueRow(title: "Model", value: cpu.model)
                 ValueRow(title: "Cores", value: cpu.cores.map(String.init))
                 ValueRow(title: "Threads", value: cpu.threads.map(String.init))
@@ -40,7 +40,7 @@ struct CPUDetailScreen: View {
             }
             if !cpu.breakdown.isEmpty {
                 Section("Time Spent") {
-                    ForEach(cpu.breakdown) { ValueRow(title: $0.name, value: Format.percent($0.value)) }
+                    ForEach(cpu.breakdown) { ValueRow(title: $0.name, value: BeszelFormat.percent($0.value)) }
                 }
             }
             if !cpu.perCore.isEmpty {
@@ -51,7 +51,7 @@ struct CPUDetailScreen: View {
                         HStack {
                             Text("Core \(index)").frame(width: 70, alignment: .leading)
                             ProgressView(value: min(value, 100), total: 100)
-                            Text(Format.percent(value)).monospacedDigit().frame(width: 44, alignment: .trailing)
+                            Text(BeszelFormat.percent(value)).monospacedDigit().frame(width: 44, alignment: .trailing)
                         }
                     }
                 }
@@ -70,16 +70,16 @@ struct MemoryDetailScreen: View {
             Section {
                 MetricChart(title: "Used", points: ChartSeries.memoryPercent(model.stats.value ?? []), unit: .percent, maxPercent: true)
                     .listRowInsets(EdgeInsets())
-                ValueRow(title: "Used", value: memory.used.map(Format.bytes))
-                ValueRow(title: "Total", value: memory.total.map(Format.bytes))
-                ValueRow(title: "Used %", value: memory.percent.map(Format.percent))
-                ValueRow(title: "Buffers and Cache", value: memory.buffersAndCache.map(Format.bytes))
-                ValueRow(title: "ZFS ARC", value: memory.zfsArc.map(Format.bytes))
+                ValueRow(title: "Used", value: memory.used.map(BeszelFormat.bytes))
+                ValueRow(title: "Total", value: memory.total.map(BeszelFormat.bytes))
+                ValueRow(title: "Used %", value: memory.percent.map(BeszelFormat.percent))
+                ValueRow(title: "Buffers and Cache", value: memory.buffersAndCache.map(BeszelFormat.bytes))
+                ValueRow(title: "ZFS ARC", value: memory.zfsArc.map(BeszelFormat.bytes))
             }
             if memory.swapTotal ?? 0 > 0 {
                 Section("Swap") {
-                    ValueRow(title: "Used", value: memory.swapUsed.map(Format.bytes))
-                    ValueRow(title: "Total", value: memory.swapTotal.map(Format.bytes))
+                    ValueRow(title: "Used", value: memory.swapUsed.map(BeszelFormat.bytes))
+                    ValueRow(title: "Total", value: memory.swapTotal.map(BeszelFormat.bytes))
                 }
             }
         }
@@ -113,7 +113,7 @@ struct DisksDetailScreen: View {
                             }
                             if let model = drive.model { Text(model).font(.footnote).foregroundStyle(.secondary) }
                             Text([
-                                drive.capacity.map(Format.bytes),
+                                drive.capacity.map(BeszelFormat.bytes),
                                 drive.temperature.map { "\($0.formatted())°" },
                                 drive.powerOnHours.map { "\(Int($0).formatted()) hours" },
                                 drive.powerCycles.map { "\(Int($0).formatted()) power cycles" },
@@ -139,10 +139,10 @@ struct DisksDetailScreen: View {
                                 ProgressView(value: min(percent, 100), total: 100)
                             }
                             Text([
-                                pool.allocated.map { "\(Format.bytes($0)) used" },
-                                pool.size.map { "of \(Format.bytes($0))" },
-                                pool.read.map { "Read \(Format.speed($0))" },
-                                pool.write.map { "Write \(Format.speed($0))" },
+                                pool.allocated.map { "\(BeszelFormat.bytes($0)) used" },
+                                pool.size.map { "of \(BeszelFormat.bytes($0))" },
+                                pool.read.map { "Read \(BeszelFormat.speed($0))" },
+                                pool.write.map { "Write \(BeszelFormat.speed($0))" },
                             ].compactMap(\.self).joined(separator: " · "))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
@@ -163,17 +163,17 @@ private struct DiskRow: View {
             HStack {
                 Text(disk.name).font(.headline)
                 Spacer()
-                if let percent = percentOf(disk.used, disk.total) { Text(Format.percent(percent)).monospacedDigit() }
+                if let percent = percentOf(disk.used, disk.total) { Text(BeszelFormat.percent(percent)).monospacedDigit() }
             }
             if let percent = percentOf(disk.used, disk.total) {
                 ProgressView(value: min(percent, 100), total: 100)
                     .tint(percent < 65 ? .green : percent < 85 ? .orange : .red)
             }
             Text([
-                disk.used.map { "\(Format.bytes($0)) used" },
-                disk.total.map { "of \(Format.bytes($0))" },
-                disk.read.map { "Read \(Format.speed($0))" },
-                disk.write.map { "Write \(Format.speed($0))" },
+                disk.used.map { "\(BeszelFormat.bytes($0)) used" },
+                disk.total.map { "of \(BeszelFormat.bytes($0))" },
+                disk.read.map { "Read \(BeszelFormat.speed($0))" },
+                disk.write.map { "Write \(BeszelFormat.speed($0))" },
             ].compactMap(\.self).joined(separator: " · "))
             .font(.footnote)
             .foregroundStyle(.secondary)
@@ -193,13 +193,13 @@ private struct DiskScreen: View {
                     .listRowInsets(EdgeInsets())
             }
             Section {
-                ValueRow(title: "Used", value: disk.used.map(Format.bytes))
-                ValueRow(title: "Size", value: disk.total.map(Format.bytes))
-                ValueRow(title: "Read", value: disk.read.map(Format.speed))
-                ValueRow(title: "Write", value: disk.write.map(Format.speed))
-                ValueRow(title: "Total Read", value: disk.totalRead.map(Format.bytes))
-                ValueRow(title: "Total Written", value: disk.totalWritten.map(Format.bytes))
-                ValueRow(title: "Utilisation", value: disk.utilisation.map(Format.percent))
+                ValueRow(title: "Used", value: disk.used.map(BeszelFormat.bytes))
+                ValueRow(title: "Size", value: disk.total.map(BeszelFormat.bytes))
+                ValueRow(title: "Read", value: disk.read.map(BeszelFormat.speed))
+                ValueRow(title: "Write", value: disk.write.map(BeszelFormat.speed))
+                ValueRow(title: "Total Read", value: disk.totalRead.map(BeszelFormat.bytes))
+                ValueRow(title: "Total Written", value: disk.totalWritten.map(BeszelFormat.bytes))
+                ValueRow(title: "Utilisation", value: disk.utilisation.map(BeszelFormat.percent))
                 ValueRow(title: "Read Wait", value: disk.readWait.map { "\($0.formatted(.number.precision(.fractionLength(1)))) ms" })
                 ValueRow(title: "Write Wait", value: disk.writeWait.map { "\($0.formatted(.number.precision(.fractionLength(1)))) ms" })
             }
@@ -227,10 +227,10 @@ struct NetworkDetailScreen: View {
                                     .listRowInsets(EdgeInsets())
                             }
                             Section {
-                                ValueRow(title: "Upload", value: Format.speed(interface.upload))
-                                ValueRow(title: "Download", value: Format.speed(interface.download))
-                                ValueRow(title: "Total Up", value: interface.totalUp.map(Format.bytes))
-                                ValueRow(title: "Total Down", value: interface.totalDown.map(Format.bytes))
+                                ValueRow(title: "Upload", value: BeszelFormat.speed(interface.upload))
+                                ValueRow(title: "Download", value: BeszelFormat.speed(interface.download))
+                                ValueRow(title: "Total Up", value: interface.totalUp.map(BeszelFormat.bytes))
+                                ValueRow(title: "Total Down", value: interface.totalDown.map(BeszelFormat.bytes))
                                 ValueRow(title: "Wi-Fi Signal", value: interface.signal.map { "\(Int($0)) dBm" })
                             }
                         }
@@ -238,7 +238,7 @@ struct NetworkDetailScreen: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(interface.name).font(.headline)
-                            Text("↑ \(Format.speed(interface.upload))  ↓ \(Format.speed(interface.download))")
+                            Text("↑ \(BeszelFormat.speed(interface.upload))  ↓ \(BeszelFormat.speed(interface.download))")
                                 .font(.footnote.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
@@ -278,13 +278,13 @@ struct GPUDetailScreen: View {
             }
             ForEach(model.deviceDetails.gpus) { gpu in
                 Section(gpu.name) {
-                    ValueRow(title: "Usage", value: gpu.usage.map(Format.percent))
+                    ValueRow(title: "Usage", value: gpu.usage.map(BeszelFormat.percent))
                     if let used = gpu.memoryUsed {
-                        ValueRow(title: "Memory", value: gpu.memoryTotal.map { "\(Format.bytes(used * 1_048_576)) of \(Format.bytes($0 * 1_048_576))" } ?? Format.bytes(used * 1_048_576))
+                        ValueRow(title: "Memory", value: gpu.memoryTotal.map { "\(BeszelFormat.bytes(used * 1_048_576)) of \(BeszelFormat.bytes($0 * 1_048_576))" } ?? BeszelFormat.bytes(used * 1_048_576))
                     }
                     ValueRow(title: "Power", value: gpu.power.map { "\($0.formatted(.number.precision(.fractionLength(1)))) W" })
                     ForEach(gpu.engines.sorted { $0.key < $1.key }, id: \.key) { name, value in
-                        ValueRow(title: name.capitalized, value: Format.percent(value))
+                        ValueRow(title: name.capitalized, value: BeszelFormat.percent(value))
                     }
                 }
             }
@@ -306,7 +306,7 @@ struct FansDetailScreen: View {
             }
             if !parts.batteries.isEmpty {
                 Section("Batteries") {
-                    ForEach(parts.batteries) { ValueRow(title: $0.name, value: Format.percent($0.value)) }
+                    ForEach(parts.batteries) { ValueRow(title: $0.name, value: BeszelFormat.percent($0.value)) }
                 }
             }
         }
@@ -323,10 +323,10 @@ struct ContainersDetailScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(container.name).font(.headline)
                     Text([
-                        container.cpu.map { "CPU \(Format.percent($0))" },
-                        container.memory.map { "Memory \(Format.bytes($0))" },
-                        container.sent.map { "↑ \(Format.speed($0))" },
-                        container.received.map { "↓ \(Format.speed($0))" },
+                        container.cpu.map { "CPU \(BeszelFormat.percent($0))" },
+                        container.memory.map { "Memory \(BeszelFormat.bytes($0))" },
+                        container.sent.map { "↑ \(BeszelFormat.speed($0))" },
+                        container.received.map { "↓ \(BeszelFormat.speed($0))" },
                     ].compactMap(\.self).joined(separator: " · "))
                     .font(.footnote.monospacedDigit())
                     .foregroundStyle(.secondary)

@@ -83,7 +83,7 @@ public final class AppEnvironment {
     /// Every enabled server that knows machines, with its source, for the Servers tab.
     public func machineSources() -> [(instance: ServiceInstance, source: any MachineSource)] {
         enabledInstances().compactMap { instance in
-            registry.module(for: instance.kindID)?.machineSource(for: instance, context: context).map { (instance, $0) }
+            registry.module(for: instance.kindID)?.machineSource(for: instance, context: context).map { (instance: instance, source: $0) }
         }
     }
 

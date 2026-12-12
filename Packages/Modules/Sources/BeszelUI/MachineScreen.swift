@@ -111,8 +111,8 @@ struct MachineScreen: View {
     @ViewBuilder private func detailsSection(_ parts: DeviceDetails) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Details").font(.headline).padding(.bottom, 8)
-            DetailLink(title: "CPU", systemImage: "cpu", value: parts.cpu.usage.map(Format.percent)) { CPUDetailScreen(model: model) }
-            DetailLink(title: "Memory", systemImage: "memorychip", value: parts.memory.percent.map(Format.percent)) { MemoryDetailScreen(model: model) }
+            DetailLink(title: "CPU", systemImage: "cpu", value: parts.cpu.usage.map(BeszelFormat.percent)) { CPUDetailScreen(model: model) }
+            DetailLink(title: "Memory", systemImage: "memorychip", value: parts.memory.percent.map(BeszelFormat.percent)) { MemoryDetailScreen(model: model) }
             if !parts.disks.isEmpty || !parts.drives.isEmpty || !parts.pools.isEmpty {
                 DetailLink(title: "Disks", systemImage: "internaldrive", value: "\(parts.disks.count)") { DisksDetailScreen(model: model) }
             }
@@ -168,7 +168,9 @@ struct DetailLink<Destination: View>: View {
     @ViewBuilder let destination: () -> Destination
 
     var body: some View {
-        NavigationLink(destination: destination) {
+        NavigationLink {
+            destination()
+        } label: {
             HStack {
                 Label(title, systemImage: systemImage)
                 Spacer()

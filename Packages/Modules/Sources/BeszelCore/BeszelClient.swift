@@ -107,7 +107,7 @@ public struct BeszelClient: BeszelServicing {
 
 /// PocketBase dates: `2026-12-12 21:00:00.123Z`, always UTC.
 enum PocketBaseDate {
-    private static let formatter: DateFormatter = {
+    nonisolated(unsafe) private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")

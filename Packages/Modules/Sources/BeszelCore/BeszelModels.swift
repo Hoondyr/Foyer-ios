@@ -23,6 +23,8 @@ struct RecordList<Item: Decodable>: Decodable {
     enum CodingKeys: String, CodingKey { case items }
 }
 
+extension RecordList: Sendable where Item: Sendable {}
+
 /// A machine Beszel watches (`systems`).
 public struct BeszelSystem: Decodable, Hashable, Sendable, Identifiable {
     public let id: String

@@ -46,7 +46,7 @@ private func machine(_ name: String, _ status: MachineStatus, server: ServerTag)
     @Test func mergesAndSortsDownFirst() async {
         let a = FakeMachineSource(.success([machine("nas", .up, server: hubA), machine("pi", .down, server: hubA)]))
         let b = FakeMachineSource(.success([machine("Backup", .paused, server: hubB), machine("alpha", .up, server: hubB)]))
-        let model = MachinesModel(sources: [(hubA, a), (hubB, b)])
+        let model = MachinesModel(sources: [(server: hubA, source: a), (server: hubB, source: b)])
         await model.load()
         #expect(model.machines.value?.map(\.name) == ["pi", "Backup", "alpha", "nas"])
         #expect(model.failures.isEmpty)
@@ -55,7 +55,7 @@ private func machine(_ name: String, _ status: MachineStatus, server: ServerTag)
     @Test func failingSourceDoesNotHideOthers() async {
         let a = FakeMachineSource(.failure(.unreachable("down")))
         let b = FakeMachineSource(.success([machine("nas", .up, server: hubB)]))
-        let model = MachinesModel(sources: [(hubA, a), (hubB, b)])
+        let model = MachinesModel(sources: [(server: hubA, source: a), (server: hubB, source: b)])
         await model.load()
         #expect(model.machines.value?.map(\.name) == ["nas"])
         #expect(model.failures == [ServerFailure(server: hubA, error: .unreachable("down"))])
@@ -63,7 +63,7 @@ private func machine(_ name: String, _ status: MachineStatus, server: ServerTag)
 
     @Test func everySourceFailingIsAFailedLoad() async {
         let a = FakeMachineSource(.failure(.unauthorized))
-        let model = MachinesModel(sources: [(hubA, a)])
+        let model = MachinesModel(sources: [(server: hubA, source: a)])
         await model.load()
         guard case .failed(.unauthorized, _) = model.machines else {
             Issue.record("expected a failed load, got \(model.machines)")
@@ -76,7 +76,7 @@ private func machine(_ name: String, _ status: MachineStatus, server: ServerTag)
         // The first source answers last; its machines must still be named for it.
         let a = FakeMachineSource(.failure(.timedOut), hold: true)
         let b = FakeMachineSource(.success([machine("nas", .up, server: hubB)]))
-        let model = MachinesModel(sources: [(hubA, a), (hubB, b)])
+        let model = MachinesModel(sources: [(server: hubA, source: a), (server: hubB, source: b)])
         let load = Task { await model.load() }
         let held = await waitUntil { await a.isHeld }
         await a.release()
@@ -88,7 +88,7 @@ private func machine(_ name: String, _ status: MachineStatus, server: ServerTag)
 
     @Test func cancelledLoadIsNotAFailure() async {
         let a = FakeMachineSource(.success([machine("nas", .up, server: hubA)]))
-        let model = MachinesModel(sources: [(hubA, a)])
+        let model = MachinesModel(sources: [(server: hubA, source: a)])
         await model.load()
         await a.set(.failure(.cancelled))
         await model.load()
@@ -102,7 +102,7 @@ private func machine(_ name: String, _ status: MachineStatus, server: ServerTag)
 
     @Test func refreshKeepsCardsWhileLoading() async {
         let a = FakeMachineSource(.success([machine("nas", .up, server: hubA)]))
-        let model = MachinesModel(sources: [(hubA, a)])
+        let model = MachinesModel(sources: [(server: hubA, source: a)])
         await model.load()
         await a.set(.success([machine("nas", .down, server: hubA)]))
         await a.hold()

@@ -9,7 +9,7 @@ enum MetricUnit {
     func format(_ value: Double) -> String {
         switch self {
         case .percent: value.formatted(.number.precision(.fractionLength(0))) + "%"
-        case .bytesPerSecond: Format.speed(value)
+        case .bytesPerSecond: BeszelFormat.speed(value)
         case .celsius: value.formatted(.number.precision(.fractionLength(0))) + "°"
         }
     }
@@ -74,7 +74,7 @@ struct MetricChart: View {
     }
 }
 
-enum Format {
+enum BeszelFormat {
     static func bytes(_ value: Double) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(value), countStyle: .binary)
     }
