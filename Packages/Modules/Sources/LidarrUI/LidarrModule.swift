@@ -52,6 +52,18 @@ public struct LidarrModule: ServiceModule {
     }
 
     /// Calendar and history rows carry the album id.
+    public func manualImportView(
+        for item: ActivityItem, instance: ServiceInstance, context: ServiceContext,
+        onImported: @escaping @MainActor () -> Void
+    ) -> AnyView? {
+        guard let downloadID = item.downloadID else { return nil }
+        return AnyView(ManualImportScreen(title: item.title, source: .download(downloadID), onImported: onImported) {
+            () async throws(APIError) -> any ManualImporting in
+            let connection = try await context.connections.connection(for: instance)
+            return LidarrClient(http: context.http, connection: connection).manualImporter()
+        })
+    }
+
     public func detailView(mediaID: Int, instance: ServiceInstance, context: ServiceContext) -> AnyView? {
         AnyView(LidarrAlbumLoader(albumID: mediaID, instance: instance, context: context))
     }
