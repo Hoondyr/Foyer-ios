@@ -4,7 +4,7 @@ This is the rule book for a thread asked to add a new service (Prowlarr, qBittor
 
 If the service has the *arr API shape (`api/v1` or `api/v3`, `X-Api-Key`, `/ping`, `command`), also read [arr-shaped-services.md](arr-shaped-services.md). That guide says what you can reuse as is.
 
-> **Where a service shows up and how it signs in were settled in the navigation step** (roadmap step 12, built as 12a and 12b; see `docs/superpowers/specs/2026-12-11-navigation-design.md`). A library service adds a section to the one Library tab. An add-on service such as Bazarr adds parts inside another kind's screens through the add-on hooks below (built in step 14, `docs/superpowers/specs/2026-12-12-bazarr-design.md`). Beszel, Portainer and SSH get a Servers tab in their own phase. A service that fits none of these, such as Prowlarr or qBittorrent, has no agreed home: stop and ask the person. Don't invent an answer.
+> **Where a service shows up and how it signs in were settled in the navigation step** (roadmap step 12, built as 12a and 12b; see `docs/superpowers/specs/2026-12-11-navigation-design.md`). A library service adds a section to the one Library tab. An add-on service such as Bazarr adds parts inside another kind's screens through the add-on hooks below (built in step 14, `docs/superpowers/specs/2026-12-12-bazarr-design.md`). Beszel, Portainer and SSH show up in the Servers tab through the machines hook below (built in Servers S1, `docs/superpowers/specs/2026-12-12-servers-design.md`). A service that fits none of these, such as Prowlarr or qBittorrent, has no agreed home: stop and ask the person. Don't invent an answer.
 
 ## Before you start
 
@@ -56,7 +56,12 @@ What a service shows comes from these `ServiceModule` hooks:
   A host kind that should show add-ons calls these from its screens, as `MovieDetailScreen`, `SeriesDetailScreen` and the two list screens do.
 - `serverSettings()` (optional, `@MainActor`, default nil): extra sections for this kind's server editor in Settings, such as Lidarr's "Missing Art from Deezer" switch.
 
-Return `nil` for what doesn't apply. A service with no library gets its place from its own phase, as the navigation spec says. The Servers card hook comes in the Servers phase. Anything else, such as qBittorrent, has no agreed home yet: ask the person.
+- **Servers tab hooks** (Beszel is the example, `Sources/BeszelUI/BeszelModule.swift`):
+  - `machineSource(for:context:)`: a `MachineSource` (`Sources/Core/Machines/Machine.swift`) whose `machines()` returns `MachineSummary` cards. `MachineID` is the server plus the source's own key. `MachinesModel` loads every source at once; a failing one is named in `ServerFailuresBanner` and doesn't hide the others.
+  - `machineScreen(for:instance:context:)`: the screen a card opens.
+  - `ServiceKind.machineLink` (for example `"system/{id}"`) adds "Open in <Kind>" to a card's long-press menu.
+
+Return `nil` for what doesn't apply. Anything else, such as qBittorrent, has no agreed home yet: ask the person.
 
 ## Step 3: Instances, keys and addresses
 
@@ -72,14 +77,14 @@ You get these for free. Don't rebuild them.
   - Each session carries its server's `ServerTag` (id and name). Pass the sessions and the `connectFailures` to the list screens.
 - **Identity is per server.** The same show on two servers is two rows. Rows, selections and routes use `ServedID(server:item:)` and `Served<Item>` (`Sources/LibraryManagerCore/Served.swift`), never the bare item id. Route values carry the server (`SeriesRoute(server:id:)`), and every screen behind a row acts on that row's server only.
 
-**⚠ Decided in the navigation step:** sign-in that isn't an API key. Today these parts assume an API key:
-- `Connection` holds an `apiKey`.
-- `HTTPClient` sends it as the `X-Api-Key` header.
-- `URLProber` checks reachability with `GET /ping`. A service whose `ping` lives elsewhere sets `ServiceKind.probePrefix` (Bazarr: `api/system`, so `<base>/api/system/ping`); the fallback-URL check and Test Connection use it.
-- `testConnection(baseURL:apiKey:context:)` takes a key.
-- The server form has an "API Key" field (`Sources/SharedUI/InstanceEditor.swift`).
+**Sign-in (Servers S1).** `ServiceKind.signIn` says how a kind's servers sign in, and the server form shows the matching fields:
+- `.apiKey` (default): the API key field. `HTTPClient` sends it as `X-Api-Key`.
+- `.emailPassword` (Beszel): a Password | API Key switch. The Keychain holds a `LoginSecret` (`Sources/Core/Instances/SignIn.swift`): `LoginSecret.password(email:password:)` saved as JSON, or a pasted key saved as itself. The module's client decodes it, signs in, and sends its own header with `Endpoint.headers`, using a `Connection` with an empty `apiKey` so `HTTPClient` sends no `X-Api-Key` (see `BeszelClient.send` and `BeszelSession`).
+- `testConnection(baseURL:apiKey:context:)` receives the saved secret as `apiKey` either way.
 
-qBittorrent (username, password and a cookie) and other services need a change here first.
+**Reachability.** `ServiceKind.probe` is a `ProbeRule` (`Sources/Core/Networking/ProbeRule.swift`): the path that answers and what counts as an answer. The default is `.arrPing()` (`<base>/ping` with `{"status":"OK"}`); `probePrefix` still works (Bazarr: `.arrPing(prefix: "api/system")`). Beszel uses `ProbeRule(path: "api/health", expect: .healthCode200)`. The fallback-URL check and Test Connection use the kind's rule.
+
+qBittorrent (username, password and a cookie) would need a third sign-in kind.
 
 ## Step 4: The client
 

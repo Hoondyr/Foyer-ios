@@ -105,6 +105,6 @@ public enum ChartSeries {
     }
 
     private static func points(_ records: [StatsRecord], _ series: String, _ pick: (SystemStats) -> Double?) -> [ChartPoint] {
-        []
+        records.compactMap { record in pick(record.stats).map { ChartPoint(date: record.created, series: series, value: $0) } }
     }
 }

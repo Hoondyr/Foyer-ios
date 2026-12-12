@@ -37,9 +37,30 @@ public final class MachineDetailModel {
         )
     }
 
-    public func load() async {}
+    public func load() async {
+        let system = systemID, client = client
+        let previous = (details.value, alerts.value, smart.value, zfs.value)
+        details = .loading(previous: previous.0)
+        alerts = .loading(previous: previous.1)
+        smart = .loading(previous: previous.2)
+        zfs = .loading(previous: previous.3)
+        async let ranged: Void = loadRange()
+        async let facts = Self.result { () async throws(APIError) -> SystemDetails? in try await client.details(system: system) }
+        async let alertList = Self.result { () async throws(APIError) -> [BeszelAlert] in try await client.alerts(system: system) }
+        async let drives = Self.result { () async throws(APIError) -> [SmartDevice] in try await client.smartDevices(system: system) }
+        async let pools = Self.result { () async throws(APIError) -> [ZfsPool] in try await client.zfsPools(system: system) }
+        details = Self.state(await facts, previous: previous.0)
+        alerts = Self.state(await alertList, previous: previous.1)
+        smart = Self.state(await drives, previous: previous.2)
+        zfs = Self.state(await pools, previous: previous.3)
+        await ranged
+    }
 
-    public func setRange(_ range: ChartRange) async {}
+    /// Picks a range and loads its history; only the last range picked lands.
+    public func setRange(_ range: ChartRange) async {
+        self.range = range
+        await loadRange()
+    }
 
     private func loadRange() async {
         rangeGeneration += 1

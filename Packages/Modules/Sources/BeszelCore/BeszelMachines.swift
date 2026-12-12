@@ -12,7 +12,7 @@ public struct BeszelMachines: MachineSource {
     }
 
     public func machines() async throws(APIError) -> [MachineSummary] {
-        []
+        try await client.systems().map { Self.summary($0, server: server) }
     }
 
     static func summary(_ system: BeszelSystem, server: ServerTag) -> MachineSummary {

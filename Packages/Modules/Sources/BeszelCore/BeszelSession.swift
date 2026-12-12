@@ -18,7 +18,32 @@ public actor BeszelSession {
 
     /// The token to send. `connection.apiKey` is the saved `LoginSecret`.
     public func token(http: HTTPClient, connection: Connection) async throws(APIError) -> String {
-        ""
+        let secret = connection.apiKey
+        guard !secret.isEmpty else { throw .missingAPIKey }
+        switch LoginSecret.decode(secret) {
+        case let .token(key):
+            return key
+        case let .password(email, password):
+            if let token, tokenSecret == secret { return token }
+            if let running = signingIn, running.secret == secret {
+                return try await running.task.value.get()
+            }
+            let task = Task { () -> Result<String, APIError> in
+                do throws(APIError) {
+                    return .success(try await Self.signIn(email: email, password: password, http: http, baseURL: connection.baseURL))
+                } catch {
+                    return .failure(error)
+                }
+            }
+            signingIn = (secret, task)
+            let result = await task.value
+            if signingIn?.task == task { signingIn = nil }
+            if case let .success(fresh) = result {
+                token = fresh
+                tokenSecret = secret
+            }
+            return try result.get()
+        }
     }
 
     /// Forget a token the hub refused, unless a newer one already replaced it.

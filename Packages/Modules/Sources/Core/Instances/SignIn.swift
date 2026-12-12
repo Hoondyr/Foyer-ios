@@ -17,10 +17,20 @@ public enum LoginSecret: Codable, Sendable, Hashable {
     private struct Login: Codable { let email: String; let password: String }
 
     public func encoded() -> String {
-        ""
+        switch self {
+        case let .token(token):
+            return token
+        case let .password(email, password):
+            let data = (try? JSONEncoder().encode(Login(email: email, password: password))) ?? Data()
+            return String(decoding: data, as: UTF8.self)
+        }
     }
 
+    /// A saved login, or anything else as a pasted token.
     public static func decode(_ secret: String) -> LoginSecret {
-        .token(secret)
+        if let login = try? JSONDecoder().decode(Login.self, from: Data(secret.utf8)) {
+            return .password(email: login.email, password: login.password)
+        }
+        return .token(secret)
     }
 }

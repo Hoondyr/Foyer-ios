@@ -67,7 +67,13 @@ public struct HTTPClient: Sendable {
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.httpMethod = endpoint.method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue(connection.apiKey, forHTTPHeaderField: "X-Api-Key")
+        // A service that signs in another way (Beszel) sends an empty key and its own header.
+        if !connection.apiKey.isEmpty {
+            request.setValue(connection.apiKey, forHTTPHeaderField: "X-Api-Key")
+        }
+        for (name, value) in endpoint.headers {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
         if let form = endpoint.form {
             var encoder = URLComponents()
             encoder.queryItems = form

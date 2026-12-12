@@ -59,6 +59,7 @@ jobs:
             -only-testing:LibraryManagerCoreTests/MissingListMultiServerTests \
             -only-testing:LibraryManagerCoreTests/MissingMergeTests \
             -only-testing:CoreTests/HistoryFeedTests \
+            -only-testing:CoreTests/MachinesModelTests \
             | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
 
       - name: Test Modules package

@@ -81,7 +81,22 @@ public struct BeszelClient: BeszelServicing {
     /// Sends with the session's token. A login whose token has expired signs in once more and
     /// tries again; a second refusal is reported, never retried.
     func send<Response>(_ endpoint: Endpoint<Response>) async throws(APIError) -> Response {
-        throw .notFound
+        let bare = Connection(baseURL: connection.baseURL, apiKey: "")
+        var request = endpoint
+        let token = try await session.token(http: http, connection: connection)
+        request.headers["Authorization"] = token
+        do throws(APIError) {
+            return try await http.send(request, on: bare)
+        } catch {
+            guard error == .unauthorized, case .password = LoginSecret.decode(connection.apiKey) else { throw error }
+            await session.invalidate(token)
+            request.headers["Authorization"] = try await session.token(http: http, connection: connection)
+            do throws(APIError) {
+                return try await http.send(request, on: bare)
+            } catch {
+                throw error == .unauthorized ? BeszelSession.rejected : error
+            }
+        }
     }
 
     static func endpoint<Item: Decodable & Sendable>(_ method: HTTPMethod, _ path: String, query: [URLQueryItem] = [], body: (any Encodable & Sendable)? = nil, as type: Item.Type) -> Endpoint<Item> {
@@ -97,7 +112,8 @@ public struct BeszelClient: BeszelServicing {
     }
 
     static func rangeFilter(system: String, range: ChartRange, now: Date) -> String {
-        ""
+        let since = PocketBaseDate.string(from: now.addingTimeInterval(-range.span))
+        return "system='\(escape(system))' && type='\(range.rawValue)' && created > '\(since)'"
     }
 
     private static func escape(_ value: String) -> String {

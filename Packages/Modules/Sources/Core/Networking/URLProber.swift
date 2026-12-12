@@ -21,8 +21,8 @@ extension URLProber {
     }
 }
 
-/// Asks `<baseURL>/ping`, which Sonarr and Radarr answer without an API key.
-/// Only a 2xx reply with the servers' `{"status": "OK"}` body counts, so a captive portal,
+/// Asks `<baseURL>/ping` (or a kind's own `ProbeRule` path), which the servers answer without a key.
+/// Only a 2xx reply with the body the rule expects counts, so a captive portal,
 /// login redirect or router page that answers every path doesn't win.
 public struct HTTPProber: URLProber {
     private let session: URLSession
@@ -32,21 +32,22 @@ public struct HTTPProber: URLProber {
     }
 
     public func answers(_ baseURL: URL, timeout: Duration) async -> Bool {
-        await check(baseURL, timeout: timeout).answered
+        await check(baseURL, rule: .arrPing(), timeout: timeout).answered
     }
 
     public func answers(_ baseURL: URL, rule: ProbeRule, timeout: Duration) async -> Bool {
         await check(baseURL, rule: rule, timeout: timeout).answered
     }
 
-    public func check(_ baseURL: URL, rule: ProbeRule, timeout: Duration) async -> ProbeResult {
-        await check(baseURL, timeout: timeout)
-    }
-
     /// The same check as `answers`, with what happened, for showing in Test Connection.
     public func check(_ baseURL: URL, timeout: Duration) async -> ProbeResult {
+        await check(baseURL, rule: .arrPing(), timeout: timeout)
+    }
+
+    /// Asks `<baseURL>/<rule.path>` and accepts only the reply the rule expects.
+    public func check(_ baseURL: URL, rule: ProbeRule, timeout: Duration) async -> ProbeResult {
         let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
-        var request = URLRequest(url: baseURL.appending(path: "ping"), timeoutInterval: seconds)
+        var request = URLRequest(url: baseURL.appending(path: rule.path), timeoutInterval: seconds)
         request.httpMethod = "GET"
         // Never a saved reply: one saved at home made the home address look reachable away from home.
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
@@ -56,17 +57,31 @@ public struct HTTPProber: URLProber {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { return ProbeResult(answered: false, detail: "Not an HTTP reply") }
             guard (200..<300).contains(http.statusCode) else {
-                return ProbeResult(answered: false, detail: "HTTP \(http.statusCode) from /ping")
+                return ProbeResult(answered: false, detail: "HTTP \(http.statusCode) from /\(rule.path)")
             }
-            struct Ping: Decodable { let status: String }
-            guard let ping = try? JSONDecoder().decode(Ping.self, from: data), ping.status.lowercased() == "ok" else {
-                return ProbeResult(answered: false, detail: "/ping didn't return the server's reply")
+            guard Self.accepts(data, rule.expect) else {
+                return ProbeResult(answered: false, detail: "/\(rule.path) didn't return the server's reply")
             }
             return ProbeResult(answered: true, detail: "Answered in \(elapsed())")
         } catch let error as URLError {
             return ProbeResult(answered: false, detail: "URL error \(error.code.rawValue) after \(elapsed())")
         } catch {
             return ProbeResult(answered: false, detail: "\(error.localizedDescription) after \(elapsed())")
+        }
+    }
+}
+
+extension HTTPProber {
+    static func accepts(_ data: Data, _ expect: ProbeRule.Expect) -> Bool {
+        switch expect {
+        case .statusOK:
+            struct Ping: Decodable { let status: String }
+            guard let ping = try? JSONDecoder().decode(Ping.self, from: data) else { return false }
+            return ping.status.lowercased() == "ok"
+        case .healthCode200:
+            struct Health: Decodable { let code: Int }
+            guard let health = try? JSONDecoder().decode(Health.self, from: data) else { return false }
+            return health.code == 200
         }
     }
 }
