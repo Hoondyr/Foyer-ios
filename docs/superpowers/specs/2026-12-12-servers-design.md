@@ -2,7 +2,7 @@
 
 Roadmap step 14 (tail): "Then the Servers tab (Beszel, Portainer, SSH)". Follows `docs/superpowers/specs/2026-12-11-navigation-design.md` (decisions 5 and 6, "How each later service slots in") and `docs/modules/adding-a-service.md`.
 
-**Status:** design sketch approved by the person on 2026-12-12, with one expansion from them: Portainer is a full manager, not a container list (see "Portainer"). This document writes that up.
+**Status:** **approved by the person on 2026-12-12** ("all except files sound good"). Their additions: Portainer is a full manager, Beszel has detail screens, and SSH follows YOMO (server tools, snippets, easy key setup). S1 (Servers tab and Beszel) is next.
 
 ## Why
 
@@ -135,13 +135,12 @@ Reached from the machine screen when an SSH host is linked. Actions that need ro
 - **tmux:** list sessions, create, attach in the terminal, rename, kill (asks first). Starting a session in tmux keeps work running after the phone disconnects.
 - **Snippets:** saved commands, grouped, for one host or all. Run in a terminal, or run and show the output in a sheet.
 
-### Proposed additions (my proposals, for the person to confirm)
+### Additions (proposed by Claude, confirmed by the person 2026-12-12)
 - **Processes:** a top-style list (CPU, memory, user, command) sorted and searchable, with Kill and Force Kill (asks first).
 - **Updates:** pending package updates (apt, dnf or pacman, detected), with Upgrade All run in a temporary terminal; a "Restart required" note.
 - **Power:** Reboot and Shut Down on the machine screen (ask first, `sudo` in a temporary terminal).
-- **Files (later, optional):** an SFTP file browser with a text editor for config and compose files. Large; offered as its own build after the rest.
 
-Not planned: port forwarding, Mosh, jump hosts, broadcast input to several terminals. They can be asked for later.
+Not planned: an SFTP file browser (dropped by the person, 2026-12-12), port forwarding, Mosh, jump hosts, broadcast input to several terminals. They can be asked for later.
 
 ## Changes to the shared parts
 
@@ -182,9 +181,8 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 3. **S3: Portainer stacks.** Stack list, editor, redeploy, create, delete; Git pull and redeploy.
 4. **S4: Portainer images, volumes and networks.**
 5. **S5: SSH terminal.** Keys, install command, host keys, the terminal, several sessions with the floating button, and the container console on the same terminal screen.
-6. **S6: Server tools.** Systemd, System Logs, Cron Jobs, Authorized Keys, tmux (plus Processes, Updates and Power if confirmed).
+6. **S6: Server tools.** Systemd, System Logs, Cron Jobs, Authorized Keys, tmux, Processes, Updates and Power.
 7. **S7: Snippets.**
-8. *(Optional)* **S8: Files** over SFTP.
 
 **Main is fast-forwarded after each build the person approves** (the person, 2026-12-12), so S1 lands in main before S2 is built on top. The branch keeps its name throughout.
 
