@@ -12,9 +12,15 @@ public struct ProfileChip: View {
 
     public var body: some View {
         Button(action: action) {
-            Label(name, systemImage: "sparkles.tv")
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
+            // A tight icon gap and a little shrink room, so common names like
+            // "[SQP] SQP-1 WEB (1080p)" fit the header's text column in full.
+            HStack(spacing: 5) {
+                Image(systemName: "sparkles.tv").imageScale(.small)
+                Text(name)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .font(.caption.weight(.semibold))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(.ultraThinMaterial, in: Capsule())
