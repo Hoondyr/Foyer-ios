@@ -1,7 +1,7 @@
 import Foundation
 
 public enum HTTPMethod: String, Sendable {
-    case get = "GET", post = "POST", put = "PUT", delete = "DELETE", patch = "GET" // stub
+    case get = "GET", post = "POST", put = "PUT", delete = "DELETE", patch = "PATCH-STUB"
 }
 
 /// A response with no meaningful body (or an empty one).
