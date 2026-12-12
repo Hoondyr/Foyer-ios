@@ -18,7 +18,7 @@
 - Supported servers: Sonarr v4+ and Radarr v5+. On an older server, show the server's error with "Use the web UI for this server". Nothing is imported.
 - A file is imported only when its checkbox is on. Files with no rejections start checked; files with rejections start unchecked.
 - `quality` (with `revision`) and `languages` are kept as raw JSON and sent back unchanged unless the person picks new ones. A new quality is sent as `{"quality": <definition's quality object>, "revision": {"version": 1, "real": 0, "isRepack": false}}`.
-- Import modes: Auto (default, `"auto"`), Move (`"move"`), Copy (`"copy"`).
+- Import modes: Move Files (`"move"`), Hardlink/Copy Files (`"copy"`). No Auto and no default: import waits for a choice (changed 2026-12-12, see the end of this plan).
 - Success banner text: "Imported N files" ("Imported 1 file" for one).
 - Push RED commits with tests only, confirm CI fails for the expected reason, then push GREEN. Merge by pushing `main` only.
 
@@ -198,3 +198,10 @@ In SonarrSourcesTests and RadarrSourcesTests: the queue item from the fixture ha
 - [x] Run `review-package` from merge-base to HEAD; dispatch an opus reviewer with code-reviewer.md, this plan, the spec and the Review Focus list.
 - [x] Fix Critical/Important findings with RED→GREEN on CI; ledger the minors.
 - [x] Fast-forward `main`, push `main` only, confirm the main build is green, and report to the person with the device-test checklist.
+
+## Change 2026-12-12: explicit import mode
+The person asked to remove Auto and make them choose, like Radarr. Done on `fix/manual-import-mode` with TDD on CI:
+- `ImportMode` is `move`, `copy`, titled "Move Files" and "Hardlink/Copy Files".
+- `ManualImportModel.mode` is `ImportMode?`, nil at first. `canImport` needs a mode. `blockReason` names a missing match first, then "Choose Move or Hardlink/Copy".
+- `ImportFeedback.result(.failed)` strips a leading .NET exception name (`Namespace.SomethingException: `).
+- Tests: `importModes`, `cleanFilesStartSelected`, `importWaitsForAModeChoice`, `matchProblemsComeBeforeTheModeReminder`, `importFailureDropsTheServerExceptionName`.

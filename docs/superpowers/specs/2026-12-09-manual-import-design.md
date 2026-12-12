@@ -19,7 +19,7 @@ Today the only fix is the web UI. The person wants to fix this from the phone wi
   - **Radarr:** movie, quality, languages, release group.
 - Select several files and set the series/movie, season, quality or languages for all of them at once.
 - After an edit, ask the server to re-check the file, so its rejections are current.
-- Import the selected files with a chosen mode (Auto, Move, Copy). Follow the import command in the feedback banner. Refresh Activity when it finishes.
+- Import the selected files with a chosen mode (Move Files or Hardlink/Copy Files; no Auto and no default, see the 2026-12-12 update below). Follow the import command in the feedback banner. Refresh Activity when it finishes.
 
 ## Non-goals
 - ~~Importing from an arbitrary folder.~~ *Changed by the person on 2026-12-11: folder import is added in Phase 3c (Missing), from a Manual Import button on the Missing screen, with a folder picker, Interactive Import and Move Automatically. See `docs/superpowers/plans/2026-12-11-parity-3c-missing.md`.*
@@ -49,7 +49,7 @@ Today the only fix is the web UI. The person wants to fix this from the phone wi
   - Toolbar: Select All / None, and a "Set for Selected" menu (series or movie, season, quality, languages).
   - Bottom bar:
     - "Import N Files" (disabled at 0).
-    - A mode menu: Auto (the default, which lets the server choose), Move, Copy.
+    - A mode menu: Move Files, Hardlink/Copy Files. Nothing is chosen at first and Import waits for a choice (2026-12-12).
 - **File editor (pushed or sheet, a native Form).**
   - **Series or movie:** a searchable picker over the person's library.
   - **Season (Sonarr):** a picker of the series' seasons.
@@ -67,7 +67,7 @@ Today the only fix is the web UI. The person wants to fix this from the phone wi
 - **Re-check.** `POST api/v3/manualimport` with a list of reprocess items, and the server sends back the updated items.
   - Sonarr fields: path, seriesId, seasonNumber, episodeIds, quality, languages, releaseGroup, downloadId, indexerFlags, releaseType.
   - Radarr fields: path, movieId, quality, languages, releaseGroup, downloadId, indexerFlags.
-- **Import.** `POST api/v3/command` with `{"name":"ManualImport","importMode":"auto|move|copy","files":[…]}`.
+- **Import.** `POST api/v3/command` with `{"name":"ManualImport","importMode":"move|copy","files":[…]}`.
   - Sonarr file: path, folderName, seriesId, episodeIds, quality, languages, releaseGroup, indexerFlags, releaseType, downloadId.
   - Radarr file: path, folderName, movieId, quality, languages, releaseGroup, indexerFlags, downloadId.
   - Follow it with the existing command tracker and banner. Success text: "Imported N files".
@@ -110,3 +110,6 @@ Today the only fix is the web UI. The person wants to fix this from the phone wi
 - The exact layout of the card and the form.
 - Whether the editor is pushed or shown as a sheet.
 - The empty and error views, as long as they follow the existing ContentUnavailableView style.
+
+## Update 2026-12-12: no Auto mode
+The person asked to drop "Auto", which Radarr's own Manual Import doesn't offer, after an import moved files they expected to be hardlinked. The mode menu now has only Move Files and Hardlink/Copy Files, nothing is preselected, and Import stays disabled with "Choose Move or Hardlink/Copy" until one is picked. Applies to Sonarr and Radarr alike. Failed imports show the server's message without the .NET exception name.

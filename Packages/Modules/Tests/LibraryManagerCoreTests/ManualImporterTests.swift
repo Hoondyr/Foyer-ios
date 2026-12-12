@@ -62,6 +62,17 @@ import TestSupport
         ]))
     }
 
+    @Test func automaticImportHardlinksOrCopies() async throws {
+        StubURLProtocol.route(host: host, ["POST /api/v3/command": .json(Data(#"{"id": 56, "name": "DownloadedMoviesScan"}"#.utf8))])
+        let id = try await importer(.movie).importAutomatically(folder: "/data/downloads/x")
+        #expect(id == 56)
+        #expect(try body("POST /api/v3/command") == .object([
+            "name": .string("DownloadedMoviesScan"),
+            "path": .string("/data/downloads/x"),
+            "importMode": .string("copy"),
+        ]))
+    }
+
     @Test func qualitiesAndLanguages() async throws {
         StubURLProtocol.route(host: host, [
             "GET /api/v3/qualitydefinition": .json(try fixture("qualitydefinition", in: .module)),
