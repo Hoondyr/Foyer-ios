@@ -120,7 +120,7 @@ import UIKit
 
     @Test func deezerLookupWithNoArtFails() async {
         let suite = "art-\(UUID().uuidString)"
-        UserDefaults(suiteName: suite)!.set(false, forKey: ExternalArtResolver.enabledKey)
+        for source in ArtSource.allCases { UserDefaults(suiteName: suite)!.set(false, forKey: source.enabledKey) }
         let art = ExternalArtResolver(session: StubURLProtocol.session(), defaults: UserDefaults(suiteName: suite)!)
         let deezer = ExternalArt.source(.artist("f0d1a1a6-0f0b-4a2b-9f5c-1c2d3e4f5a6b"))!
         let loader = ImageLoader(session: StubURLProtocol.session(), art: art)

@@ -97,22 +97,59 @@ private func mbReleases(_ links: [[String]]) -> Data {
         )
     }
 
-    /// A dead Deezer link (Deezer answers "no data") falls through to the Apple Music page.
-    @Test func deadDeezerLinkFallsBackToApple() async throws {
+    func serveBoth() {
         StubURLProtocol.register(host: mb) { _ in
-            .response(status: 200, body: mbArtist(["https://www.deezer.com/artist/214696015", "https://music.apple.com/jp/artist/name/77"]))
+            .response(status: 200, body: mbArtist(["https://www.deezer.com/artist/27", "https://music.apple.com/jp/artist/name/77"]))
         }
         StubURLProtocol.register(host: dz) { _ in
-            .response(status: 200, body: Data(#"{"error":{"type":"DataException","message":"no data","code":800}}"#.utf8))
+            .response(status: 200, body: Data(#"{"id":27,"picture_big":"https://cdn.test/images/artist/md5/500x500.jpg"}"#.utf8))
         }
         StubURLProtocol.register(host: apple) { _ in
             .response(status: 200, body: Data(#"<meta property="og:image" content="https://is1-ssl.mzstatic.com/image/thumb/a/b/1200x630cw.png">"#.utf8))
         }
+    }
+
+    @Test func appleFirstByDefault() async throws {
+        serveBoth()
         let url = try await resolver().resolve(.artist(artistMBID))
         #expect(url?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/a/b/500x500bb.jpg")
         let page = try #require(StubURLProtocol.requests(for: apple).first)
         #expect(page.url?.absoluteString == "https://\(apple)/jp/artist/77")
         #expect(page.value(forHTTPHeaderField: "X-Api-Key") == nil)
+        #expect(StubURLProtocol.requests(for: dz).isEmpty)
+    }
+
+    @Test func deezerFirstWhenRanked() async throws {
+        serveBoth()
+        UserDefaults(suiteName: suite)!.set("deezer", forKey: ArtSource.firstKey)
+        #expect(try await resolver().resolve(.artist(artistMBID))?.absoluteString == "https://cdn.test/images/artist/md5/500x500.jpg")
+        #expect(StubURLProtocol.requests(for: apple).isEmpty)
+    }
+
+    @Test func switchedOffSourceIsSkipped() async throws {
+        serveBoth()
+        UserDefaults(suiteName: suite)!.set(false, forKey: ArtSource.apple.enabledKey)
+        #expect(try await resolver().resolve(.artist(artistMBID))?.absoluteString == "https://cdn.test/images/artist/md5/500x500.jpg")
+        #expect(StubURLProtocol.requests(for: apple).isEmpty)
+    }
+
+    /// A dead Deezer link (Deezer answers "no data") falls through to the next source.
+    @Test func deadDeezerLinkFallsThrough() async throws {
+        serveBoth()
+        StubURLProtocol.register(host: dz) { _ in
+            .response(status: 200, body: Data(#"{"error":{"type":"DataException","message":"no data","code":800}}"#.utf8))
+        }
+        UserDefaults(suiteName: suite)!.set("deezer", forKey: ArtSource.firstKey)
+        #expect(try await resolver().resolve(.artist(artistMBID))?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/a/b/500x500bb.jpg")
+    }
+
+    @Test func activeOrderAndSwitches() {
+        let defaults = UserDefaults(suiteName: "order-\(UUID().uuidString)")!
+        #expect(ArtSource.active(defaults) == [.apple, .deezer])
+        defaults.set("deezer", forKey: ArtSource.firstKey)
+        #expect(ArtSource.active(defaults) == [.deezer, .apple])
+        defaults.set(false, forKey: ArtSource.deezer.enabledKey)
+        #expect(ArtSource.active(defaults) == [.apple])
     }
 
     @Test func albumsNeverAskApple() async throws {
@@ -172,7 +209,7 @@ private func mbReleases(_ links: [[String]]) -> Data {
 
     @Test func switchedOffSendsNothing() async throws {
         serveArtist()
-        UserDefaults(suiteName: suite)!.set(false, forKey: ExternalArtResolver.enabledKey)
+        for source in ArtSource.allCases { UserDefaults(suiteName: suite)!.set(false, forKey: source.enabledKey) }
         #expect(try await resolver().resolve(.artist(artistMBID)) == nil)
         #expect(StubURLProtocol.requests(for: mb).isEmpty)
         #expect(StubURLProtocol.requests(for: dz).isEmpty)

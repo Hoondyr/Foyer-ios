@@ -118,13 +118,36 @@ public enum ExternalArt {
     }
 }
 
-/// Finds Deezer art for a MusicBrainz id: MusicBrainz's links give the Deezer id, Deezer's API
-/// gives the picture. Sends only those ids. At most one MusicBrainz request per `gap`, as its
+/// A place Foyer can find music art the server doesn't have.
+public enum ArtSource: String, CaseIterable, Sendable {
+    /// Apple Music's public artist page; artists only.
+    case apple
+    case deezer
+
+    public var title: String {
+        switch self {
+        case .apple: "Apple Music"
+        case .deezer: "Deezer"
+        }
+    }
+
+    public var enabledKey: String { "images.art.\(rawValue)" }
+    /// Which source is asked first; holds the raw value of the first one.
+    public static let firstKey = "images.art.first"
+
+    /// The sources that are on, in the chosen order (Apple Music first unless set otherwise).
+    public static func active(_ defaults: UserDefaults = .standard) -> [ArtSource] {
+        let first = defaults.string(forKey: firstKey).flatMap(ArtSource.init(rawValue:)) ?? .apple
+        let ordered = [first] + allCases.filter { $0 != first }
+        return ordered.filter { defaults.object(forKey: $0.enabledKey) as? Bool ?? true }
+    }
+}
+
+/// Finds art for a MusicBrainz id: MusicBrainz's links give the Apple Music and Deezer ids, and
+/// those services give the picture, asked in the order `ArtSource.active` says. Sends only ids. At most one MusicBrainz request per `gap`, as its
 /// rules ask; answers are kept in `UserDefaults` (found: 30 days, none: 7 days).
 public actor ExternalArtResolver {
     public static let shared = ExternalArtResolver()
-    /// The Settings switch; on unless set to false.
-    public static let enabledKey = "images.deezerFallback"
     static let cacheKey = "externalArt.cache.v1"
     static let userAgent = "Foyer/1.0 (iOS)"
 
@@ -160,20 +183,16 @@ public actor ExternalArtResolver {
         cache = stored ?? [:]
     }
 
-    /// Forgets every answer, so items are looked up again (the switch does this when turned on).
+    /// Forgets every answer, so items are looked up again (any change to the sources does this).
     public func clearCache() {
         cache = [:]
         defaults.removeObject(forKey: Self.cacheKey)
     }
 
-    public static func isEnabled(_ defaults: UserDefaults = .standard) -> Bool {
-        defaults.object(forKey: enabledKey) as? Bool ?? true
-    }
-
-    /// The Deezer picture for the item, or nil when there is none or the switch is off.
+    /// The picture for the item, or nil when there is none or every source is off.
     /// Throws when a service couldn't be reached, so the next try asks again.
     public func resolve(_ ref: ExternalArt.Ref) async throws -> URL? {
-        guard Self.isEnabled(defaults), ExternalArt.isMBID(ref.mbid) else { return nil }
+        guard !ArtSource.active(defaults).isEmpty, ExternalArt.isMBID(ref.mbid) else { return nil }
         let key = "\(ref.kind):\(ref.mbid)"
         if let entry = cache[key], Date().timeIntervalSince(entry.date) < (entry.url == nil ? 7 : 30) * 86_400 {
             return entry.url
@@ -198,14 +217,20 @@ public actor ExternalArtResolver {
         }
         await waitForSlot()
         guard let links = try await get(lookup, notFoundIsEmpty: true) else { return nil }
-        if let deezerID = ExternalArt.deezerID(in: links, kind: ref.kind), let found = try await deezerPicture(ref, id: deezerID) {
-            return found
+        for source in ArtSource.active(defaults) {
+            switch source {
+            case .apple:
+                // Artists only: Apple Music's public artist page, by the id MusicBrainz links.
+                guard case .artist = ref, let apple = ExternalArt.appleArtist(in: links) else { continue }
+                let page = URL(string: "\(apple.storefront)/artist/\(apple.id)", relativeTo: appleMusic)!.absoluteURL
+                if let html = try await getPage(page), let found = ExternalArt.appleImage(inPage: html) { return found }
+            case .deezer:
+                if let id = ExternalArt.deezerID(in: links, kind: ref.kind), let found = try await deezerPicture(ref, id: id) {
+                    return found
+                }
+            }
         }
-        // Artists only: Apple Music's public artist page, by the id MusicBrainz links.
-        guard case .artist = ref, let apple = ExternalArt.appleArtist(in: links) else { return nil }
-        let page = URL(string: "\(apple.storefront)/artist/\(apple.id)", relativeTo: appleMusic)!.absoluteURL
-        guard let html = try await getPage(page) else { return nil }
-        return ExternalArt.appleImage(inPage: html)
+        return nil
     }
 
     private func deezerPicture(_ ref: ExternalArt.Ref, id: Int) async throws -> URL? {
