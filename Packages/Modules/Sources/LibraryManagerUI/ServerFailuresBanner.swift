@@ -3,29 +3,6 @@ import LibraryManagerCore
 import SharedUI
 import SwiftUI
 
-/// Ticked servers that didn't answer while the others did: "Couldn't reach X: …", with an X
-/// like every other failure.
-public struct ServerFailuresBanner: View {
-    let failures: [ServerFailure]
-
-    public init(failures: [ServerFailure]) {
-        self.failures = failures
-    }
-
-    public var body: some View {
-        if !failures.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(failures, id: \.server.id) { failure in
-                    Label("Couldn't reach \(failure.server.name): \(failure.error.userMessage)", systemImage: "xmark.circle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
 extension FeedbackCenter {
     /// Shows what a mass change did: "Updated 12 series", or which server failed and why.
     public func report(_ outcome: BulkOutcome, verb: String, singular: String, plural: String) {

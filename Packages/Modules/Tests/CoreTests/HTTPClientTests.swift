@@ -137,6 +137,24 @@ private struct Item: Decodable, Sendable, Equatable { let id: Int }
         #expect(APIError.unauthorized.userMessage == "API key rejected")
         #expect(APIError.unreachable("x").userMessage == "Can't reach server")
     }
+
+    @Test func emptyKeySendsNoApiKeyHeader() async throws {
+        stub()
+        let bare = Connection(baseURL: URL(string: "https://\(host)/")!, apiKey: "")
+        _ = try await client.send(Endpoint<[Item]>.json(.get, "api/x"), on: bare)
+        let request = try #require(StubURLProtocol.requests(for: host).last)
+        #expect(request.value(forHTTPHeaderField: "X-Api-Key") == nil)
+    }
+
+    @Test func endpointHeadersAreSent() async throws {
+        stub()
+        var endpoint = Endpoint<[Item]>.json(.get, "api/x")
+        endpoint.headers = ["Authorization": "tok"]
+        _ = try await client.send(endpoint, on: connection)
+        let request = try #require(StubURLProtocol.requests(for: host).last)
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "tok")
+        #expect(request.value(forHTTPHeaderField: "X-Api-Key") == "k")
+    }
 }
 
 @Suite struct HTTPClientTimeoutTests {
@@ -167,23 +185,5 @@ private struct Item: Decodable, Sendable, Equatable { let id: Int }
     @Test func apiRequestsAlwaysAskTheServer() throws {
         let client = HTTPClient(session: StubURLProtocol.session())
         #expect(try client.makeRequest(Endpoint<JSONValue>.raw(.get, "api/v3/series"), on: connection).cachePolicy == .reloadIgnoringLocalCacheData)
-    }
-
-    @Test func emptyKeySendsNoApiKeyHeader() async throws {
-        stub()
-        let bare = Connection(baseURL: URL(string: "https://\(host)/")!, apiKey: "")
-        _ = try await client.send(Endpoint<[Item]>.json(.get, "api/x"), on: bare)
-        let request = try #require(StubURLProtocol.requests(for: host).last)
-        #expect(request.value(forHTTPHeaderField: "X-Api-Key") == nil)
-    }
-
-    @Test func endpointHeadersAreSent() async throws {
-        stub()
-        var endpoint = Endpoint<[Item]>.json(.get, "api/x")
-        endpoint.headers = ["Authorization": "tok"]
-        _ = try await client.send(endpoint, on: connection)
-        let request = try #require(StubURLProtocol.requests(for: host).last)
-        #expect(request.value(forHTTPHeaderField: "Authorization") == "tok")
-        #expect(request.value(forHTTPHeaderField: "X-Api-Key") == "k")
     }
 }

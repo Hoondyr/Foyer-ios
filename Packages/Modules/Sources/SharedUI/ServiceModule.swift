@@ -62,6 +62,12 @@ public protocol ServiceModule {
 
     /// Extra sections for this kind's server editor (Lidarr: the Deezer art switch).
     @MainActor func serverSettings() -> AnyView?
+
+    // Servers tab hooks (Beszel, later Portainer and SSH).
+    /// The server's machines for the Servers tab, or nil when the kind has none.
+    func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)?
+    /// The screen a machine's card opens.
+    @MainActor func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView?
 }
 
 extension ServiceModule {
@@ -84,6 +90,10 @@ extension ServiceModule {
     ) -> [ExtraList] { [] }
 
     @MainActor public func serverSettings() -> AnyView? { nil }
+
+    public func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)? { nil }
+
+    @MainActor public func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
 }
 
 /// What a library tab reloads on: the chosen instance and the store's revision, so a new

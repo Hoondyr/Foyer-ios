@@ -1,3 +1,4 @@
+import Core
 import Foundation
 
 /// Wanted → Missing from several servers as one list, in the service's own order. Each server

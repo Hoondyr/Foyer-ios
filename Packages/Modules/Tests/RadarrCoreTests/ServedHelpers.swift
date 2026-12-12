@@ -1,3 +1,4 @@
+import Core
 import Foundation
 import LibraryManagerCore
 @testable import RadarrCore

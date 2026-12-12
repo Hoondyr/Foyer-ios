@@ -80,6 +80,13 @@ public final class AppEnvironment {
         registry.kinds.flatMap { kind in instances.instances(ofKind: kind.id).filter(\.isEnabled) }
     }
 
+    /// Every enabled server that knows machines, with its source, for the Servers tab.
+    public func machineSources() -> [(instance: ServiceInstance, source: any MachineSource)] {
+        enabledInstances().compactMap { instance in
+            registry.module(for: instance.kindID)?.machineSource(for: instance, context: context).map { (instance, $0) }
+        }
+    }
+
     public func librarySections() -> [LibrarySection] {
         registry.kinds.compactMap { kind in
             let enabled = instances.instances(ofKind: kind.id).filter(\.isEnabled)
