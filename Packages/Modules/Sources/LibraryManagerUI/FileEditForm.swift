@@ -18,6 +18,8 @@ public struct FileEditRequest: Identifiable {
 public struct FileEditForm: View {
     let files: [MediaFile]
     let showsReleaseType: Bool
+    /// Lidarr's files have no languages.
+    let showsLanguages: Bool
     let save: (FileEdit) async -> Bool
 
     @State private var draft: FileEditDraft
@@ -25,9 +27,13 @@ public struct FileEditForm: View {
     @State private var isSaving = false
     @Environment(\.dismiss) private var dismiss
 
-    public init(files: [MediaFile], source: any QualityLanguageSource, showsReleaseType: Bool, save: @escaping (FileEdit) async -> Bool) {
+    public init(
+        files: [MediaFile], source: any QualityLanguageSource, showsReleaseType: Bool, showsLanguages: Bool = true,
+        save: @escaping (FileEdit) async -> Bool
+    ) {
         self.files = files
         self.showsReleaseType = showsReleaseType
+        self.showsLanguages = showsLanguages
         self.save = save
         _draft = State(initialValue: FileEditDraft(files: files))
         _lists = State(initialValue: QualityLanguageData(source: source))
@@ -42,16 +48,18 @@ public struct FileEditForm: View {
                     } label: {
                         LabeledContent("Quality", value: qualityText)
                     }
-                    NavigationLink {
-                        LanguagePickerList(data: lists, selection: Binding(
-                            get: { draft.languageIDs ?? [] },
-                            set: { draft.languageIDs = $0 }
-                        ), filesOnly: true)
-                    } label: {
-                        LabeledContent("Languages", value: languagesText)
+                    if showsLanguages {
+                        NavigationLink {
+                            LanguagePickerList(data: lists, selection: Binding(
+                                get: { draft.languageIDs ?? [] },
+                                set: { draft.languageIDs = $0 }
+                            ), filesOnly: true)
+                        } label: {
+                            LabeledContent("Languages", value: languagesText)
+                        }
                     }
                     resetButton(.quality, "Reset Quality")
-                    resetButton(.languages, "Reset Languages")
+                    if showsLanguages { resetButton(.languages, "Reset Languages") }
                 } footer: {
                     if files.count > 1 { Text("Fields marked Unchanged stay as each file has them.") }
                 }
@@ -98,6 +106,7 @@ public struct FileEditForm: View {
             // The app's banner sits under this sheet, so the form shows its own for save errors.
             .feedbackBanner()
             .task {
+                guard showsLanguages else { return await lists.loadQualities() }
                 async let qualities: Void = lists.loadQualities()
                 async let languages: Void = lists.loadLanguages()
                 _ = await (qualities, languages)

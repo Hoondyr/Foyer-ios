@@ -6,10 +6,13 @@ import SwiftUI
 public struct FileDetailsScreen: View {
     let file: MediaFile
     let episodes: String?
+    /// What `episodes` names: "Episodes", or "Tracks" for music.
+    let matchLabel: String
 
-    public init(file: MediaFile, episodes: String?) {
+    public init(file: MediaFile, episodes: String?, matchLabel: String = "Episodes") {
         self.file = file
         self.episodes = episodes
+        self.matchLabel = matchLabel
     }
 
     public var body: some View {
@@ -21,7 +24,7 @@ public struct FileDetailsScreen: View {
             }
             Section {
                 if let episodes {
-                    LabeledContent("Episodes", value: episodes)
+                    LabeledContent(matchLabel, value: episodes)
                 }
                 ForEach(FileText.detailRows(file), id: \.self) { row in
                     LabeledContent(row.label) {

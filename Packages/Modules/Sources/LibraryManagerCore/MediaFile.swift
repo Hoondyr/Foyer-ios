@@ -54,6 +54,10 @@ public struct MediaInfo: Decodable, Hashable, Sendable {
     public var videoBitDepth: Int?
     public var audioStreamCount: Int?
     public var videoFps: Double?
+    /// Lidarr sends its audio facts as ready-made text: "1411 kbps", "16bit", "44.1kHz".
+    public var audioBitrateText: String?
+    public var audioBits: String?
+    public var audioSampleRate: String?
 
     public init(
         videoCodec: String? = nil, resolution: String? = nil, videoDynamicRange: String? = nil, videoDynamicRangeType: String? = nil,
@@ -103,11 +107,15 @@ public struct MediaInfo: Decodable, Hashable, Sendable {
         videoBitDepth = whole(.videoBitDepth)
         audioStreamCount = whole(.audioStreamCount)
         videoFps = try? c.decodeIfPresent(Double.self, forKey: .videoFps)
+        audioBitrateText = text(.audioBitRate)
+        audioBits = text(.audioBits)
+        audioSampleRate = text(.audioSampleRate)
     }
 
     private enum CodingKeys: String, CodingKey {
         case videoCodec, resolution, videoDynamicRange, videoDynamicRangeType, audioCodec, audioLanguages, subtitles
         case runTime, scanType, audioChannels, audioBitrate, videoBitrate, videoBitDepth, audioStreamCount, videoFps
+        case audioBitRate, audioBits, audioSampleRate
     }
 }
 

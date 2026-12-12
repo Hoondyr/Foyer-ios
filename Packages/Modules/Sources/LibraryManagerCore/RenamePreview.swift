@@ -2,7 +2,7 @@ import Core
 import Foundation
 import Observation
 
-/// One file the server would rename: Sonarr sends `episodeFileId`, Radarr `movieFileId`.
+/// One file the server would rename: Sonarr sends `episodeFileId`, Radarr `movieFileId`, Lidarr `trackFileId`.
 public struct RenamePreview: Decodable, Identifiable, Hashable, Sendable {
     public let id: Int
     public let existingPath: String
@@ -23,7 +23,8 @@ public struct RenamePreview: Decodable, Identifiable, Hashable, Sendable {
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        guard let id = try c.decodeIfPresent(Int.self, forKey: .episodeFileId) ?? c.decodeIfPresent(Int.self, forKey: .movieFileId) else {
+        guard let id = try c.decodeIfPresent(Int.self, forKey: .episodeFileId) ?? c.decodeIfPresent(Int.self, forKey: .movieFileId)
+            ?? c.decodeIfPresent(Int.self, forKey: .trackFileId) else {
             throw DecodingError.keyNotFound(CodingKeys.episodeFileId, .init(codingPath: c.codingPath, debugDescription: "Rename preview without a file id"))
         }
         self.id = id
@@ -31,7 +32,7 @@ public struct RenamePreview: Decodable, Identifiable, Hashable, Sendable {
         newPath = try c.decode(String.self, forKey: .newPath)
     }
 
-    private enum CodingKeys: String, CodingKey { case episodeFileId, movieFileId, existingPath, newPath }
+    private enum CodingKeys: String, CodingKey { case episodeFileId, movieFileId, trackFileId, existingPath, newPath }
 }
 
 /// The rename sheet: the server's preview, every file checked to start with.
