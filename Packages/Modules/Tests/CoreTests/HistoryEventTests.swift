@@ -39,7 +39,8 @@ import Testing
 
     @Test func labels() {
         #expect(HistoryEvent.allCases.map(\.label) == [
-            "Grabbed", "Imported", "Download Failed", "File Deleted", "File Missing", "File Renamed", "Ignored", "Unknown",
+            "Grabbed", "Imported", "Download Failed", "File Deleted", "File Missing", "File Renamed", "Ignored",
+            "Import Incomplete", "File Retagged", "Unknown",
         ])
         #expect(HistoryFilter.allCases.map(\.title) == ["All", "Grabbed", "Imported", "Failed", "Deleted", "Renamed", "Ignored"])
     }

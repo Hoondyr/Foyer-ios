@@ -13,6 +13,11 @@ public enum LidarrCovers {
         CoverImages.source(artist.images, type: .poster, connection: connection, version: .v1)
     }
 
+    /// A search result's poster, usually only the remote one since the artist isn't added yet.
+    public static func lookupPoster(_ lookup: ArtistLookup, connection: Connection) -> ImageSource? {
+        CoverImages.source(lookup.images, type: .poster, connection: connection, version: .v1)
+    }
+
     public static func artistBackdrop(_ artist: Artist, connection: Connection) -> ImageSource? {
         CoverImages.source(artist.images, type: .fanart, connection: connection, version: .v1)
     }

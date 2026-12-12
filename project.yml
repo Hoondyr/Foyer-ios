@@ -26,6 +26,8 @@ targets:
         product: SonarrUI
       - package: Modules
         product: RadarrUI
+      - package: Modules
+        product: LidarrUI
     info:
       path: App/Info.plist
       properties:
