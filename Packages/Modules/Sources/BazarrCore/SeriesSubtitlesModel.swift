@@ -27,11 +27,53 @@ public final class SeriesSubtitlesModel {
         self.client = client
     }
 
-    // RED stubs.
-    public func load() async {}
-    public func tags(forEpisode id: Int) -> [EpisodeTag] { [] }
-    public func episodes(inSeason season: Int?) -> [BazarrEpisodeState] { [] }
-    public func missingCount(inSeason season: Int?) -> Int { -1 }
-    public func searchMissing(season: Int?) async throws(APIError) {}
-    public func searchMissing(episodeID: Int) async throws(APIError) {}
+    public func load() async {
+        let previous = episodes.value
+        episodes = .loading(previous: previous)
+        do throws(APIError) {
+            episodes = .loaded(try await client.episodes(seriesID: seriesID))
+        } catch .cancelled {
+            episodes = .restoring(previous)
+        } catch {
+            episodes = .failed(error, previous: previous)
+        }
+    }
+
+    /// Have-tags first, then missing ones, each text once. Empty when Bazarr didn't answer.
+    public func tags(forEpisode id: Int) -> [EpisodeTag] {
+        guard case let .loaded(list) = episodes, let state = list.first(where: { $0.id == id })?.state else { return [] }
+        var seen = Set<String>()
+        let have = state.subtitles.map(\.tag).filter { seen.insert($0).inserted }.map { EpisodeTag(text: $0, isMissing: false) }
+        let missing = state.missing.map(\.tag).filter { seen.insert($0).inserted }.map { EpisodeTag(text: $0, isMissing: true) }
+        return have + missing
+    }
+
+    /// Episodes of one season, or all of them for nil, in season and episode order.
+    public func episodes(inSeason season: Int?) -> [BazarrEpisodeState] {
+        (episodes.value ?? [])
+            .filter { season == nil || $0.season == season }
+            .sorted { ($0.season, $0.episode) < ($1.season, $1.episode) }
+    }
+
+    /// Episodes with at least one missing language.
+    public func missingCount(inSeason season: Int?) -> Int {
+        episodes(inSeason: season).filter { !$0.state.missing.isEmpty }.count
+    }
+
+    /// Whole series (nil) uses Bazarr's series search; a season searches each episode with gaps.
+    public func searchMissing(season: Int?) async throws(APIError) {
+        if let season {
+            for episode in episodes(inSeason: season) where !episode.state.missing.isEmpty {
+                try await client.searchMissing(.episode(seriesID: seriesID, episodeID: episode.id))
+            }
+        } else {
+            try await client.searchMissing(seriesID: seriesID)
+        }
+        await load()
+    }
+
+    public func searchMissing(episodeID: Int) async throws(APIError) {
+        try await client.searchMissing(.episode(seriesID: seriesID, episodeID: episodeID))
+        await load()
+    }
 }

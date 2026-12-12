@@ -29,13 +29,84 @@ public final class SubtitleCardModel {
         self.client = client
     }
 
-    // RED stubs.
-    public func load() async {}
-    public func search(_ language: BazarrLanguage) async throws(APIError) -> Bool { false }
-    public func searchMissing() async throws(APIError) -> Int { -1 }
-    public func delete(_ subtitle: BazarrSubtitle) async throws(APIError) {}
-    public func sync(_ subtitle: BazarrSubtitle) async throws(APIError) {}
-    public func setProfile(_ id: Int?) async throws(APIError) {}
-    public func providers() async throws(APIError) -> [BazarrProviderResult] { [] }
-    public func download(_ result: BazarrProviderResult) async throws(APIError) {}
+    public func load() async {
+        let previous = content.value
+        content = .loading(previous: previous)
+        do throws(APIError) {
+            let next = try await fetch()
+            content = .loaded(next)
+        } catch .cancelled {
+            // Leaving the screen cancels the load: not a failure.
+            content = .restoring(previous)
+            return
+        } catch {
+            content = .failed(error, previous: previous)
+            return
+        }
+        // Profiles only fill the picker; Bazarr's card works without them.
+        if let list = try? await client.profiles() { profiles = list }
+    }
+
+    /// Searches one language and reloads. True when it's no longer missing.
+    public func search(_ language: BazarrLanguage) async throws(APIError) -> Bool {
+        try await client.search(item, language: language)
+        try await reload()
+        return content.value?.state?.missing.contains(language) == false
+    }
+
+    /// Searches every missing language and reloads. Returns how many are still missing.
+    public func searchMissing() async throws(APIError) -> Int {
+        try await client.searchMissing(item)
+        try await reload()
+        return content.value?.state?.missing.count ?? 0
+    }
+
+    public func delete(_ subtitle: BazarrSubtitle) async throws(APIError) {
+        // Bazarr can't delete or sync a subtitle that lives inside the video file.
+        guard !subtitle.isEmbedded else { throw .notFound }
+        try await client.delete(subtitle, of: item)
+        try await reload()
+    }
+
+    public func sync(_ subtitle: BazarrSubtitle) async throws(APIError) {
+        guard !subtitle.isEmbedded else { throw .notFound }
+        try await client.sync(subtitle, of: item)
+    }
+
+    public func setProfile(_ id: Int?) async throws(APIError) {
+        try await client.setProfile(id, for: item)
+        try await reload()
+    }
+
+    public func providers() async throws(APIError) -> [BazarrProviderResult] {
+        try await client.providers(for: item)
+    }
+
+    public func download(_ result: BazarrProviderResult) async throws(APIError) {
+        try await client.download(result, for: item)
+        try await reload()
+    }
+
+    /// A reload after a change: a failure here is reported, but the old value stays shown.
+    private func reload() async throws(APIError) {
+        let previous = content.value
+        do throws(APIError) {
+            content = .loaded(try await fetch())
+        } catch {
+            if error != .cancelled { content = .failed(error, previous: previous) }
+            throw error
+        }
+    }
+
+    private func fetch() async throws(APIError) -> SubtitleCardContent {
+        switch item {
+        case let .movie(radarrID):
+            guard let state = try await client.movie(radarrID: radarrID) else { return .notInBazarr }
+            return .ready(state)
+        case let .episode(seriesID, episodeID):
+            guard var state = try await client.episode(id: episodeID)?.state else { return .notInBazarr }
+            state.profileID = try await client.seriesProfileID(seriesID: seriesID)
+            return .ready(state)
+        }
+    }
 }

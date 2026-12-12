@@ -68,7 +68,13 @@ public struct HTTPClient: Sendable {
         request.httpMethod = endpoint.method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue(connection.apiKey, forHTTPHeaderField: "X-Api-Key")
-        if let body = endpoint.body {
+        if let form = endpoint.form {
+            var encoder = URLComponents()
+            encoder.queryItems = form
+            let encoded = (encoder.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B")
+            request.httpBody = Data(encoded.utf8)
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        } else if let body = endpoint.body {
             do {
                 request.httpBody = try JSONEncoder.server.encode(body)
             } catch {

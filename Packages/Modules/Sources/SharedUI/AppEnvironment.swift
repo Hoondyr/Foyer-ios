@@ -27,11 +27,14 @@ public final class AppEnvironment {
     public static func live(modules: [any ServiceModule]) -> AppEnvironment {
         let secrets = KeychainStore()
         let relay = RouteRelay()
+        let registry = ServiceRegistry(modules: modules)
+        // Where each kind answers `ping` (Bazarr: under api/system), read once from the modules.
+        let prefixes = Dictionary(registry.kinds.map { ($0.id, $0.probePrefix) }, uniquingKeysWith: { first, _ in first })
         let failover = FailoverConnectionProvider(secrets: secrets, prober: HTTPProber(), onRouteChange: { id, url in
             Task { @MainActor in relay.environment?.routeChanged(id, to: url) }
-        })
+        }, probePrefix: { prefixes[$0] ?? "" })
         let environment = AppEnvironment(
-            registry: ServiceRegistry(modules: modules),
+            registry: registry,
             instances: InstanceStore(defaults: .standard, secrets: secrets),
             context: ServiceContext(http: HTTPClient(), connections: failover)
         )

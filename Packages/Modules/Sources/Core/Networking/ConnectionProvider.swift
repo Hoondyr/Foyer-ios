@@ -99,7 +99,9 @@ public actor FailoverConnectionProvider: ConnectionProvider {
         guard let fallback = instance.fallbackURL else {
             return Connection(baseURL: instance.baseURL, apiKey: key)
         }
-        return Connection(baseURL: await resolve(instance.id, main: instance.baseURL, fallback: fallback), apiKey: key)
+        let prefix = probePrefix(instance.kindID)
+        let probe: any URLProber = prefix.isEmpty ? prober : PrefixedProber(base: prober, prefix: prefix)
+        return Connection(baseURL: await resolve(instance.id, main: instance.baseURL, fallback: fallback, prober: probe), apiKey: key)
     }
 
     /// Call after a network change or when the app comes back: every choice is checked again
@@ -111,7 +113,7 @@ public actor FailoverConnectionProvider: ConnectionProvider {
 
     public func activeURL(for id: UUID) -> URL? { routes[id]?.chosen }
 
-    private func resolve(_ id: UUID, main: URL, fallback: URL) async -> URL {
+    private func resolve(_ id: UUID, main: URL, fallback: URL, prober: any URLProber) async -> URL {
         latest[id] = (main, fallback)
         if let route = routes[id], route.main != main || route.fallback != fallback {
             routes[id] = nil
@@ -129,7 +131,6 @@ public actor FailoverConnectionProvider: ConnectionProvider {
         // window, and the fallback gets longer, since a VPN address can be slow the first time.
         let remembered = (known?.stale == false && known?.unanswered == false) ? known?.chosen : nil
         let startedIn = generation
-        let prober = prober
         let mainWindow = mainWindow, fallbackWindow = fallbackWindow
         let task = Task<URL?, Never> {
             if let remembered, await prober.answers(remembered, timeout: remembered == main ? mainWindow : fallbackWindow) {
@@ -179,5 +180,16 @@ public actor FailoverConnectionProvider: ConnectionProvider {
             }
             return fallbackAnswered ? fallback : nil
         }
+    }
+}
+
+/// Probes `<url>/<prefix>/ping` for a service whose `ping` isn't at the base URL (Bazarr's is
+/// under `api/system`), while the URL that wins stays the base URL.
+struct PrefixedProber: URLProber {
+    let base: any URLProber
+    let prefix: String
+
+    func answers(_ baseURL: URL, timeout: Duration) async -> Bool {
+        await base.answers(baseURL.appending(path: prefix), timeout: timeout)
     }
 }
