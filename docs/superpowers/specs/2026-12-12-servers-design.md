@@ -164,7 +164,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 4. **S4: Portainer images, volumes and networks.**
 5. **S5: SSH.** Keys, host keys, the terminal; then the container console on the same terminal screen.
 
-Main is fast-forwarded once the person is happy with the branch's builds.
+**Main is fast-forwarded after each build the person approves** (the person, 2026-12-12), so S1 lands in main before S2 is built on top. The branch keeps its name throughout.
 
 ## Settled after the builder check (2026-12-12)
 - **Versions.** Beszel: the latest release, v0.21.2, which already reports every per-device stat listed under Details (checked against its source). Portainer: Community Edition, current releases (2.45 at the time of writing) back to the 2.27 LTS; stacks are created with `POST /api/stacks/create/standalone/string`, and updates send both `RepullImageAndRedeploy` and the older `PullImage`. Recreate is `POST /api/docker/{environmentId}/containers/{id}/recreate` (Portainer's own route). *(Builder's call.)*
