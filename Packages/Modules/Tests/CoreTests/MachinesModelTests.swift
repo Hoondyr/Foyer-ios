@@ -25,7 +25,7 @@ actor FakeMachineSource: MachineSource {
 }
 
 /// Waits up to two seconds for `condition`, so a broken model fails the test instead of hanging it.
-func waitUntil(_ condition: () async -> Bool) async -> Bool {
+func waitUntil(_ condition: @Sendable () async -> Bool) async -> Bool {
     let deadline = ContinuousClock.now + .seconds(2)
     while ContinuousClock.now < deadline {
         if await condition() { return true }
