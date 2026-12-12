@@ -62,16 +62,64 @@ private func mbReleases(_ links: [[String]]) -> Data {
     }
 }
 
+@Suite struct AppleArtTests {
+    @Test func findsAppleArtistLinkWithoutTheName() throws {
+        let data = mbArtist(["https://www.deezer.com/artist/1", "https://music.apple.com/jp/artist/togenashi/1612384021"])
+        let apple = try #require(ExternalArt.appleArtist(in: data))
+        #expect(apple.storefront == "jp")
+        #expect(apple.id == "1612384021")
+        #expect(ExternalArt.appleArtist(in: mbArtist(["https://itunes.apple.com/artist/id42"]))?.id == "42")
+        #expect(ExternalArt.appleArtist(in: mbArtist(["https://itunes.apple.com/artist/id42"]))?.storefront == "us")
+        #expect(ExternalArt.appleArtist(in: mbArtist(["https://music.apple.com/jp/album/x/99"])) == nil)
+    }
+
+    @Test func readsPageImageAsSquare() {
+        let html = #"<head><meta property="og:title" content="X"><meta property="og:image" content="https://is1-ssl.mzstatic.com/image/thumb/Music/v4/ab/cd/source/1200x630cw.png"></head>"#
+        #expect(ExternalArt.appleImage(inPage: html)?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/Music/v4/ab/cd/source/500x500bb.jpg")
+        let generic = #"<meta property="og:image" content="https://music.apple.com/assets/meta/apple-music.png">"#
+        #expect(ExternalArt.appleImage(inPage: generic) == nil)
+        #expect(ExternalArt.appleImage(inPage: "<html></html>") == nil)
+    }
+}
+
 @Suite struct ExternalArtResolverTests {
     let mb = uniqueHost()
     let dz = uniqueHost()
     let suite = "art-\(UUID().uuidString)"
 
+    let apple = uniqueHost()
+
     func resolver(gap: Duration = .zero) -> ExternalArtResolver {
         ExternalArtResolver(
             session: StubURLProtocol.session(), defaults: UserDefaults(suiteName: suite)!,
-            musicBrainz: URL(string: "https://\(mb)/ws/2/")!, deezer: URL(string: "https://\(dz)/")!, gap: gap
+            musicBrainz: URL(string: "https://\(mb)/ws/2/")!, deezer: URL(string: "https://\(dz)/")!,
+            appleMusic: URL(string: "https://\(apple)/")!, gap: gap
         )
+    }
+
+    /// A dead Deezer link (Deezer answers "no data") falls through to the Apple Music page.
+    @Test func deadDeezerLinkFallsBackToApple() async throws {
+        StubURLProtocol.register(host: mb) { _ in
+            .response(status: 200, body: mbArtist(["https://www.deezer.com/artist/214696015", "https://music.apple.com/jp/artist/name/77"]))
+        }
+        StubURLProtocol.register(host: dz) { _ in
+            .response(status: 200, body: Data(#"{"error":{"type":"DataException","message":"no data","code":800}}"#.utf8))
+        }
+        StubURLProtocol.register(host: apple) { _ in
+            .response(status: 200, body: Data(#"<meta property="og:image" content="https://is1-ssl.mzstatic.com/image/thumb/a/b/1200x630cw.png">"#.utf8))
+        }
+        let url = try await resolver().resolve(.artist(artistMBID))
+        #expect(url?.absoluteString == "https://is1-ssl.mzstatic.com/image/thumb/a/b/500x500bb.jpg")
+        let page = try #require(StubURLProtocol.requests(for: apple).first)
+        #expect(page.url?.absoluteString == "https://\(apple)/jp/artist/77")
+        #expect(page.value(forHTTPHeaderField: "X-Api-Key") == nil)
+    }
+
+    @Test func albumsNeverAskApple() async throws {
+        StubURLProtocol.register(host: mb) { _ in .response(status: 200, body: mbReleases([["https://music.apple.com/jp/album/x/5"]])) }
+        StubURLProtocol.register(host: apple) { _ in .response(status: 200, body: Data()) }
+        #expect(try await resolver().resolve(.album(groupMBID)) == nil)
+        #expect(StubURLProtocol.requests(for: apple).isEmpty)
     }
 
     func serveArtist(links: [String] = ["https://www.deezer.com/artist/27"]) {

@@ -77,6 +77,36 @@ public enum ExternalArt {
         return Int(parts[index + 1])
     }
 
+    /// The Apple Music artist link in a MusicBrainz artist reply, as its storefront and numeric id
+    /// ("https://music.apple.com/jp/artist/some-name/1612384021" gives ("jp", "1612384021")).
+    static func appleArtist(in data: Data) -> (storefront: String, id: String)? {
+        let relations = (try? JSONDecoder().decode(Entity.self, from: data))?.relations ?? []
+        for relation in relations {
+            guard let link = relation.url?.resource, let url = URL(string: link), let host = url.host?.lowercased(),
+                  host == "music.apple.com" || host == "itunes.apple.com" else { continue }
+            let parts = url.path.split(separator: "/").map(String.init)
+            guard parts.contains("artist"), var id = parts.last else { continue }
+            if id.hasPrefix("id") { id.removeFirst(2) }
+            guard !id.isEmpty, id.allSatisfy(\.isNumber) else { continue }
+            let storefront = parts.first.flatMap { $0.count == 2 && $0.allSatisfy(\.isLetter) ? $0.lowercased() : nil } ?? "us"
+            return (storefront, id)
+        }
+        return nil
+    }
+
+    /// The artist picture on an Apple Music artist page: its `og:image`, asked for as a 500px square.
+    /// Only Apple's image host counts, so a generic page image is never used.
+    static func appleImage(inPage html: String) -> URL? {
+        guard let tag = html.range(of: #"<meta property="og:image" content=""#) else { return nil }
+        let rest = html[tag.upperBound...]
+        guard let end = rest.firstIndex(of: "\""), var url = URL(string: String(rest[..<end])),
+              url.scheme == "https", url.host?.lowercased().hasSuffix("mzstatic.com") == true,
+              url.lastPathComponent.contains("x")
+        else { return nil }
+        url.deleteLastPathComponent()
+        return url.appendingPathComponent("500x500bb.jpg")
+    }
+
     /// The picture URL in a Deezer artist or album reply. Deezer answers items without art with a
     /// stock picture whose path has an empty hash ("…/artist//500x500…"): that counts as none.
     static func deezerImage(in data: Data, field: String) -> URL? {
@@ -107,6 +137,7 @@ public actor ExternalArtResolver {
     private let defaults: UserDefaults
     private let musicBrainz: URL
     private let deezer: URL
+    private let appleMusic: URL
     private let gap: Duration
     private var nextSlot: ContinuousClock.Instant?
     private var cache: [String: Entry]
@@ -116,8 +147,10 @@ public actor ExternalArtResolver {
         session: URLSession = .shared, defaults: UserDefaults = .standard,
         musicBrainz: URL = URL(string: "https://musicbrainz.org/ws/2/")!,
         deezer: URL = URL(string: "https://api.deezer.com/")!,
+        appleMusic: URL = URL(string: "https://music.apple.com/")!,
         gap: Duration = .milliseconds(1100)
     ) {
+        self.appleMusic = appleMusic
         self.session = session
         self.defaults = defaults
         self.musicBrainz = musicBrainz
@@ -164,10 +197,19 @@ public actor ExternalArtResolver {
             lookup = URL(string: "release?release-group=\(mbid)&inc=url-rels&fmt=json&limit=100", relativeTo: musicBrainz)!.absoluteURL
         }
         await waitForSlot()
-        guard let links = try await get(lookup, notFoundIsEmpty: true),
-              let deezerID = ExternalArt.deezerID(in: links, kind: ref.kind)
-        else { return nil }
-        let item = URL(string: "\(ref.kind)/\(deezerID)", relativeTo: deezer)!.absoluteURL
+        guard let links = try await get(lookup, notFoundIsEmpty: true) else { return nil }
+        if let deezerID = ExternalArt.deezerID(in: links, kind: ref.kind), let found = try await deezerPicture(ref, id: deezerID) {
+            return found
+        }
+        // Artists only: Apple Music's public artist page, by the id MusicBrainz links (the person, 2026-12-12).
+        guard case .artist = ref, let apple = ExternalArt.appleArtist(in: links) else { return nil }
+        let page = URL(string: "\(apple.storefront)/artist/\(apple.id)", relativeTo: appleMusic)!.absoluteURL
+        guard let html = try await getPage(page) else { return nil }
+        return ExternalArt.appleImage(inPage: html)
+    }
+
+    private func deezerPicture(_ ref: ExternalArt.Ref, id: Int) async throws -> URL? {
+        let item = URL(string: "\(ref.kind)/\(id)", relativeTo: deezer)!.absoluteURL
         guard let data = try await get(item, notFoundIsEmpty: true) else { return nil }
         // Deezer reports rate limits (code 4) inside a 200 reply: retry later rather than remember "none".
         if let error = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? [String: Any],
@@ -175,6 +217,16 @@ public actor ExternalArtResolver {
             throw URLError(.resourceUnavailable)
         }
         return ExternalArt.deezerImage(in: data, field: ref.kind == "artist" ? "picture_big" : "cover_big")
+    }
+
+    private func getPage(_ url: URL) async throws -> String? {
+        var request = URLRequest(url: url)
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+        if status == 404 || status == 400 { return nil }
+        guard (200..<300).contains(status) else { throw URLError(.badServerResponse) }
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// Takes the next free MusicBrainz slot before suspending, so parallel lookups queue up.

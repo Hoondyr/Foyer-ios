@@ -15,7 +15,7 @@ struct DeezerArtSection: View {
         } header: {
             Text("Images")
         } footer: {
-            Text("When Lidarr has no picture for an artist or album, look it up on Deezer by its MusicBrainz ID. Only that ID is sent to MusicBrainz, and only the Deezer ID to Deezer. Applies to every Lidarr server.")
+            Text("When Lidarr has no picture for an artist or album, look it up on Deezer, then for artists on Apple Music, by its MusicBrainz ID. Only that ID is sent to MusicBrainz, and only the Deezer or Apple Music ID to those services. Applies to every Lidarr server.")
         }
     }
 }
