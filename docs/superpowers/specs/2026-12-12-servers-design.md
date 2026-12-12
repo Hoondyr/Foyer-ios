@@ -193,6 +193,17 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **SSH keys are a shared list**, as YOMO does: Settings has an **SSH Keys** screen (generate, paste, import, copy public key, delete), and each host picks a key. *(Builder's call.)*
 - **Machine matching also uses Docker's host name.** A Portainer environment added the default way is called "local" and has no host in its URL, so the match also compares the Docker host's name (`Name` from `/docker/info`) with the Beszel system's name and host. Hand links still win. *(Builder's call.)*
 
+## Decisions made while building
+### S1 (Beszel), 2026-12-12
+- **Sign-in kinds live in `Core`.** `ServiceKind.signIn` is `.apiKey` (default) or `.emailPassword`. The saved secret is a `LoginSecret`: a small JSON login for email and password, or the raw token for an API key, so a kind can offer both. The server form shows a Password | API Key picker only for email-and-password kinds; changing just the email keeps the saved password.
+- **Reachability checks are probe rules.** `ServiceKind.probe` says which path to ask and what counts as an answer (`.statusOK`, or `.healthCode200` for PocketBase's `{"code":200}`). The arr services keep today's ping through `.arrPing(prefix:)`.
+- **Requests without an API key.** `HTTPClient` leaves out `X-Api-Key` when the key is empty, and `Endpoint.headers` carries extra headers (Beszel's `Authorization` token).
+- **Beszel sign-in.** One session per Beszel server caches its token and shares one sign-in between screens loading at once. A refused token signs in again once; a second refusal says the email or password was rejected, and that OAuth or one-time-code accounts need a Beszel API key.
+- **Chart ranges map to Beszel's record types:** 1 hour uses 1-minute records, 12 hours 10-minute, 24 hours 20-minute and 1 week 120-minute. The chosen range is remembered across machines.
+- **Machines list.** A tested `MachinesModel` in `Core` loads every source at once; one server failing shows the failures banner above the other cards, and only every server failing is an error. Cards sort down machines first, then by name. The list refreshes every 30 seconds while on screen and on pull.
+- **Down machines** show no usage bars, only "Last seen …".
+- **Card colours:** usage bars are green under 65%, orange under 85%, red above.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.

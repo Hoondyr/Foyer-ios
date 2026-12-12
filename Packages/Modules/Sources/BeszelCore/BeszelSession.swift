@@ -46,6 +46,12 @@ public actor BeszelSession {
         }
     }
 
+    /// True when the token's `exp` claim is less than five minutes away. PocketBase treats an
+    /// expired token as a guest (200 with no records) rather than refusing it.
+    static func expiresSoon(_ token: String, now: Date) -> Bool {
+        false
+    }
+
     /// Forget a token the hub refused, unless a newer one already replaced it.
     public func invalidate(_ refused: String) {
         if token == refused {

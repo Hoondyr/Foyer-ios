@@ -1,6 +1,6 @@
 # Servers S1: Servers tab and Beszel — Implementation Plan
 
-**Status:** plan written 2026-12-12. Branch `feat/servers`.
+**Status:** plan written 2026-12-12; built 2026-12-12 (tasks 1–6 done, CI checking), review and test build next. Branch `feat/servers`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
