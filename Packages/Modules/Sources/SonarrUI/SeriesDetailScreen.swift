@@ -25,6 +25,12 @@ struct SeriesDetailScreen: View {
     @State private var selectedEvent: HistoryItem?
     @State private var pendingFailure: HistoryItem?
     @State private var episodeHistory: EpisodeHistoryRequest?
+    /// Parts other services add to this screen (Bazarr's subtitles), made once on first show.
+    @State private var addOns: [any SeriesAddOn] = []
+    @State private var addOnsMade = false
+    @State private var addOnSheet: AddOnSheet?
+    @State private var addOnScreen: AddOnScreen?
+    @Environment(AppEnvironment.self) private var environment
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
 
@@ -73,6 +79,11 @@ struct SeriesDetailScreen: View {
                             if model.fileSeasons.contains(where: { $0.seasonNumber == number }) {
                                 Button("Season Files", systemImage: "doc.on.doc") { filesScope = FilesScope(season: number) }
                             }
+                            ForEach(addOns.indices, id: \.self) { index in
+                                Button("Season \(addOns[index].title)", systemImage: addOns[index].systemImage) {
+                                    addOnScreen = AddOnScreen(index: index, season: number)
+                                }
+                            }
                         }
 
                         if expanded.contains(number) {
@@ -82,7 +93,8 @@ struct SeriesDetailScreen: View {
                                     file: episode.episodeFileId.flatMap { model.files[$0] },
                                     isEffectivelyMonitored: model.isEffectivelyMonitored(episode),
                                     canToggle: model.canToggleEpisode(episode.id),
-                                    toggle: { Task { await run { await model.toggleEpisode(episode.id) } } }
+                                    toggle: { Task { await run { await model.toggleEpisode(episode.id) } } },
+                                    tags: addOns.flatMap { $0.tags(forEpisode: episode.id) }
                                 )
                                 .contextMenu {
                                     Button(episode.monitored ? "Unmonitor" : "Monitor", systemImage: "bookmark") {
@@ -108,6 +120,11 @@ struct SeriesDetailScreen: View {
                                             fileDetails = FileDetailsRequest(file: file, episodes: FileText.episodes(model.episodeNumbers(forFile: fileID)))
                                         }
                                     }
+                                    ForEach(addOns.indices, id: \.self) { index in
+                                        Button(addOns[index].title, systemImage: addOns[index].systemImage) {
+                                            addOnSheet = AddOnSheet(index: index, episodeID: episode.id, title: episodeCode(episode))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -121,6 +138,7 @@ struct SeriesDetailScreen: View {
         .refreshable {
             await model.load()
             await history.load()
+            for addOn in addOns { await addOn.load() }
         }
         .historyInteractions(selected: $selectedEvent, pendingFailure: $pendingFailure) { (item: HistoryItem) async throws(APIError) -> Void in
             try await history.markFailed(item)
@@ -152,6 +170,11 @@ struct SeriesDetailScreen: View {
                     Menu("More", systemImage: "ellipsis.circle") {
                         Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(series) }
                         Button("Edit", systemImage: "pencil") { editing = true }
+                        ForEach(addOns.indices, id: \.self) { index in
+                            Button(addOns[index].title, systemImage: addOns[index].systemImage) {
+                                addOnScreen = AddOnScreen(index: index, season: nil)
+                            }
+                        }
                         if model.fileCount > 0 {
                             Button("Files", systemImage: "doc.on.doc") { filesScope = FilesScope(season: nil) }
                             Button("Rename Files", systemImage: "pencil.and.list.clipboard") {
@@ -184,6 +207,23 @@ struct SeriesDetailScreen: View {
         }
         .navigationDestination(item: $filesScope) { scope in
             SeriesFilesScreen(model: model, season: scope.season)
+        }
+        .navigationDestination(item: $addOnScreen) { request in
+            if addOns.indices.contains(request.index) { addOns[request.index].seriesScreen(season: request.season) }
+        }
+        .sheet(item: $addOnSheet) { request in
+            if addOns.indices.contains(request.index) { addOns[request.index].episodeSheet(episodeID: request.episodeID, title: request.title) }
+        }
+        // Add-ons load next to the series, never before it: a slow or unreachable Bazarr
+        // leaves the screen as it is, without tags.
+        .task {
+            if !addOnsMade {
+                addOnsMade = true
+                addOns = environment.addOns(for: session.instance).compactMap {
+                    $0.module.seriesAddOn(seriesID: model.seriesID, instance: $0.instance, context: environment.context)
+                }
+            }
+            for addOn in addOns { await addOn.load() }
         }
         .sheet(item: $fileDetails) { request in
             NavigationStack {
@@ -357,6 +397,18 @@ private struct EpisodeHistoryRequest: Identifiable {
     let model: ItemHistoryModel
 }
 
+private struct AddOnSheet: Identifiable {
+    let index: Int
+    let episodeID: Int
+    let title: String
+    var id: String { "\(index)-\(episodeID)" }
+}
+
+private struct AddOnScreen: Hashable {
+    let index: Int
+    let season: Int?
+}
+
 private struct FilesScope: Identifiable, Hashable {
     /// Nil shows every season.
     let season: Int?
@@ -428,6 +480,8 @@ struct EpisodeRow: View {
     var isEffectivelyMonitored = true
     var canToggle = true
     var toggle: (() -> Void)?
+    /// Tags from add-ons, such as Bazarr's subtitle languages.
+    var tags: [EpisodeTagView.Tag] = []
 
     private enum FileState {
         case downloaded(String), missing, unaired, unmonitored
@@ -455,6 +509,9 @@ struct EpisodeRow: View {
                 detailLine
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if !tags.isEmpty {
+                    EpisodeTagView(tags: tags)
+                }
             }
             Spacer(minLength: 0)
             // A real button, like the season header's, so tapping the bookmark toggles it.

@@ -33,12 +33,14 @@ products += [
     .library(name: "LibraryManagerUI", targets: ["LibraryManagerUI"]),
     .library(name: "SonarrUI", targets: ["SonarrUI"]),
     .library(name: "RadarrUI", targets: ["RadarrUI"]),
+    .library(name: "BazarrUI", targets: ["BazarrUI"]),
 ]
 targets += [
     .target(name: "SharedUI", dependencies: ["Core"]),
     .target(name: "LibraryManagerUI", dependencies: ["SharedUI", "LibraryManagerCore"]),
     .target(name: "SonarrUI", dependencies: ["SonarrCore", "LibraryManagerUI"]),
     .target(name: "RadarrUI", dependencies: ["RadarrCore", "LibraryManagerUI"]),
+    .target(name: "BazarrUI", dependencies: ["BazarrCore", "SharedUI"]),
     .testTarget(name: "SharedUITests", dependencies: ["SharedUI", "TestSupport"]),
 ]
 #endif

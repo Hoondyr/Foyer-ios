@@ -18,6 +18,7 @@ struct MovieListScreen: View {
     @State private var pendingDelete: Served<Movie>?
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
+    @Environment(AppEnvironment.self) private var environment
     @State private var addTarget: RadarrSession?
     @State private var justAdded: MovieRoute?
     @State private var bulkSheet: MovieBulkSheet?
@@ -105,6 +106,9 @@ struct MovieListScreen: View {
             await model.load()
         }
         .navigationTitle("Movies")
+        .navigationDestination(for: ExtraListRoute.self) { route in
+            extraLists.first { $0.id == route.id }?.content
+        }
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
         }
@@ -133,8 +137,23 @@ struct MovieListScreen: View {
                 }
             } else {
             ToolbarItem(placement: .topBarLeading) {
-                NavigationLink(value: MissingRoute()) {
-                    Label("Missing", systemImage: "exclamationmark.magnifyingglass")
+                let lists = extraLists
+                if lists.isEmpty {
+                    NavigationLink(value: MissingRoute()) {
+                        Label("Missing", systemImage: "exclamationmark.magnifyingglass")
+                    }
+                } else {
+                    // Missing plus lists from add-ons (Bazarr's Missing Subtitles).
+                    Menu("Lists", systemImage: "exclamationmark.magnifyingglass") {
+                        NavigationLink(value: MissingRoute()) {
+                            Label("Missing", systemImage: "exclamationmark.magnifyingglass")
+                        }
+                        ForEach(lists) { list in
+                            NavigationLink(value: ExtraListRoute(id: list.id)) {
+                                Label(list.title, systemImage: list.systemImage)
+                            }
+                        }
+                    }
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -280,6 +299,27 @@ struct MovieListScreen: View {
     }
 
     @ViewBuilder
+    /// Lists that add-on servers linked to the ticked servers offer next to Missing, named
+    /// after their server when there are several.
+    private var extraLists: [ExtraList] {
+        let found = sessions.flatMap { session in
+            environment.addOns(for: session.instance).flatMap { addOn in
+                addOn.module.extraLists(instance: addOn.instance, hostKind: "radarr", context: environment.context) { ref in
+                    guard case let .movie(id) = ref else { return AnyView(EmptyView()) }
+                    return AnyView(detail(MovieRoute(server: session.id, id: id)))
+                }
+                .map { (list: $0, server: addOn.instance.name) }
+            }
+        }
+        let several = Set(found.map { $0.server }).count > 1
+        var seen = Set<String>()
+        return found.compactMap { entry in
+            guard seen.insert(entry.list.id).inserted else { return nil }
+            let title = several ? "\(entry.list.title) · \(entry.server)" : entry.list.title
+            return ExtraList(id: entry.list.id, title: title, systemImage: entry.list.systemImage, content: entry.list.content)
+        }
+    }
+
     private func detail(_ route: MovieRoute) -> some View {
         if let target = session(for: route.server) {
             MovieDetailScreen(movieID: route.id, session: target, onChange: { model.replace($0, on: route.server) }, onDelete: { Task { await model.load() } })

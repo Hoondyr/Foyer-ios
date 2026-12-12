@@ -24,6 +24,7 @@ struct MovieDetailScreen: View {
     @State private var selectedEvent: HistoryItem?
     @State private var pendingFailure: HistoryItem?
     @Environment(FeedbackCenter.self) private var feedback
+    @Environment(AppEnvironment.self) private var environment
     @Environment(\.dismiss) private var dismiss
 
     init(movieID: Int, session: RadarrSession, onChange: @escaping (Movie) -> Void, onDelete: @escaping () -> Void) {
@@ -86,6 +87,11 @@ struct MovieDetailScreen: View {
                             .fileDeleteConfirmation($bulkPrompt) { ids in Task { await deleteFiles(ids) } }
                         }
                     }
+                }
+
+                // Sections other services add below Files, such as Bazarr's Subtitles card.
+                ForEach(environment.addOns(for: session.instance)) { addOn in
+                    addOn.module.movieSection(movieID: movie.id, instance: addOn.instance, context: environment.context)
                 }
 
                 if !model.extras.isEmpty {
