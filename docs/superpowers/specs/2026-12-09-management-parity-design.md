@@ -235,7 +235,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issues.md`, each labelled "Fix" or "Not worth fixing". New minors from each phase's final review are added there.
 
 ## Constraints
-- Swift 6, iOS 27, typed throws, no third-party dependencies, except one SSH library for the later Servers phase (the person, 2026-12-11). CI on GitHub Actions is the authority.
+- Swift 6, iOS 27, typed throws, no third-party dependencies, except one SSH library for the later Servers phase (the person, 2026-12-11) and SwiftTerm for the SSH terminal screen (the person, 2026-12-12). CI on GitHub Actions is the authority.
 - TDD with a failing test on CI first.
 - No swipe actions.
 - Haptics and banners go through `FeedbackCenter`. A sheet needs its own `.feedbackBanner()`, because the root banner sits under sheets.
@@ -406,3 +406,9 @@ These record what was actually built or agreed after the design above. Where the
 - Series: subtitle tags on episode rows (red X for a missing wanted language) with a long-press Subtitles sheet, plus a Subtitles screen from the ⋯ menu (whole series) and a season's long-press menu (that season).
 - The series Subtitles screen starts with the series' on/off switch (Bazarr's language profile; None = off, since Bazarr has no monitor flag of its own) and Search All Missing (the person, 2026-12-12).
 - Spec: `docs/superpowers/specs/2026-12-12-bazarr-design.md`. Branch `feat/bazarr`.
+
+**Servers tab (step 14 tail, the person, 2026-12-12)**
+- Beszel, Portainer and SSH are built in one thread on one branch (`feat/servers`), because they share the Servers tab, its machine cards and the server form. Three test builds in a row: Beszel, then Portainer, then SSH.
+- *(The person, 2026-12-12)* **SwiftTerm is allowed** as a second library, for the SSH terminal screen (colours, cursor, full-screen tools such as htop and nano). The SSH connection library stays the one other exception. Rejected: writing our own terminal screen (weeks of work, fewer programs handled well) and fixed commands only.
+- Found while checking sign-in (2026-12-12): Beszel's API keys exist only in its unreleased main code; the latest release (v0.21.2) signs in with email and password (PocketBase). Portainer's access tokens are sent as `X-API-Key`, like the arr keys. How Foyer signs in to Beszel is settled in the Servers spec.
+
