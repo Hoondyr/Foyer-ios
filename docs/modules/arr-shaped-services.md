@@ -69,6 +69,17 @@ These assume a library with files. They fit Lidarr and Readarr once Step 0 is do
 - **Empty filters:** `FilterEmptyText` with a Show All button, as in `SeriesListScreen`.
 - **Images:** `CoverImages.source(_:type:connection:)` for posters. `PosterView` loads again, sharper, when a card grows. Lidarr and Readarr use cover types like `cover`, so check the cover types the service sends.
 
+### What Lidarr taught (14a/14b)
+
+Lidarr is built (`LidarrCore`, `LidarrUI`); read it before Readarr. Points that weren't obvious from Sonarr and Radarr:
+
+- **Covers:** the server hands out its local cover URL even when its own download failed, so it can answer 404. `ImageSource` carries `fallbacks`, and `CoverImages.source` falls back to the public `remoteUrl`. Use `resizedHeight:` for the server's small copies (`poster-500.jpg`, `cover-500.jpg`), as the web UI does. Lookup results load the public copy first, with the server's `MediaCoverProxy` as fallback.
+- **Files:** `trackfile` has no `relativePath` and no languages; `FileCard` shows the file name. Audio facts come as text (`audioBitRate: "320 kbps"`, `audioBits`, `audioSampleRate`), and "0 kbps"-style values mean unknown. Use `FileEditForm(showsLanguages: false)`.
+- **Editing file quality:** there's no `PUT trackfile/bulk`. `PUT trackfile/editor` replaces the whole quality, revision included, so send one request per revision (`updateTrackFiles(_ files:_:)`), or Proper/Repack is lost.
+- **Manual import:** files carry artist, album, `albumReleaseId` (the edition) and tracks. Send null, not 0, for an unknown album or release; the server then matches the edition and the tracks itself on re-check. Load track choices by edition (`track?albumReleaseId=`), never by album, or picks can belong to another edition. The scan command is `DownloadedAlbumsScan`.
+- **Rename:** previews carry `trackFileId`; the command is `RenameFiles {artistId, files}`.
+- **Missing:** albums, `MissingAlbumSearch`, sorted by `releaseDate` (newest first, undated last).
+
 Copy `RadarrCore` and `RadarrUI` as the structure to follow. Radarr has one item level (movie), which is closer to Readarr books than Sonarr's series, season and episode levels. Lidarr has artist, album and track levels, closer to Sonarr.
 
 ## What differs: Prowlarr, worked through
