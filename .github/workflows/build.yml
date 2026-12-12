@@ -50,6 +50,17 @@ jobs:
           set -o pipefail
           xcodebuild test -scheme Modules-Package -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
 
+      - name: Test multi-server loading in Release
+        # The app ships optimised; these run the code that pairs servers with their items the
+        # same way, since a Debug-only pass missed a mix-up between two servers (12b).
+        run: |
+          set -o pipefail
+          xcodebuild test -scheme Modules-Package -destination "$DEST" -configuration Release ENABLE_TESTABILITY=YES \
+            -only-testing:LibraryManagerCoreTests/MultiServerLoadTests \
+            -only-testing:SharedUITests/TickedConnectionsTests \
+            -only-testing:SonarrCoreTests/SeriesMultiServerTests \
+            | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
+
       - name: Test app
         run: |
           set -o pipefail
