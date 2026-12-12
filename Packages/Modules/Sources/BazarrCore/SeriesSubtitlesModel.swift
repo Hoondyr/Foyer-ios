@@ -18,6 +18,11 @@ public struct EpisodeTag: Hashable, Sendable {
 @Observable
 public final class SeriesSubtitlesModel {
     public private(set) var episodes: Loadable<[BazarrEpisodeState]> = .idle
+    /// The series' language profile in Bazarr (nil is None: Bazarr looks for nothing).
+    public private(set) var profileID: Int?
+    /// False until Bazarr has answered with the profile, so a picker isn't shown as None by mistake.
+    public private(set) var profileKnown = false
+    public private(set) var profiles: [BazarrProfile] = []
 
     @ObservationIgnored public let seriesID: Int
     @ObservationIgnored public let client: any BazarrServicing
@@ -44,6 +49,11 @@ public final class SeriesSubtitlesModel {
         } catch {
             episodes = .failed(error, previous: previous)
         }
+    }
+
+    /// Sets the series' language profile and reloads, since Bazarr recounts what's missing.
+    public func setProfile(_ id: Int?) async throws(APIError) {
+        // RED stub
     }
 
     /// Have-tags first, then missing ones, each text once. Empty when Bazarr didn't answer.

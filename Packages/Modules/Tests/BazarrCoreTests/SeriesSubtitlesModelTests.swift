@@ -75,6 +75,37 @@ import Testing
         #expect(model.tags(forEpisode: 31) == [EpisodeTag(text: "EN", isMissing: false)])
     }
 
+    @Test func loadReadsSeriesProfile() async {
+        await fake.set(episodes: [episode(31, have: [englishFile])])
+        await fake.set(seriesProfile: 2)
+        await fake.set(profiles: [BazarrProfile(id: 2, name: "EN+FR")])
+        let model = makeModel()
+        await model.load()
+        #expect(model.profileKnown)
+        #expect(model.profileID == 2)
+        #expect(model.profiles == [BazarrProfile(id: 2, name: "EN+FR")])
+    }
+
+    @Test func setProfileSavesAndReloadsEpisodes() async throws {
+        await fake.set(episodes: [episode(31, missing: [english])])
+        await fake.set(seriesProfile: 2)
+        let model = makeModel()
+        await model.load()
+        await fake.set(episodes: [episode(31)])
+        try await model.setProfile(nil)
+        #expect(await fake.calls.contains("profile/none"))
+        #expect(model.profileID == nil)
+        #expect(model.missingCount(inSeason: nil) == 0)
+    }
+
+    @Test func profileFailureStillShowsEpisodes() async {
+        await fake.set(episodes: [episode(31, have: [englishFile])])
+        await fake.set(profilesFailure: .unreachable("x"))
+        let model = makeModel()
+        await model.load()
+        #expect(model.tags(forEpisode: 31) == [EpisodeTag(text: "EN", isMissing: false)])
+    }
+
     @Test func tagsKeptWhileReloading() async {
         await fake.set(episodes: [episode(31, have: [englishFile])])
         let model = makeModel()
