@@ -142,7 +142,7 @@ import Testing
         let fake = FakePortainer()
         await fake.queueLogs([line(1, 0, "a"), line(2, 5, "b")])
         await fake.queueLogs([line(2, 5, "b"), line(2, 6, "c"), line(3, 0, "d")])
-        let model = LogsModel(env: 1, id: "x", client: fake)
+        let model = LogsModel(env: 1, id: "x", client: fake, defaults: freshDefaults())
         await model.load()
         await model.poll()
         #expect(model.lines.map(\.text) == ["a", "b", "c", "d"])
@@ -151,7 +151,7 @@ import Testing
 
     @Test func changingTailReloadsWithIt() async {
         let fake = FakePortainer()
-        let model = LogsModel(env: 1, id: "x", client: fake)
+        let model = LogsModel(env: 1, id: "x", client: fake, defaults: freshDefaults())
         model.tail = .last(500)
         await model.load()
         model.tail = .all
@@ -162,7 +162,7 @@ import Testing
     @Test func searchFiltersVisibleLines() async {
         let fake = FakePortainer()
         await fake.queueLogs([line(1, 0, "Started OK"), line(2, 0, "ERROR disk full"), line(3, 0, "error again")])
-        let model = LogsModel(env: 1, id: "x", client: fake)
+        let model = LogsModel(env: 1, id: "x", client: fake, defaults: freshDefaults())
         await model.load()
         model.search = "error"
         #expect(model.visibleLines.map(\.text) == ["ERROR disk full", "error again"])
@@ -171,8 +171,9 @@ import Testing
     @Test func shareTextHonoursTimestampSwitch() async {
         let fake = FakePortainer()
         await fake.queueLogs([line(1, 0, "one"), line(2, 0, "two")])
-        let model = LogsModel(env: 1, id: "x", client: fake)
+        let model = LogsModel(env: 1, id: "x", client: fake, defaults: freshDefaults())
         await model.load()
+        model.showTimestamps = false
         #expect(model.shareText == "one\ntwo")
         model.showTimestamps = true
         #expect(model.shareText == "2026-12-13T10:00:01.000000000Z one\n2026-12-13T10:00:02.000000000Z two")
