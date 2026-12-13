@@ -232,7 +232,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 
 15. **Undo** (the person, 2026-12-12, from the brainstorm): after Lidarr and Bazarr, a short Undo banner after reversible changes (monitor toggles, profile changes, mass edits) that restores the previous values. Deletes keep their confirmation and have no undo.
 16. **Add from a link via share sheet** (the person, 2026-12-12): much later. A real share extension is fine even though it uses an extra App ID on AltStore.
-17. **Overview in the Servers tab** (the person, 2026-12-13): a Machines | Overview switch; Overview has Quick Links (bookmark tiles with site icons, mainly for indexers), a service status board and *arr health warnings that open the page where each is fixed. Spec `docs/superpowers/specs/2026-12-13-overview-design.md`, plan `docs/superpowers/plans/2026-12-13-overview.md`, built on `feat/overview` in its own thread, alongside the Servers work. Design approved 2026-12-13.
+17. **Overview in the Servers tab** (the person, 2026-12-13): a Machines | Overview switch; Overview has Quick Links (bookmark tiles with site icons, mainly for indexers), a service status board and *arr health warnings that open the page where each is fixed. Spec `docs/superpowers/specs/2026-12-13-overview-design.md`, plan `docs/superpowers/plans/2026-12-13-overview.md`, built on `feat/overview` in its own thread, alongside the Servers work. Design approved 2026-12-13. **Done**: merged into main on 2026-12-13 after the person tested it ("overview looks good").
 Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issues.md`, each labelled "Fix" or "Not worth fixing". New minors from each phase's final review are added there.
 
 ## Constraints
