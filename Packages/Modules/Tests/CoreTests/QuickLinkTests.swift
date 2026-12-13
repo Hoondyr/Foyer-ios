@@ -20,6 +20,7 @@ import Testing
         #expect(QuickLink.address(from: "") == nil)
         #expect(QuickLink.address(from: "   ") == nil)
         #expect(QuickLink.address(from: "ftp://x.org") == nil)
+        #expect(QuickLink.address(from: "seed pool.org") == nil)
     }
 
     @Test func moveBefore() {
@@ -31,6 +32,18 @@ import Testing
         list.move(id: c.id, before: nil)
         #expect(list.links.map(\.name) == ["a", "b", "c"])
         list.move(id: a.id, before: a.id)
+        #expect(list.links.map(\.name) == ["a", "b", "c"])
+    }
+
+    @Test func moveOntoLaterTileTakesItsPlace() {
+        let a = link("a"), b = link("b"), c = link("c")
+        var list = QuickLinkList()
+        list.add(a); list.add(b); list.add(c)
+        list.move(id: a.id, before: b.id)
+        #expect(list.links.map(\.name) == ["b", "a", "c"])
+        list.move(id: a.id, before: c.id)
+        #expect(list.links.map(\.name) == ["b", "c", "a"])
+        list.move(id: a.id, before: b.id)
         #expect(list.links.map(\.name) == ["a", "b", "c"])
     }
 

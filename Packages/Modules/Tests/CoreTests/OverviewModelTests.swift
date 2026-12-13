@@ -75,8 +75,22 @@ private func entry(_ source: String, _ type: String, _ message: String) -> Healt
         #expect(m.rows.first?.state == .down("Not signed in"))
     }
 
-    @Test func versionFailureKeepsRowUp() async {
+    @Test func wrongKeySaysNotSignedIn() async {
         let m = model([OverviewServer(instance: sonarr, probe: .arrPing(), status: FakeStatus(info: .failure(.unauthorized)))],
+                      answering: [sonarr.baseURL])
+        await m.load()
+        #expect(m.rows.first?.state == .down("Not signed in"))
+    }
+
+    @Test func missingKeySaysNotSignedIn() async {
+        let m = model([OverviewServer(instance: sonarr, probe: .arrPing(), status: FakeStatus())],
+                      answering: [sonarr.baseURL], connections: FakeConnections(failures: [sonarr.id: .missingAPIKey]))
+        await m.load()
+        #expect(m.rows.first?.state == .down("Not signed in"))
+    }
+
+    @Test func versionFailureKeepsRowUp() async {
+        let m = model([OverviewServer(instance: sonarr, probe: .arrPing(), status: FakeStatus(info: .failure(.decoding("x"))))],
                       answering: [sonarr.baseURL])
         await m.load()
         #expect(m.rows.first?.state == .up(milliseconds: 42))

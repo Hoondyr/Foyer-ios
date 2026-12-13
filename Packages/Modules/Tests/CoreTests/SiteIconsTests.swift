@@ -86,4 +86,18 @@ import TestSupport
         let result = await SiteIconFetcher(session: StubURLProtocol.session()).fetch(URL(string: "https://\(host)/")!)
         #expect(result == SiteIconResult(image: ico, title: nil))
     }
+
+    @Test func fetchSkipsSVGServedAsImage() async {
+        let host = uniqueHost()
+        let ico = Data([0, 0, 1, 0])
+        StubURLProtocol.register(host: host) { request in
+            switch request.url?.path {
+            case "/apple-touch-icon.png": .response(status: 200, body: Data("<svg/>".utf8), headers: ["Content-Type": "image/svg+xml"])
+            case "/favicon.ico": .response(status: 200, body: ico, headers: ["Content-Type": "image/x-icon"])
+            default: .response(status: 404, body: Data())
+            }
+        }
+        let result = await SiteIconFetcher(session: StubURLProtocol.session()).fetch(URL(string: "https://\(host)/")!)
+        #expect(result.image == ico)
+    }
 }
