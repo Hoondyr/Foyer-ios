@@ -43,7 +43,7 @@ struct StacksScreen: View {
             }
         }
         .navigationTitle("Stacks")
-        .searchable(text: $model.search, prompt: "Stack name")
+        .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Stack name")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Create Stack", systemImage: "plus") {

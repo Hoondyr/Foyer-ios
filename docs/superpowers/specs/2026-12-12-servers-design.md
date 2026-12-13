@@ -236,6 +236,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **The compose editor** is a UIKit text view (no autocorrect, capitals, spell check, smart quotes or dashes). Variables are rows on their own screen, removed with an X button. Update the Stack needs a change; Cancel asks before discarding; swipe down is blocked while dirty; a failed update keeps the draft.
 - **Pull and Redeploy keeps saved Git credentials** on Portainer 2.27 by sending the saved user name with an empty password (2.27 drops them otherwise).
 - **The editor shows its own banner** (the full-screen editor hides the app's), and Deploy, Update the Stack and Cancel are locked while a deploy runs.
+- **Search fields stay shown** on Containers, Stacks and Logs (the person, 2026-12-13: a search bar flashed over the list while the screen slid in, then hid itself).
 - **Create Stack** checks the name first (lowercase letters, numbers, `-` and `_`, starting with a letter or number) and opens the new stack after deploying. Delete keeps volumes and asks first.
 
 ## Left to the builder

@@ -43,7 +43,7 @@ struct LogsScreen: View {
         }
         .navigationTitle("Logs")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $model.search, prompt: "Search the log")
+        .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search the log")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 ShareLink(item: model.shareText, subject: Text("\(name) log")) {

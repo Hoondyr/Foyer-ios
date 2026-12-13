@@ -64,7 +64,7 @@ struct ContainersScreen: View {
             }
         }
         .navigationTitle(title)
-        .searchable(text: $model.search, prompt: "Name, image or stack")
+        .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, image or stack")
         .modifier(ContainerActionDialogs(pending: $pending) { container, pull in
             await feedback.run("Recreating \(container.name)", success: "Recreated \(container.name)") { () async throws(APIError) in
                 try await model.recreate(container, pullImage: pull)
