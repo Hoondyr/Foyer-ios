@@ -117,12 +117,14 @@ struct MachineScreen: View {
     /// 2026-12-13: a full Details list repeated them).
     @ViewBuilder private func detailsSection(_ parts: DeviceDetails) -> some View {
         let hasFans = !parts.fans.isEmpty || !parts.batteries.isEmpty
-        if hasFans || !parts.containers.isEmpty {
+        // With Portainer joined, its Docker card already opens the containers.
+        let showsContainers = !parts.containers.isEmpty && machineSections.isEmpty
+        if hasFans || showsContainers {
             VStack(alignment: .leading, spacing: 0) {
                 if hasFans {
                     DetailLink(title: "Fans and Batteries", systemImage: "fan", value: nil) { FansDetailScreen(model: model) }
                 }
-                if !parts.containers.isEmpty {
+                if showsContainers {
                     DetailLink(title: "Containers", systemImage: "shippingbox", value: "\(parts.containers.count)") { ContainersDetailScreen(model: model) }
                 }
             }

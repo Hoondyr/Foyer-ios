@@ -216,6 +216,10 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **Container screen actions reload after failing**, so a container removed elsewhere shows as gone.
 - **Recreate** uses Portainer's own route with a Pull Latest Image switch. **Remove** has a Remove Volumes switch. **Kill** asks first.
 - **Containers is a long-press shortcut** on a card, and a row in the machine screen's Docker card.
+- **After the S2 test (the person, 2026-12-13: "navigation is quite broken and all logs are coloured red"):**
+  - Container rows push with view links: value links registered on a screen inside the Servers tab's path pushed twice.
+  - Log lines aren't coloured by stream: many apps log everything to stderr.
+  - With Portainer joined, the machine screen drops Beszel's own Containers row, since the Docker card has one.
 
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).

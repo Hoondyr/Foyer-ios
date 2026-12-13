@@ -3,12 +3,6 @@ import PortainerCore
 import SharedUI
 import SwiftUI
 
-/// Where a container row leads.
-struct ContainerRoute: Hashable {
-    let id: String
-    let name: String
-}
-
 /// One environment's containers, grouped by stack, with a filter, search and actions.
 struct ContainersScreen: View {
     let title: String
@@ -50,7 +44,13 @@ struct ContainersScreen: View {
                 ForEach(model.groups) { group in
                     Section(group.title) {
                         ForEach(group.containers) { container in
-                            NavigationLink(value: ContainerRoute(id: container.id, name: container.name)) {
+                            // A view link, not a value link: this screen is pushed inside the
+                            // Servers tab's path, and value links registered here pushed twice.
+                            NavigationLink {
+                                ContainerScreen(env: env, id: container.id, name: container.name, host: host, client: client, webBase: webBase) {
+                                    await model.load()
+                                }
+                            } label: {
                                 ContainerRow(container: container)
                             }
                             .contextMenu {
@@ -65,11 +65,6 @@ struct ContainersScreen: View {
         }
         .navigationTitle(title)
         .searchable(text: $model.search, prompt: "Name, image or stack")
-        .navigationDestination(for: ContainerRoute.self) { route in
-            ContainerScreen(env: env, id: route.id, name: route.name, host: host, client: client, webBase: webBase) {
-                await model.load()
-            }
-        }
         .modifier(ContainerActionDialogs(pending: $pending) { container, pull in
             await feedback.run("Recreating \(container.name)", success: "Recreated \(container.name)") { () async throws(APIError) in
                 try await model.recreate(container, pullImage: pull)

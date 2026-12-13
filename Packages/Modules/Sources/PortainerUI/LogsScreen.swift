@@ -83,7 +83,8 @@ private struct LogLineView: View {
     var body: some View {
         (timeText + Text(line.text))
             .font(.caption.monospaced())
-            .foregroundStyle(line.stream == .stderr ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+            // Many apps log everything to stderr, so it isn't coloured as an error.
+            .foregroundStyle(.primary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
