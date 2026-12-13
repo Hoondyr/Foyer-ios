@@ -1,6 +1,6 @@
 # Overview (Quick Links, status board, health warnings): design
 
-**Status:** approved by the person on 2026-12-13 in chat (thread "Add Overview with quick links"). Built on `feat/overview`.
+**Status:** approved by the person on 2026-12-13 in chat (thread "Add Overview with quick links"). Built on `feat/overview`; first test build sent 2026-12-13 (CI run 49108032690).
 
 ## Why
 
@@ -85,3 +85,9 @@ One row per enabled server in Settings, grouped as Settings groups them:
 
 - Tile size and spacing, and the card style for status rows and warnings, following the existing card styles.
 - How long an icon fetch waits (a few seconds) and the icon size kept.
+
+## Decisions made while building
+- A wrong or missing API key shows "Not signed in" on the status board (the reachability check needs no key, so the version call decides).
+- Dragging a tile onto a later tile puts it in that tile's place (after it); onto an earlier tile, before it.
+- Icons served as SVG are skipped (iOS can't draw them as images here). A site that gives no icon is remembered as such until Refresh Icon; editing a link's address fetches the new site's icon.
+- Pull to refresh and the 30-second refresh can overlap; only the newest answer is shown.
