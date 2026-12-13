@@ -110,4 +110,62 @@ actor FakePortainer: PortainerServicing {
         if let stackError { throw stackError }
         return PortainerStack(id: 99, name: name, endpointID: env, variables: variables)
     }
+    // Images, volumes and networks
+    var imagesByEnv: [Int: [DockerImage]] = [:]
+    var volumesByEnv: [Int: [DockerVolume]] = [:]
+    var networksByEnv: [Int: [DockerNetwork]] = [:]
+    var registryDigests: [String: String] = [:]
+    var resourceError: APIError?
+    var pruneResult = PruneResult(count: 0, reclaimed: 0)
+
+    func set(images: [DockerImage], env: Int) { imagesByEnv[env] = images }
+    func set(volumes: [DockerVolume], env: Int) { volumesByEnv[env] = volumes }
+    func set(networks: [DockerNetwork], env: Int) { networksByEnv[env] = networks }
+    func set(digest: String, for reference: String) { registryDigests[reference] = digest }
+    func failResources(_ error: APIError?) { resourceError = error }
+    func set(pruneResult: PruneResult) { self.pruneResult = pruneResult }
+
+    func images(env: Int) async throws(APIError) -> [DockerImage] {
+        calls.append("images \(env)")
+        return imagesByEnv[env] ?? []
+    }
+    func pullImage(env: Int, reference: String) async throws(APIError) {
+        calls.append("pull \(reference)")
+        if let resourceError { throw resourceError }
+    }
+    func removeImage(env: Int, id: String) async throws(APIError) {
+        calls.append("remove image \(id)")
+        if let resourceError { throw resourceError }
+    }
+    func pruneImages(env: Int) async throws(APIError) -> PruneResult {
+        calls.append("prune images")
+        if let resourceError { throw resourceError }
+        return pruneResult
+    }
+    func volumes(env: Int) async throws(APIError) -> [DockerVolume] {
+        calls.append("volumes \(env)")
+        return volumesByEnv[env] ?? []
+    }
+    func removeVolume(env: Int, name: String) async throws(APIError) {
+        calls.append("remove volume \(name)")
+        if let resourceError { throw resourceError }
+    }
+    func pruneVolumes(env: Int) async throws(APIError) -> PruneResult {
+        calls.append("prune volumes")
+        if let resourceError { throw resourceError }
+        return pruneResult
+    }
+    func networks(env: Int) async throws(APIError) -> [DockerNetwork] {
+        calls.append("networks \(env)")
+        return networksByEnv[env] ?? []
+    }
+    func removeNetwork(env: Int, id: String) async throws(APIError) {
+        calls.append("remove network \(id)")
+        if let resourceError { throw resourceError }
+    }
+    func registryDigest(env: Int, reference: String) async throws(APIError) -> String {
+        calls.append("digest \(reference)")
+        guard let digest = registryDigests[reference] else { throw .notFound }
+        return digest
+    }
 }

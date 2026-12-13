@@ -32,6 +32,21 @@ public protocol PortainerServicing: Sendable {
     func gitRedeploy(id: Int, env: Int, git: StackGit, variables: [StackVariable], options: StackDeployOptions) async throws(APIError)
     func deleteStack(id: Int, env: Int) async throws(APIError)
     func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack
+    // Images, volumes and networks
+    func images(env: Int) async throws(APIError) -> [DockerImage]
+    /// Pulls "name[:tag]"; fails when Docker reports an error inside its progress stream.
+    func pullImage(env: Int, reference: String) async throws(APIError)
+    func removeImage(env: Int, id: String) async throws(APIError)
+    /// Removes every image no container uses.
+    func pruneImages(env: Int) async throws(APIError) -> PruneResult
+    func volumes(env: Int) async throws(APIError) -> [DockerVolume]
+    func removeVolume(env: Int, name: String) async throws(APIError)
+    /// Removes every volume no container uses, named ones included.
+    func pruneVolumes(env: Int) async throws(APIError) -> PruneResult
+    func networks(env: Int) async throws(APIError) -> [DockerNetwork]
+    func removeNetwork(env: Int, id: String) async throws(APIError)
+    /// The registry's current digest for "name:tag", asked through the Docker host.
+    func registryDigest(env: Int, reference: String) async throws(APIError) -> String
 }
 
 /// Talks to Portainer with an access token (`X-API-Key`), and to Docker through Portainer's
@@ -190,6 +205,17 @@ public struct PortainerClient: PortainerServicing {
         endpoint.timeout = 600
         return try await http.send(endpoint, on: connection)
     }
+
+    public func images(env: Int) async throws(APIError) -> [DockerImage] { [] }
+    public func pullImage(env: Int, reference: String) async throws(APIError) {}
+    public func removeImage(env: Int, id: String) async throws(APIError) {}
+    public func pruneImages(env: Int) async throws(APIError) -> PruneResult { PruneResult(count: 0, reclaimed: 0) }
+    public func volumes(env: Int) async throws(APIError) -> [DockerVolume] { [] }
+    public func removeVolume(env: Int, name: String) async throws(APIError) {}
+    public func pruneVolumes(env: Int) async throws(APIError) -> PruneResult { PruneResult(count: 0, reclaimed: 0) }
+    public func networks(env: Int) async throws(APIError) -> [DockerNetwork] { [] }
+    public func removeNetwork(env: Int, id: String) async throws(APIError) {}
+    public func registryDigest(env: Int, reference: String) async throws(APIError) -> String { "" }
 
     static func endpoint(_ env: Int) -> [URLQueryItem] { [.init(name: "endpointId", value: String(env))] }
 

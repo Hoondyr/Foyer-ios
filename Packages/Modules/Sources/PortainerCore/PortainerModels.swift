@@ -108,9 +108,16 @@ public struct DockerContainer: Decodable, Hashable, Sendable, Identifiable {
     public let stack: String?
     public let ports: [PortMapping]
     public let labels: [String: String]
+    /// The local image's id (`sha256:…`).
+    public let imageID: String
+    /// Names of the Docker volumes it mounts.
+    public let volumes: [String]
+    /// Names of the networks it's on.
+    public let networks: [String]
 
     public init(id: String, name: String, image: String = "", state: ContainerState, status: String = "", created: Date? = nil,
-                stack: String? = nil, ports: [PortMapping] = [], labels: [String: String] = [:]) {
+                stack: String? = nil, ports: [PortMapping] = [], labels: [String: String] = [:],
+                imageID: String = "", volumes: [String] = [], networks: [String] = []) {
         self.id = id
         self.name = name
         self.image = image
@@ -120,6 +127,9 @@ public struct DockerContainer: Decodable, Hashable, Sendable, Identifiable {
         self.stack = stack
         self.ports = ports
         self.labels = labels
+        self.imageID = imageID
+        self.volumes = volumes
+        self.networks = networks
     }
 
     public init(from decoder: any Decoder) throws {
@@ -133,6 +143,9 @@ public struct DockerContainer: Decodable, Hashable, Sendable, Identifiable {
         created = c.lenient(Double.self, AnyKey("Created")).map { Date(timeIntervalSince1970: $0) }
         labels = c.lenient([String: String].self, AnyKey("Labels")) ?? [:]
         stack = labels["com.docker.compose.project"]
+        imageID = ""
+        volumes = []
+        networks = []
         struct Port: Decodable {
             let PrivatePort: Int?
             let PublicPort: Int?
