@@ -176,7 +176,7 @@ Not planned: an SFTP file browser (dropped by the person, 2026-12-12), port forw
 
 ## Delivery
 One branch, `feat/servers`, test builds in this order. Each gets its own plan in `docs/superpowers/plans/`.
-1. **S1: Servers tab and Beszel.** Sign-in kinds, the Servers hook, cards, machine screen with charts and the per-device detail screens.
+1. **S1: Servers tab and Beszel** (**done**, merged 2026-12-13). Sign-in kinds, the Servers hook, cards, machine screen with charts and the per-device detail screens.
 2. **S2: Portainer containers.** Containers list and screen, actions including Recreate, logs; Docker line on cards.
 3. **S3: Portainer stacks.** Stack list, editor, redeploy, create, delete; Git pull and redeploy.
 4. **S4: Portainer images, volumes and networks.**
