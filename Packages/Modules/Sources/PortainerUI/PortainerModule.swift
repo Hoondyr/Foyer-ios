@@ -92,7 +92,8 @@ struct LazyPortainerClient: PortainerServicing {
     func deleteStack(id: Int, env: Int) async throws(APIError) { try await client().deleteStack(id: id, env: env) }
     func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack {
         try await client().createStack(env: env, name: name, file: file, variables: variables)
-    }    func images(env: Int) async throws(APIError) -> [DockerImage] { try await client().images(env: env) }
+    }
+    func images(env: Int) async throws(APIError) -> [DockerImage] { try await client().images(env: env) }
     func pullImage(env: Int, reference: String) async throws(APIError) { try await client().pullImage(env: env, reference: reference) }
     func removeImage(env: Int, id: String) async throws(APIError) { try await client().removeImage(env: env, id: id) }
     func pruneImages(env: Int) async throws(APIError) -> PruneResult { try await client().pruneImages(env: env) }
