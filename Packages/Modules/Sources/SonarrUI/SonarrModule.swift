@@ -44,6 +44,10 @@ public struct SonarrModule: ServiceModule {
         SonarrHistorySource(instance: instance, http: context.http, connections: context.connections)
     }
 
+    public func statusSource(for instance: ServiceInstance, context: ServiceContext) -> (any ServiceStatusSource)? {
+        ArrStatusSource(http: context.http, instance: instance, connections: context.connections, version: .v3)
+    }
+
     public func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String {
         try await SonarrClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey)).status().version
     }

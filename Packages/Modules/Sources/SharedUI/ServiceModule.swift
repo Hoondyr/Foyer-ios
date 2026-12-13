@@ -68,6 +68,10 @@ public protocol ServiceModule {
     func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)?
     /// The screen a machine's card opens.
     @MainActor func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView?
+
+    /// Version, update and health warnings for the Overview's status board, or nil when the
+    /// kind can't tell (the row then shows reachability only).
+    func statusSource(for instance: ServiceInstance, context: ServiceContext) -> (any ServiceStatusSource)?
 }
 
 extension ServiceModule {
@@ -94,6 +98,8 @@ extension ServiceModule {
     public func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)? { nil }
 
     @MainActor public func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
+
+    public func statusSource(for instance: ServiceInstance, context: ServiceContext) -> (any ServiceStatusSource)? { nil }
 }
 
 /// What a library tab reloads on: the chosen instance and the store's revision, so a new

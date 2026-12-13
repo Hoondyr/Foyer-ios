@@ -22,6 +22,7 @@ public struct ServersScreen: View {
     public var body: some View {
         NavigationStack(path: $path) {
             content
+                .serversSwitchInset()
                 .navigationTitle("Servers")
                 .navigationDestination(for: MachineRoute.self) { route in
                     machineScreen(route.machine)

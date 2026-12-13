@@ -12,20 +12,69 @@ public struct QuickLink: Codable, Hashable, Identifiable, Sendable {
         self.url = url
     }
 
-    public static func address(from text: String) -> URL? { nil }
-    public var displayName: String { "" }
-    public var initial: String { "" }
-    public var colorIndex: Int { -1 }
+    /// What the person typed, as a web address: trimmed, `https://` added when there is no
+    /// scheme. Nil without a host, or for anything other than http and https.
+    public static func address(from text: String) -> URL? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let withScheme = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        guard let url = URL(string: withScheme),
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = url.host, !host.isEmpty
+        else { return nil }
+        return url
+    }
+
+    /// The name, or the host without `www.` when the name is blank.
+    public var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+        let host = url.host ?? url.absoluteString
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    /// The letter shown when the site's icon can't be fetched.
+    public var initial: String { displayName.first.map { String($0).uppercased() } ?? "?" }
+
+    /// A colour slot for the letter tile, the same on every launch (unlike `hashValue`).
+    public var colorIndex: Int { displayName.utf8.reduce(0) { ($0 + Int($1)) % 8 } }
 }
 
 /// The person's links in their order, kept in `UserDefaults`.
 public struct QuickLinkList: Codable, Equatable, Sendable {
+    public static let defaultsKey = "overview.quickLinks"
     public private(set) var links: [QuickLink] = []
+
     public init() {}
-    public mutating func add(_ link: QuickLink) {}
-    public mutating func update(_ link: QuickLink) {}
-    public mutating func remove(id: UUID) {}
-    public mutating func move(id: UUID, before target: UUID?) {}
-    public static func load(from defaults: UserDefaults) -> QuickLinkList { QuickLinkList() }
-    public func save(to defaults: UserDefaults) {}
+
+    public mutating func add(_ link: QuickLink) { links.append(link) }
+
+    public mutating func update(_ link: QuickLink) {
+        guard let index = links.firstIndex(where: { $0.id == link.id }) else { return }
+        links[index] = link
+    }
+
+    public mutating func remove(id: UUID) { links.removeAll { $0.id == id } }
+
+    /// Moves a link in front of `target`, or to the end when `target` is nil.
+    public mutating func move(id: UUID, before target: UUID?) {
+        guard id != target, let from = links.firstIndex(where: { $0.id == id }) else { return }
+        let link = links.remove(at: from)
+        if let target, let to = links.firstIndex(where: { $0.id == target }) {
+            links.insert(link, at: to)
+        } else {
+            links.append(link)
+        }
+    }
+
+    public static func load(from defaults: UserDefaults) -> QuickLinkList {
+        guard let data = defaults.data(forKey: defaultsKey),
+              let list = try? JSONDecoder().decode(QuickLinkList.self, from: data)
+        else { return QuickLinkList() }
+        return list
+    }
+
+    public func save(to defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: defaultsKey) }
+    }
 }
