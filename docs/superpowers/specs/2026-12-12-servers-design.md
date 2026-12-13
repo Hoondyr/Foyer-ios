@@ -238,6 +238,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **The editor shows its own banner** (the full-screen editor hides the app's), and Deploy, Update the Stack and Cancel are locked while a deploy runs.
 - **Search fields stay shown** on Containers, Stacks and Logs (the person, 2026-12-13: a search bar flashed over the list while the screen slid in, then hid itself).
 - **One machine, no card** (the person, 2026-12-13): when every source answers and the merged list has exactly one machine, the Servers (Machines) view shows that machine's screen directly, titled with its name. The card and its long-press menu aren't shown then; with two or more machines, or when a source fails, the cards come back.
+- **One machine, one screen** (the person, 2026-12-13: "that looks good"): with exactly one machine (every source answering), the Servers tab drops the Machines | Overview switch and shows one scrolling screen titled with the machine's name: the machine header and tiles first, then Overview's Quick Links, Services board and Warnings. Pull to refresh reloads all of it; the toolbar keeps Open in Beszel and adds + for a quick link. With two or more machines, or a source failing, the switch and the cards come back. Built on top of Overview once it is on main.
 - **Create Stack** checks the name first (lowercase letters, numbers, `-` and `_`, starting with a letter or number) and opens the new stack after deploying. Delete keeps volumes and asks first.
 
 ## Left to the builder
