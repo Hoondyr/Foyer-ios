@@ -1,6 +1,6 @@
 # Servers S3: Portainer stacks and the tile grid — Implementation Plan
 
-**Status:** plan written 2026-12-13; built 2026-12-13 (Tasks 1 to 4, tests RED then GREEN on CI); review and test build next. Branch `feat/servers` (S2 merged into main 2026-12-13).
+**Status:** plan written 2026-12-13; built 2026-12-13 (Tasks 1 to 4, tests RED then GREEN on CI); reviewed (3 Important fixed, 11 minors deferred as #86 to #96); test build sent, waiting for the person. Branch `feat/servers` (S2 merged into main 2026-12-13).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -30,7 +30,7 @@
 - `GET api/stacks/{id}/file` → `{StackFileContent}`.
 - `POST api/stacks/{id}/start?endpointId=N`, `POST api/stacks/{id}/stop?endpointId=N`.
 - `PUT api/stacks/{id}?endpointId=N` with `{StackFileContent, Env, Prune, RepullImageAndRedeploy, PullImage}`.
-- `PUT api/stacks/{id}/git/redeploy?endpointId=N` with `{RepositoryReferenceName, Env, Prune, RepullImageAndRedeploy, PullImage}` (stored Git credentials are kept when no new ones are sent).
+- `PUT api/stacks/{id}/git/redeploy?endpointId=N` with `{RepositoryReferenceName, RepositoryAuthentication, RepositoryUsername, RepositoryPassword, Env, Prune, RepullImageAndRedeploy, PullImage}`. Newer Portainer keeps the saved Git credentials on its own; **2.27 uses the saved password only when `RepositoryAuthentication` is true and the user name is sent**, so Foyer sends the saved user name (`GitConfig.Authentication.Username`) with an empty password (found in review, checked against `release/2.27`).
 - `DELETE api/stacks/{id}?endpointId=N&external=false`.
 - `POST api/stacks/create/standalone/string?endpointId=N` with `{Name, StackFileContent, Env}` → `Stack`.
 

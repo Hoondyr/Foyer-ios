@@ -158,12 +158,18 @@ public struct PortainerClient: PortainerServicing {
         let reference = git.reference
         struct Body: Encodable, Sendable {
             let RepositoryReferenceName: String
+            /// With the saved user name and an empty password, Portainer reuses its saved
+            /// password; 2.27 drops the saved credentials otherwise.
+            let RepositoryAuthentication: Bool
+            let RepositoryUsername: String
+            let RepositoryPassword: String
             let Env: [StackVariable]
             let Prune: Bool
             let RepullImageAndRedeploy: Bool
             let PullImage: Bool
         }
-        let body = Body(RepositoryReferenceName: reference, Env: variables, Prune: options.prune, RepullImageAndRedeploy: options.repull, PullImage: options.repull)
+        let body = Body(RepositoryReferenceName: reference, RepositoryAuthentication: git.username != nil,
+                        RepositoryUsername: git.username ?? "", RepositoryPassword: "", Env: variables, Prune: options.prune, RepullImageAndRedeploy: options.repull, PullImage: options.repull)
         var endpoint = Endpoint<EmptyResponse>.empty(.put, "api/stacks/\(id)/git/redeploy", query: Self.endpoint(env), body: body)
         endpoint.timeout = 600
         _ = try await http.send(endpoint, on: connection)

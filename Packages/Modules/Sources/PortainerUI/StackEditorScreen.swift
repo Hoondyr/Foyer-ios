@@ -16,6 +16,8 @@ struct StackEditorScreen: View {
     @State private var confirmCancel = false
     @State private var deploying = false
     @State private var showVariables = false
+    /// A deploy is on its way: no second one, and no Cancel, until Portainer answers.
+    @State private var saving = false
 
     init(model: StackEditorModel, onDone: @escaping @MainActor (PortainerStack?) async -> Void) {
         _model = State(initialValue: model)
@@ -50,16 +52,21 @@ struct StackEditorScreen: View {
                     Button("Cancel", systemImage: "xmark") {
                         if model.isDirty { confirmCancel = true } else { dismiss() }
                     }
+                    .disabled(saving)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button(model.isCreating ? "Deploy" : "Update the Stack") {
-                        if model.isCreating {
-                            Task { await create() }
-                        } else {
-                            deploying = true
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button(model.isCreating ? "Deploy" : "Update the Stack") {
+                            if model.isCreating {
+                                Task { await create() }
+                            } else {
+                                deploying = true
+                            }
                         }
+                        .disabled(!model.canSave || (!model.isCreating && !model.isDirty))
                     }
-                    .disabled(!model.canSave || (!model.isCreating && !model.isDirty))
                 }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Variables (\(model.variables.count))", systemImage: "list.bullet.rectangle") { showVariables = true }
@@ -77,23 +84,28 @@ struct StackEditorScreen: View {
                     await update(options)
                 }
             }
+            .feedbackBanner()
         }
-        .interactiveDismissDisabled(model.isDirty)
+        .interactiveDismissDisabled(model.isDirty || saving)
     }
 
     private func update(_ options: StackDeployOptions) async {
         let name = model.stack?.name ?? "stack"
+        saving = true
+        defer { saving = false }
         let saved = await feedback.run("Updating \(name)", success: "Updated \(name)") { () async throws(APIError) in
             try await model.save(options: options)
         }
         if saved {
-            await onDone(nil)
             dismiss()
+            await onDone(nil)
         }
     }
 
     private func create() async {
         let name = model.name
+        saving = true
+        defer { saving = false }
         var created: PortainerStack?
         let ok = await feedback.run("Deploying \(name)", success: "Deployed \(name)") { () async throws(APIError) in
             created = try await model.create()

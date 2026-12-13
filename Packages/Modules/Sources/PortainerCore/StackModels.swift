@@ -103,9 +103,11 @@ public struct PortainerStack: Decodable, Sendable, Identifiable, Hashable {
     }
 
     private struct GitConfig: Decodable {
+        struct Authentication: Decodable { let Username: String? }
         let URL: String?
         let ReferenceName: String?
         let ConfigFilePath: String?
+        let Authentication: Authentication?
     }
 
     private struct Option: Decodable {
@@ -121,7 +123,8 @@ public struct PortainerStack: Decodable, Sendable, Identifiable, Hashable {
         status = StackStatus(code: try c.decodeIfPresent(Int.self, forKey: .Status) ?? 0)
         variables = (try? c.decodeIfPresent([StackVariable].self, forKey: .Env)) ?? []
         if let config = try? c.decodeIfPresent(GitConfig.self, forKey: .GitConfig), let url = config.URL, !url.isEmpty {
-            git = StackGit(url: url, reference: config.ReferenceName ?? "", path: config.ConfigFilePath ?? "")
+            let username = config.Authentication?.Username.flatMap { $0.isEmpty ? nil : $0 }
+            git = StackGit(url: url, reference: config.ReferenceName ?? "", path: config.ConfigFilePath ?? "", username: username)
         } else {
             git = nil
         }
