@@ -193,11 +193,23 @@ public final class ContainerModel {
 public final class LogsModel {
     public private(set) var lines: [LogLine] = []
     public private(set) var state: Loadable<Int> = .idle
-    public var tail: LogTail = .last(100)
-    public var showTimestamps = false
-    public var follow = false
+    public var tail: LogTail {
+        didSet { defaults.set(tail.stored, forKey: Keys.tail) }
+    }
+    public var showTimestamps: Bool {
+        didSet { defaults.set(showTimestamps, forKey: Keys.timestamps) }
+    }
+    public var follow: Bool {
+        didSet { defaults.set(follow, forKey: Keys.follow) }
+    }
     public var search = ""
     @ObservationIgnored private let defaults: UserDefaults
+
+    private enum Keys {
+        static let tail = "portainer.logs.tail"
+        static let timestamps = "portainer.logs.timestamps"
+        static let follow = "portainer.logs.follow"
+    }
 
     public let env: Int
     public let id: String
@@ -208,6 +220,10 @@ public final class LogsModel {
         self.id = id
         self.client = client
         self.defaults = defaults
+        // Remembered from the last log the person opened; timestamps start on.
+        tail = (defaults.object(forKey: Keys.tail) as? Int).map(LogTail.init(stored:)) ?? .last(100)
+        showTimestamps = defaults.object(forKey: Keys.timestamps) as? Bool ?? true
+        follow = defaults.bool(forKey: Keys.follow)
     }
 
     /// Replaces the lines with the last `tail` of the log.
@@ -249,5 +265,19 @@ public final class LogsModel {
             return line.text
         }
         .joined(separator: "\n")
+    }
+}
+
+extension LogTail {
+    /// Kept in settings as a number: 0 means the whole log.
+    var stored: Int {
+        switch self {
+        case let .last(count): count
+        case .all: 0
+        }
+    }
+
+    init(stored: Int) {
+        self = stored > 0 ? .last(stored) : .all
     }
 }

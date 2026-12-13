@@ -167,3 +167,7 @@
 - [ ] Whole-branch review (superpowers:requesting-code-review) with this Review Focus; fix Critical and Important test-first; minors to `deferred-issues.md`.
 - [ ] Send the test build: add Portainer with an access token; Docker line on the nas card; Containers list, filter and search; each action incl. Recreate with pull; Rename; Remove; logs with follow; a stopped Portainer. Ask how they reach Portainer (HTTPS with a real certificate, or plain HTTP on 9000).
 - [ ] After approval: fast-forward main, mark S2 done.
+
+## Feedback rounds
+- Round 1 (2026-12-13): container rows push once, log lines not red, no duplicate Containers row.
+- Round 2 (2026-12-13): Health row gap and short separator fixed; Logs remember Lines, Follow and Timestamps; Timestamps on by default (tests `timestampsAreOnByDefault`, `logOptionsAreRememberedForNextTime`). The person's Updates request goes to S4.
