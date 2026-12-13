@@ -40,6 +40,9 @@ struct MachineCard: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            if let docker = machine.docker {
+                DockerLine(docker: docker)
+            }
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,5 +133,23 @@ extension MachineStatus {
         case .pending: "Pending"
         case .unknown: "Unknown"
         }
+    }
+}
+
+/// "23 running · 2 stopped", red with an X when a container is unhealthy or failed.
+struct DockerLine: View {
+    let docker: DockerSummary
+
+    var body: some View {
+        Label(text, systemImage: docker.isTroubled ? "xmark.circle.fill" : "shippingbox")
+            .font(.footnote)
+            .foregroundStyle(docker.isTroubled ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+    }
+
+    private var text: String {
+        var parts = ["\(docker.running) running", "\(docker.stopped) stopped"]
+        if docker.unhealthy > 0 { parts.append("\(docker.unhealthy) unhealthy") }
+        if docker.failed > 0 { parts.append("\(docker.failed) failed") }
+        return parts.joined(separator: " · ")
     }
 }

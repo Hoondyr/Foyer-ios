@@ -177,12 +177,13 @@ Not planned: an SFTP file browser (dropped by the person, 2026-12-12), port forw
 ## Delivery
 One branch, `feat/servers`, test builds in this order. Each gets its own plan in `docs/superpowers/plans/`.
 1. **S1: Servers tab and Beszel** (**done**, merged 2026-12-13). Sign-in kinds, the Servers hook, cards, machine screen with charts and the per-device detail screens.
-2. **S2: Portainer containers.** Containers list and screen, actions including Recreate, logs; Docker line on cards.
+2. **S2: Portainer containers** (**done**, merged 2026-12-13). Containers list and screen, actions including Recreate, logs; Docker line on cards.
 3. **S3: Portainer stacks.** Stack list, editor, redeploy, create, delete; Git pull and redeploy.
-4. **S4: Portainer images, volumes and networks.**
+4. **S4: Portainer images, volumes and networks, plus Updates.** Updates (the person asked, 2026-12-13): a list of containers whose image has a newer version, each with a link to see what changed and a Recreate with Pull Latest Image button. Portainer already works this out (`GET /api/docker/{env}/containers/{id}/image_status` gives `updated`, `outdated`, `skipped`, `processing` or `error`, comparing the local digest with the registry's). The link comes from the image's `org.opencontainers.image.source` label (its GitHub repo's releases page) and falls back to the registry page (Docker Hub tags, the GitHub package). It also puts an "Update available" mark on container rows and a count on the Docker card. Planned in S4 because it is about images; S4's plan settles the details.
 5. **S5: SSH terminal.** Keys, install command, host keys, the terminal, several sessions with the floating button, and the container console on the same terminal screen.
 6. **S6: Server tools.** Systemd, System Logs, Cron Jobs, Authorized Keys, tmux, Processes, Updates and Power.
 7. **S7: Snippets.**
+8. **Later, after S7: Tracearr** (the person asked, 2026-12-13; not planned yet, needs its own short design). Tracearr has a key-signed public REST API (`Authorization: Bearer trr_pub_…`, made under Tracearr's Settings): `/health` (each media server, online or not, and its live stream count), `/stats` and `/stats/today`, `/streams` (what's playing now, with `POST /streams/{id}/terminate` to stop one), `/history`, `/users`, `/violations` and `/activity`. It fits as a new service in the Servers tab through the same hooks Portainer uses: the media server shows as a card (or joins the machine running it), with a Media section of live streams and today's plays, a Streams screen with Stop Stream, and History and Violations screens. Its CPU and memory charts for Jellyfin come from the Tracearr SSE plugin and may not be in the public API; the design checks that against a live server first.
 
 **Main is fast-forwarded after each build the person approves** (the person, 2026-12-12), so S1 lands in main before S2 is built on top. The branch keeps its name throughout.
 
@@ -207,6 +208,24 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
   - **Disks on cards are a choice.** Long-press a card, then **Disks on Card**, to tick which disks it shows (Root, Pool, Parity1 and so on); several can be on, and the last one can't be turned off. Saved per machine on this device. With only Root shown the bar keeps its "Disk" label; otherwise each bar is named. A chosen disk that disappears falls back to Root.
   - **No Details card on the machine screen.** The charts already open their detail screens, so the list repeated them. Only screens with no chart keep a row: Fans and Batteries, and Containers.
   - S.M.A.R.T. rows have full-width separators.
+- **Trusting a self-signed certificate (the person, 2026-12-13: they reach Portainer on its HTTPS port 9443 with Portainer's own certificate).** For any server, when Test Connection fails because the certificate isn't trusted, the server form shows a **Certificate for host:port** section with the SHA-256 fingerprint and **Trust This Certificate**. Foyer then trusts exactly that certificate for that host and port (pinned on the phone, not a secret). A different certificate later is refused, and the form says the certificate changed, in red, before offering to trust the new one. **Forget This Certificate** removes the pin. Real certificates keep using the system's own check.
+### S2 (Portainer containers), 2026-12-13
+- **Merging.** A Portainer environment joins a Beszel card by the person's hand link, then name, then host, then Docker host name (`docker info`). Each card takes one environment; any others keep their own cards. Hand links live on the phone. **Link Portainer Environment** offers Automatic, None or any environment.
+- **Docker line counts are live** (the container list on each refresh), not Portainer's snapshot. Unhealthy means "(unhealthy)" in the status, and failed means exited with a non-zero code. Either one turns the line red with an X.
+- **An environment Portainer calls up but whose containers don't answer** shows as unknown, and its Docker card says Portainer can't reach it.
+- **Logs follow by polling** every 2 seconds, using the last line's timestamp. **Live stats** refresh every 5 seconds while the container screen is open. Both stop when the screen closes.
+- **Container screen actions reload after failing**, so a container removed elsewhere shows as gone.
+- **Recreate** uses Portainer's own route with a Pull Latest Image switch. **Remove** has a Remove Volumes switch. **Kill** asks first.
+- **Containers is a long-press shortcut** on a card, and a row in the machine screen's Docker card.
+- **After the S2 test (the person, 2026-12-13: "navigation is quite broken and all logs are coloured red"):**
+  - Container rows push with view links: value links registered on a screen inside the Servers tab's path pushed twice.
+  - Log lines aren't coloured by stream: many apps log everything to stderr.
+  - With Portainer joined, the machine screen drops Beszel's own Containers row, since the Docker card has one.
+- **After the second S2 test (the person, 2026-12-13):**
+  - The container screen's Health row had a big gap and a short separator: it's a plain icon and text now with a full-width line, and Image sits under its label.
+  - **Logs remember Lines, Follow and Timestamps** between visits, for every container (`portainer.logs.tail`, `.follow`, `.timestamps` in settings). **Timestamps start on.**
+  - An **Updates** view is wanted; it goes into S4 (see Delivery).
+- **Machine screen layout: a tile grid** (the person picked option A, 2026-12-13, worried the screen would get cluttered). The machine screen opens with a one-line header (name, status, CPU and memory), then a grid of tiles, three to a row: Charts, Containers (with its count), Stacks, Images, Updates (with a count), Terminal, Tools, Snippets, Media (Tracearr). Each tile opens its own screen. A tile appears only when that machine has it (no Portainer, no Docker tiles; no SSH host, no Terminal, Tools or Snippets). The charts and the Docker card move off the machine screen into Charts and Containers. The Servers tab's cards stay as they are. Rejected: tabs inside the machine screen (one more layer, and Docker alone still holds five things), and splitting the Servers tab into Machines, Docker and Terminal (empty-feeling with one or two servers). **S3 switches the machine screen to the grid**, and every later step adds its tiles there. Modules add tiles through a hook in place of `machineSection`.
 
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).

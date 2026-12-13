@@ -12,6 +12,7 @@ var products: [Product] = [
     .library(name: "LidarrCore", targets: ["LidarrCore"]),
     .library(name: "BazarrCore", targets: ["BazarrCore"]),
     .library(name: "BeszelCore", targets: ["BeszelCore"]),
+    .library(name: "PortainerCore", targets: ["PortainerCore"]),
 ]
 
 var targets: [Target] = [
@@ -22,6 +23,7 @@ var targets: [Target] = [
     .target(name: "LidarrCore", dependencies: ["LibraryManagerCore"]),
     .target(name: "BazarrCore", dependencies: ["Core"]),
     .target(name: "BeszelCore", dependencies: ["Core"]),
+    .target(name: "PortainerCore", dependencies: ["Core"]),
     // Shared test helpers (URL stubbing, fixtures). Not a product; only test targets use it.
     .target(name: "TestSupport", path: "Tests/TestSupport"),
     .testTarget(name: "CoreTests", dependencies: ["Core", "TestSupport"]),
@@ -31,6 +33,7 @@ var targets: [Target] = [
     .testTarget(name: "LidarrCoreTests", dependencies: ["LidarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "BazarrCoreTests", dependencies: ["BazarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "BeszelCoreTests", dependencies: ["BeszelCore", "TestSupport"], resources: [.copy("Fixtures")]),
+    .testTarget(name: "PortainerCoreTests", dependencies: ["PortainerCore", "TestSupport"], resources: [.copy("Fixtures")]),
 ]
 
 #if !os(Linux)
@@ -42,6 +45,7 @@ products += [
     .library(name: "LidarrUI", targets: ["LidarrUI"]),
     .library(name: "BazarrUI", targets: ["BazarrUI"]),
     .library(name: "BeszelUI", targets: ["BeszelUI"]),
+    .library(name: "PortainerUI", targets: ["PortainerUI"]),
 ]
 targets += [
     .target(name: "SharedUI", dependencies: ["Core"]),
@@ -51,6 +55,7 @@ targets += [
     .target(name: "LidarrUI", dependencies: ["LidarrCore", "LibraryManagerUI"]),
     .target(name: "BazarrUI", dependencies: ["BazarrCore", "SharedUI"]),
     .target(name: "BeszelUI", dependencies: ["BeszelCore", "SharedUI"]),
+    .target(name: "PortainerUI", dependencies: ["PortainerCore", "SharedUI"]),
     .testTarget(name: "SharedUITests", dependencies: ["SharedUI", "TestSupport"]),
 ]
 #endif

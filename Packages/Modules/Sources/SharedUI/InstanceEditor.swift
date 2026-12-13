@@ -44,6 +44,9 @@ public struct InstanceEditor: View {
     @State private var fallbackTest: TestState = .idle
     /// What the automatic address check saw for each URL, so a failing switch can be explained.
     @State private var switchCheck: [String] = []
+    /// Servers whose certificate wasn't trusted in the last test, as "host:port".
+    @State private var untrustedHosts: [String] = []
+    @State private var pinRevision = 0
     @State private var saveError: String?
     /// For an add-on kind (Bazarr): which server of each linked kind it serves.
     @State private var links: [String: UUID] = [:]
@@ -172,6 +175,8 @@ public struct InstanceEditor: View {
                         .textSelection(.enabled)
                     }
                 }
+
+                certificateSections
 
                 if let existing = mode.existing {
                     webSections(existing)
@@ -324,6 +329,66 @@ public struct InstanceEditor: View {
         }
     }
 
+    /// Hosts from the last test whose certificate wasn't trusted, plus this server's pinned ones.
+    private var certificateHosts: [String] {
+        _ = pinRevision
+        let addresses = [normalizedURL, fallbackURLValue].compactMap { $0.flatMap(CertificatePins.hostKey(for:)) }
+        let pinned = addresses.filter { CertificateTrustStore.shared.pin(for: $0) != nil }
+        return Array(Set(untrustedHosts + pinned)).sorted()
+    }
+
+    private var fallbackURLValue: URL? {
+        if case let .valid(value) = fallback { value } else { nil }
+    }
+
+    @ViewBuilder private var certificateSections: some View {
+        ForEach(certificateHosts, id: \.self) { host in
+            let store = CertificateTrustStore.shared
+            let pinned = store.pin(for: host)
+            let seen = store.seen(for: host)
+            Section {
+                if let seen, seen != pinned {
+                    fingerprintRow(seen)
+                    Button("Trust This Certificate", systemImage: "checkmark.shield") {
+                        store.trust(seen, for: host)
+                        pinRevision += 1
+                        Task { await runTest() }
+                    }
+                } else if let pinned {
+                    fingerprintRow(pinned)
+                    Button("Forget This Certificate", systemImage: "xmark.shield", role: .destructive) {
+                        store.forget(host)
+                        untrustedHosts.removeAll { $0 == host }
+                        pinRevision += 1
+                    }
+                } else {
+                    Text("The server didn't show a certificate. Test again.").foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Certificate for \(host)")
+            } footer: {
+                if let pinned, let seen, seen != pinned {
+                    Label("This server's certificate changed since you trusted it. Only trust the new one if you changed it yourself.", systemImage: "xmark.octagon.fill")
+                        .foregroundStyle(.red)
+                } else if pinned == nil {
+                    Text("This server uses a certificate your iPhone doesn't know, such as the one Portainer makes for itself. Trust it only if this is your own server.")
+                } else {
+                    Text("Foyer trusts this certificate for this address. A different certificate will be refused.")
+                }
+            }
+        }
+    }
+
+    private func fingerprintRow(_ fingerprint: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("SHA-256 Fingerprint").font(.subheadline)
+            Text(fingerprint)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+        }
+    }
+
     private func runTest() async {
         guard let url = normalizedURL, let module = environment.registry.module(for: mode.kind.id) else { return }
         let key: String
@@ -347,20 +412,27 @@ public struct InstanceEditor: View {
             async let away = prober.check(fallbackURL, rule: rule, timeout: .seconds(8))
             let (homeResult, awayResult) = await (home, away)
             switchCheck = ["Address: \(homeResult.detail)", "Fallback: \(awayResult.detail)"]
-            test = await Self.check(url, key: key, module: module, context: environment.context)
-            fallbackTest = await Self.check(fallbackURL, key: key, module: module, context: environment.context)
+            let (homeTest, homeHost) = await Self.check(url, key: key, module: module, context: environment.context)
+            let (awayTest, awayHost) = await Self.check(fallbackURL, key: key, module: module, context: environment.context)
+            test = homeTest
+            fallbackTest = awayTest
+            untrustedHosts = [homeHost, awayHost].compactMap(\.self)
         } else {
             switchCheck = []
             fallbackTest = .idle
-            test = await Self.check(url, key: key, module: module, context: environment.context)
+            let (homeTest, homeHost) = await Self.check(url, key: key, module: module, context: environment.context)
+            test = homeTest
+            untrustedHosts = [homeHost].compactMap(\.self)
         }
     }
 
-    private static func check(_ url: URL, key: String, module: any ServiceModule, context: ServiceContext) async -> TestState {
+    /// The result, plus the "host:port" when the server's certificate wasn't trusted.
+    private static func check(_ url: URL, key: String, module: any ServiceModule, context: ServiceContext) async -> (TestState, String?) {
         do {
-            return .success(try await module.testConnection(baseURL: url, apiKey: key, context: context))
+            return (.success(try await module.testConnection(baseURL: url, apiKey: key, context: context)), nil)
         } catch {
-            return .failure(error.detailedMessage)
+            if case let .untrustedCertificate(host) = error, !host.isEmpty { return (.failure(error.detailedMessage), host) }
+            return (.failure(error.detailedMessage), nil)
         }
     }
 

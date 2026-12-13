@@ -7,6 +7,8 @@ public struct ProbeRule: Sendable, Hashable {
         case statusOK
         /// `{"code": 200, …}` (PocketBase `api/health`, Beszel).
         case healthCode200
+        /// `{"Version": "2.x", …}` (Portainer `api/system/status`).
+        case version
     }
 
     /// Relative to the base URL, for example "ping" or "api/health".

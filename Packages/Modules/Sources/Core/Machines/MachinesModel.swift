@@ -52,7 +52,7 @@ public final class MachinesModel {
     }
 
     /// Down machines first, then paused, pending, up; then by name.
-    public static func sorted(_ machines: [MachineSummary]) -> [MachineSummary] {
+    nonisolated public static func sorted(_ machines: [MachineSummary]) -> [MachineSummary] {
         machines.sorted { a, b in
             if a.status.sortRank != b.status.sortRank { return a.status.sortRank < b.status.sortRank }
             let order = a.name.localizedCaseInsensitiveCompare(b.name)

@@ -8,7 +8,7 @@ public struct HTTPClient: Sendable {
     private let session: URLSession
     private let timeout: TimeInterval
 
-    public init(session: URLSession = .shared, timeout: TimeInterval = 15) {
+    public init(session: URLSession = .foyer, timeout: TimeInterval = 15) {
         self.session = session
         self.timeout = timeout
     }
@@ -95,6 +95,8 @@ public struct HTTPClient: Sendable {
         switch error.code {
         case .timedOut: .timedOut
         case .cancelled: .cancelled
+        case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate, .serverCertificateNotYetValid:
+            .untrustedCertificate(host: error.failingURL.flatMap(CertificatePins.hostKey(for:)) ?? "")
         default: .unreachable("\(error.localizedDescription) (URL error \(error.code.rawValue))")
         }
     }

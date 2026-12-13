@@ -6,7 +6,14 @@ struct MachineRoute: Hashable {
     let machine: MachineSummary
 }
 
-/// The Servers tab: a card per machine from every machine source (Beszel today), refreshed
+/// A long-press shortcut's screen (Containers), found again by title from the card's machines.
+struct ShortcutRoute: Hashable {
+    let card: MachineSummary
+    let title: String
+}
+
+/// The Servers tab: a card per machine from every machine source (Beszel, Portainer), with
+/// Portainer environments joined to their Beszel machines, refreshed
 /// every 30 seconds while on screen.
 public struct ServersScreen: View {
     @Environment(AppEnvironment.self) private var environment
@@ -16,6 +23,7 @@ public struct ServersScreen: View {
     @State private var loadedFor: [InstanceLoadKey]?
     @State private var path = NavigationPath()
     @AppStorage("servers.cardDisks") private var diskChoices = CardDiskChoices()
+    @AppStorage("servers.machineLinks") private var machineLinks = MachineLinks()
 
     public init() {}
 
@@ -26,6 +34,9 @@ public struct ServersScreen: View {
                 .navigationTitle("Servers")
                 .navigationDestination(for: MachineRoute.self) { route in
                     machineScreen(route.machine)
+                }
+                .navigationDestination(for: ShortcutRoute.self) { route in
+                    shortcutScreen(route)
                 }
         }
         .task(id: reloadKey) {
@@ -61,7 +72,7 @@ public struct ServersScreen: View {
                             description: Text(error.userMessage)
                         )
                     default:
-                        let machines = model.machines.value ?? []
+                        let machines = MachineMerge.merge(model.machines.value ?? [], links: machineLinks)
                         if machines.isEmpty {
                             ContentUnavailableView("No Machines", systemImage: "server.rack",
                                                    description: Text("Beszel isn't watching any systems yet."))
@@ -83,13 +94,23 @@ public struct ServersScreen: View {
     }
 
     @ViewBuilder private func menu(for machine: MachineSummary) -> some View {
-        if let instance = instance(for: machine) {
-            let base = environment.activeRoutes[instance.id] ?? instance.baseURL
-            if let link = environment.registry.module(for: instance.kindID)?.kind.machineLink {
-                Button("Open in \(environment.registry.module(for: instance.kindID)?.kind.displayName ?? "Web UI")", systemImage: "safari") {
-                    openURL(base.appending(path: link.replacingOccurrences(of: "{id}", with: machine.id.key)))
+        ForEach(shortcuts(for: machine), id: \.title) { shortcut in
+            Button(shortcut.title, systemImage: shortcut.systemImage) {
+                path.append(ShortcutRoute(card: machine, title: shortcut.title))
+            }
+        }
+        ForEach([machine] + machine.joined) { part in
+            if let instance = instance(for: part), let kind = environment.registry.module(for: instance.kindID)?.kind,
+               let link = kind.machineLink {
+                let base = environment.activeRoutes[instance.id] ?? instance.baseURL
+                Button("Open in \(kind.displayName)", systemImage: "safari") {
+                    let page = WebLink(title: kind.displayName, path: link.replacingOccurrences(of: "{id}", with: part.id.key), systemImage: "safari")
+                    openURL(page.url(base: base))
                 }
             }
+        }
+        if machine.role == .metrics, !dockerMachines.isEmpty {
+            linkMenu(for: machine)
         }
         if machine.disks.count > 1 {
             let shown = machine.cardDisks(chosen: diskChoices.chosen(for: machine.id)).map(\.name)
@@ -105,12 +126,62 @@ public struct ServersScreen: View {
         }
     }
 
+    /// "Link Portainer Environment": every Docker machine, plus None and Automatic.
+    @ViewBuilder private func linkMenu(for machine: MachineSummary) -> some View {
+        Picker("Link Portainer Environment", systemImage: "link", selection: Binding(
+            get: { machineLinks.linked(for: machine.id) },
+            set: { choice in
+                switch choice {
+                case .automatic: machineLinks.clear(machine.id)
+                case .unlinked: machineLinks.link(nil, to: machine.id)
+                case let .docker(id): machineLinks.link(id, to: machine.id)
+                }
+            }
+        )) {
+            Text("Automatic").tag(MachineLinks.Link.automatic)
+            Text("None").tag(MachineLinks.Link.unlinked)
+            ForEach(dockerMachines) { docker in
+                Text(dockerMachines.count(where: { $0.name == docker.name }) > 1 ? "\(docker.name) (\(docker.serverName))" : docker.name)
+                    .tag(MachineLinks.Link.docker(docker.id))
+            }
+        }
+        .pickerStyle(.menu)
+    }
+
+    /// Every Docker machine loaded, before merging.
+    private var dockerMachines: [MachineSummary] {
+        (model.machines.value ?? []).filter { $0.role == .docker }
+    }
+
+    private func shortcuts(for card: MachineSummary) -> [MachineShortcut] {
+        ([card] + card.joined).flatMap { part -> [MachineShortcut] in
+            guard let instance = instance(for: part), let module = environment.registry.module(for: instance.kindID) else { return [] }
+            return module.machineShortcuts(for: part, instance: instance, context: environment.context)
+        }
+    }
+
+    @ViewBuilder private func shortcutScreen(_ route: ShortcutRoute) -> some View {
+        if let shortcut = shortcuts(for: route.card).first(where: { $0.title == route.title }) {
+            shortcut.destination
+        } else {
+            ContentUnavailableView("Server Removed", systemImage: "server.rack")
+        }
+    }
+
     @ViewBuilder private func machineScreen(_ machine: MachineSummary) -> some View {
         if let instance = instance(for: machine),
            let screen = environment.registry.module(for: instance.kindID)?.machineScreen(for: machine, instance: instance, context: environment.context) {
-            screen
+            screen.environment(\.machineSections, sections(for: machine))
         } else {
             ContentUnavailableView("Server Removed", systemImage: "server.rack")
+        }
+    }
+
+    /// Sections from the machines joined to this card (Portainer's Docker card).
+    private func sections(for card: MachineSummary) -> [AnyView] {
+        card.joined.compactMap { part in
+            guard let instance = instance(for: part) else { return nil }
+            return environment.registry.module(for: instance.kindID)?.machineSection(for: part, instance: instance, context: environment.context)
         }
     }
 

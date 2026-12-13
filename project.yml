@@ -32,6 +32,8 @@ targets:
         product: BazarrUI
       - package: Modules
         product: BeszelUI
+      - package: Modules
+        product: PortainerUI
     info:
       path: App/Info.plist
       properties:
