@@ -1,6 +1,6 @@
 # Servers S2: Portainer containers — Implementation Plan
 
-**Status:** plan written 2026-12-13. Branch `feat/servers` (S1 merged into main 2026-12-13).
+**Status:** plan written 2026-12-13; built 2026-12-13 with the review fixes; test build sent, waiting for the person. Branch `feat/servers` (S1 merged into main 2026-12-13).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

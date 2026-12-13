@@ -208,6 +208,14 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
   - **No Details card on the machine screen.** The charts already open their detail screens, so the list repeated them. Only screens with no chart keep a row: Fans and Batteries, and Containers.
   - S.M.A.R.T. rows have full-width separators.
 - **Trusting a self-signed certificate (the person, 2026-12-13: they reach Portainer on its HTTPS port 9443 with Portainer's own certificate).** For any server, when Test Connection fails because the certificate isn't trusted, the server form shows a **Certificate for host:port** section with the SHA-256 fingerprint and **Trust This Certificate**. Foyer then trusts exactly that certificate for that host and port (pinned on the phone, not a secret). A different certificate later is refused, and the form says the certificate changed, in red, before offering to trust the new one. **Forget This Certificate** removes the pin. Real certificates keep using the system's own check.
+### S2 (Portainer containers), 2026-12-13
+- **Merging.** A Portainer environment joins a Beszel card by the person's hand link, then name, then host, then Docker host name (`docker info`). Each card takes one environment; any others keep their own cards. Hand links live on the phone. **Link Portainer Environment** offers Automatic, None or any environment.
+- **Docker line counts are live** (the container list on each refresh), not Portainer's snapshot. Unhealthy means "(unhealthy)" in the status, and failed means exited with a non-zero code. Either one turns the line red with an X.
+- **An environment Portainer calls up but whose containers don't answer** shows as unknown, and its Docker card says Portainer can't reach it.
+- **Logs follow by polling** every 2 seconds, using the last line's timestamp. **Live stats** refresh every 5 seconds while the container screen is open. Both stop when the screen closes.
+- **Container screen actions reload after failing**, so a container removed elsewhere shows as gone.
+- **Recreate** uses Portainer's own route with a Pull Latest Image switch. **Remove** has a Remove Volumes switch. **Kill** asks first.
+- **Containers is a long-press shortcut** on a card, and a row in the machine screen's Docker card.
 
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
