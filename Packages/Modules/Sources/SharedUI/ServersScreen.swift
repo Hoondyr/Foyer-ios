@@ -30,7 +30,7 @@ public struct ServersScreen: View {
     public var body: some View {
         NavigationStack(path: $path) {
             content
-                .navigationTitle("Servers")
+                .navigationTitle(onlyMachine?.name ?? "Servers")
                 .navigationDestination(for: MachineRoute.self) { route in
                     machineScreen(route.machine)
                 }
@@ -58,6 +58,10 @@ public struct ServersScreen: View {
                 "No Servers", systemImage: "server.rack",
                 description: Text("Add Beszel, Portainer or an SSH host in Settings.")
             )
+        } else if let only = onlyMachine {
+            // One machine: its screen straight away, no card (the person, 2026-12-13).
+            machineScreen(only)
+                .id(only.id)
         } else {
             ScrollView {
                 LazyVStack(spacing: 12) {
@@ -90,6 +94,13 @@ public struct ServersScreen: View {
             }
             .refreshable { await model.load() }
         }
+    }
+
+    /// The only machine, when every source answered and there is exactly one card.
+    private var onlyMachine: MachineSummary? {
+        guard model.failures.isEmpty, let loaded = model.machines.value else { return nil }
+        let machines = MachineMerge.merge(loaded, links: machineLinks)
+        return machines.count == 1 ? machines.first : nil
     }
 
     @ViewBuilder private func menu(for machine: MachineSummary) -> some View {
