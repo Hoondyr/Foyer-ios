@@ -66,4 +66,48 @@ actor FakePortainer: PortainerServicing {
         statsReplies.isEmpty ? StatsSample() : statsReplies.removeFirst()
     }
     func version() async throws(APIError) -> String { "2.27.3" }
+
+    // Stacks
+    var stacksByEnv: [Int: [PortainerStack]] = [:]
+    var files: [Int: String] = [:]
+    var stackError: APIError?
+    var created: PortainerStack?
+
+    func set(stacks: [PortainerStack], env: Int) { stacksByEnv[env] = stacks }
+    func set(file: String, stack id: Int) { files[id] = file }
+    func failStacks(_ error: APIError?) { stackError = error }
+
+    func stacks(env: Int) async throws(APIError) -> [PortainerStack] {
+        calls.append("stacks \(env)")
+        return stacksByEnv[env] ?? []
+    }
+    func stackFile(id: Int) async throws(APIError) -> String {
+        calls.append("file \(id)")
+        return files[id] ?? ""
+    }
+    func startStack(id: Int, env: Int) async throws(APIError) {
+        calls.append("start stack \(id) env=\(env)")
+        if let stackError { throw stackError }
+    }
+    func stopStack(id: Int, env: Int) async throws(APIError) {
+        calls.append("stop stack \(id) env=\(env)")
+        if let stackError { throw stackError }
+    }
+    func updateStack(id: Int, env: Int, file: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
+        calls.append("update stack \(id) env=\(env) file=\(file) vars=\(variables.map { "\($0.name)=\($0.value)" }.joined(separator: ",")) repull=\(options.repull) prune=\(options.prune)")
+        if let stackError { throw stackError }
+    }
+    func gitRedeploy(id: Int, env: Int, reference: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
+        calls.append("git redeploy \(id) env=\(env) ref=\(reference) vars=\(variables.map { "\($0.name)=\($0.value)" }.joined(separator: ",")) repull=\(options.repull) prune=\(options.prune)")
+        if let stackError { throw stackError }
+    }
+    func deleteStack(id: Int, env: Int) async throws(APIError) {
+        calls.append("delete stack \(id) env=\(env)")
+        if let stackError { throw stackError }
+    }
+    func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack {
+        calls.append("create stack \(name) env=\(env)")
+        if let stackError { throw stackError }
+        return PortainerStack(id: 99, name: name, endpointID: env, variables: variables)
+    }
 }

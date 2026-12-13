@@ -19,6 +19,19 @@ public protocol PortainerServicing: Sendable {
     func stats(env: Int, id: String) async throws(APIError) -> StatsSample
     /// Portainer's version, for Test Connection.
     func version() async throws(APIError) -> String
+
+    // Stacks
+    /// This environment's stacks.
+    func stacks(env: Int) async throws(APIError) -> [PortainerStack]
+    func stackFile(id: Int) async throws(APIError) -> String
+    func startStack(id: Int, env: Int) async throws(APIError)
+    func stopStack(id: Int, env: Int) async throws(APIError)
+    /// Deploys the stack again with this compose file and these variables (Update the Stack, Redeploy).
+    func updateStack(id: Int, env: Int, file: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError)
+    /// Pulls a Git stack's file again and deploys it.
+    func gitRedeploy(id: Int, env: Int, reference: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError)
+    func deleteStack(id: Int, env: Int) async throws(APIError)
+    func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack
 }
 
 /// Talks to Portainer with an access token (`X-API-Key`), and to Docker through Portainer's
@@ -106,6 +119,17 @@ public struct PortainerClient: PortainerServicing {
     public func version() async throws(APIError) -> String {
         struct Status: Decodable { let Version: String }
         return try await http.send(Self.json(.get, "api/system/status", as: Status.self), on: connection).Version
+    }
+
+    public func stacks(env: Int) async throws(APIError) -> [PortainerStack] { [] }
+    public func stackFile(id: Int) async throws(APIError) -> String { "" }
+    public func startStack(id: Int, env: Int) async throws(APIError) {}
+    public func stopStack(id: Int, env: Int) async throws(APIError) {}
+    public func updateStack(id: Int, env: Int, file: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {}
+    public func gitRedeploy(id: Int, env: Int, reference: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {}
+    public func deleteStack(id: Int, env: Int) async throws(APIError) {}
+    public func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack {
+        PortainerStack(id: 0, name: "", endpointID: env)
     }
 
     static func docker(_ env: Int, _ path: String) -> String { "api/endpoints/\(env)/docker/\(path)" }
