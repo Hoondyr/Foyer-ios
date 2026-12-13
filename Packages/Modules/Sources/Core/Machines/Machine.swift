@@ -84,7 +84,9 @@ extension MachineSummary {
     /// The disks a card shows: the chosen ones in the machine's order, or the main disk when
     /// nothing chosen is there any more.
     public func cardDisks(chosen: [String]) -> [DiskUsage] {
-        []
+        let picked = disks.filter { chosen.contains($0.name) }
+        if !picked.isEmpty { return picked }
+        return disks.first { $0.name == "Root" }.map { [$0] } ?? Array(disks.prefix(1))
     }
 }
 
@@ -95,15 +97,30 @@ public struct CardDiskChoices: RawRepresentable, Hashable, Sendable {
     public init() {}
 
     public init?(rawValue: String) {
-        nil
+        guard let saved = try? JSONDecoder().decode([String: [String]].self, from: Data(rawValue.utf8)) else { return nil }
+        byMachine = saved
     }
 
-    public var rawValue: String { "" }
+    public var rawValue: String {
+        guard let data = try? JSONEncoder().encode(byMachine) else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
+    }
 
-    public func chosen(for id: MachineID) -> [String] { [] }
+    public func chosen(for id: MachineID) -> [String] { byMachine[Self.key(id)] ?? [] }
 
     /// Shows or hides a disk on the card. The last shown disk stays.
-    public mutating func toggle(_ name: String, for machine: MachineSummary) {}
+    public mutating func toggle(_ name: String, for machine: MachineSummary) {
+        var shown = machine.cardDisks(chosen: chosen(for: machine.id)).map(\.name)
+        if shown.contains(name) {
+            guard shown.count > 1 else { return }
+            shown.removeAll { $0 == name }
+        } else {
+            shown.append(name)
+        }
+        byMachine[Self.key(machine.id)] = machine.disks.map(\.name).filter(shown.contains)
+    }
+
+    static func key(_ id: MachineID) -> String { "\(id.server.uuidString)/\(id.key)" }
 }
 
 /// A server that knows machines (a Beszel hub). Modules hand one out per enabled server.
