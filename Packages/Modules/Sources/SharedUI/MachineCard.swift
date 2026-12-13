@@ -4,6 +4,8 @@ import SwiftUI
 /// One machine in the Servers tab: status, load bars, temperature and uptime.
 struct MachineCard: View {
     let machine: MachineSummary
+    /// The disks this card shows, from the person's choice.
+    var disks: [DiskUsage] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -23,9 +25,14 @@ struct MachineCard: View {
             }
             if machine.status == .up {
                 VStack(spacing: 6) {
-                    if let cpu = machine.cpu { UsageBar(label: "CPU", percent: cpu) }
-                    if let memory = machine.memory { UsageBar(label: "Mem", percent: memory) }
-                    if let disk = machine.disk { UsageBar(label: "Disk", percent: disk) }
+                    if let cpu = machine.cpu { UsageBar(label: "CPU", percent: cpu, labelWidth: labelWidth) }
+                    if let memory = machine.memory { UsageBar(label: "Mem", percent: memory, labelWidth: labelWidth) }
+                    if diskBars.isEmpty, let disk = machine.disk {
+                        UsageBar(label: "Disk", percent: disk, labelWidth: labelWidth)
+                    }
+                    ForEach(diskBars, id: \.name) { disk in
+                        UsageBar(label: diskLabel(disk), percent: disk.percent, labelWidth: labelWidth)
+                    }
                 }
                 if let temperature = machine.temperature {
                     Label(temperature.formatted(.number.precision(.fractionLength(0))) + "°", systemImage: "thermometer.medium")
@@ -38,6 +45,18 @@ struct MachineCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.background.secondary, in: .rect(cornerRadius: 16))
         .contentShape(.rect(cornerRadius: 16))
+    }
+
+    private var diskBars: [DiskUsage] { disks }
+
+    /// Just the main disk keeps today's "Disk" label; otherwise each bar is named.
+    private func diskLabel(_ disk: DiskUsage) -> String {
+        diskBars.count == 1 && disk.name == "Root" ? "Disk" : disk.name
+    }
+
+    /// Room for disk names such as "Parity1"; CPU and Mem line up with them.
+    private var labelWidth: CGFloat {
+        diskBars.contains { diskLabel($0).count > 4 } ? 64 : 34
     }
 
     private var subtitle: String {
@@ -69,13 +88,16 @@ struct MachineCard: View {
 struct UsageBar: View {
     let label: String
     let percent: Double
+    var labelWidth: CGFloat = 34
 
     var body: some View {
         HStack(spacing: 8) {
             Text(label)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .frame(width: 34, alignment: .leading)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(width: labelWidth, alignment: .leading)
             ProgressView(value: min(max(percent, 0), 100), total: 100)
                 .tint(tint)
             Text(percent.formatted(.number.precision(.fractionLength(0))) + "%")

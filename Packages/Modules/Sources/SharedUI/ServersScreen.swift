@@ -15,6 +15,7 @@ public struct ServersScreen: View {
     @State private var model = MachinesModel(sources: [])
     @State private var loadedFor: [InstanceLoadKey]?
     @State private var path = NavigationPath()
+    @AppStorage("servers.cardDisks") private var diskChoices = CardDiskChoices()
 
     public init() {}
 
@@ -66,7 +67,7 @@ public struct ServersScreen: View {
                         }
                         ForEach(machines) { machine in
                             NavigationLink(value: MachineRoute(machine: machine)) {
-                                MachineCard(machine: machine)
+                                MachineCard(machine: machine, disks: machine.cardDisks(chosen: diskChoices.chosen(for: machine.id)))
                             }
                             .buttonStyle(.plain)
                             .contextMenu { menu(for: machine) }
@@ -86,6 +87,18 @@ public struct ServersScreen: View {
             if let link = environment.registry.module(for: instance.kindID)?.kind.machineLink {
                 Button("Open in \(environment.registry.module(for: instance.kindID)?.kind.displayName ?? "Web UI")", systemImage: "safari") {
                     openURL(base.appending(path: link.replacingOccurrences(of: "{id}", with: machine.id.key)))
+                }
+            }
+        }
+        if machine.disks.count > 1 {
+            let shown = machine.cardDisks(chosen: diskChoices.chosen(for: machine.id)).map(\.name)
+            Menu("Disks on Card", systemImage: "internaldrive") {
+                ForEach(machine.disks, id: \.name) { disk in
+                    Toggle(disk.name, isOn: Binding(
+                        get: { shown.contains(disk.name) },
+                        set: { _ in diskChoices.toggle(disk.name, for: machine) }
+                    ))
+                    .disabled(shown == [disk.name])
                 }
             }
         }

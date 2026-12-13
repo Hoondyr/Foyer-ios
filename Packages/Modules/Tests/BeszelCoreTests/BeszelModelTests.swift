@@ -36,6 +36,20 @@ import TestSupport
         #expect(pi.lastSeen == updated)
         #expect(pi.cpu == nil)
         #expect(pi.uptime == nil)
+        #expect(pi.disks.isEmpty)
+    }
+
+    @Test func listsRootThenOtherDisksByName() async throws {
+        var info = SystemInfo(cpu: 10, diskPercent: 78.1)
+        info.extraDiskPercent = ["Pool": 89, "media": 81.3]
+        let fake = FakeBeszel()
+        await fake.setSystems([BeszelSystem(id: "s1", name: "nas", status: .up, info: info)])
+        let nas = try #require(try await BeszelMachines(server: hub, client: fake).machines().first)
+        #expect(nas.disks == [
+            DiskUsage(name: "Root", percent: 78.1),
+            DiskUsage(name: "media", percent: 81.3),
+            DiskUsage(name: "Pool", percent: 89),
+        ])
     }
 }
 

@@ -203,6 +203,10 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **Machines list.** A tested `MachinesModel` in `Core` loads every source at once; one server failing shows the failures banner above the other cards, and only every server failing is an error. Cards sort down machines first, then by name. The list refreshes every 30 seconds while on screen and on pull.
 - **Down machines** show no usage bars, only "Last seen …".
 - **Card colours:** usage bars are green under 65%, orange under 85%, red above.
+- **After the S1 test (the person, 2026-12-13):**
+  - **Disks on cards are a choice.** Long-press a card, then **Disks on Card**, to tick which disks it shows (Root, Pool, Parity1 and so on); several can be on, and the last one can't be turned off. Saved per machine on this device. With only Root shown the bar keeps its "Disk" label; otherwise each bar is named. A chosen disk that disappears falls back to Root.
+  - **No Details card on the machine screen.** The charts already open their detail screens, so the list repeated them. Only screens with no chart keep a row: Fans and Batteries, and Containers.
+  - S.M.A.R.T. rows have full-width separators.
 
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).

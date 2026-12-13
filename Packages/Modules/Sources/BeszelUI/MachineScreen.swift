@@ -108,32 +108,23 @@ struct MachineScreen: View {
         }
     }
 
+    /// Detail screens with no chart of their own. The charts open the rest (the person,
+    /// 2026-12-13: a full Details list repeated them).
     @ViewBuilder private func detailsSection(_ parts: DeviceDetails) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Details").font(.headline).padding(.bottom, 8)
-            DetailLink(title: "CPU", systemImage: "cpu", value: parts.cpu.usage.map(BeszelFormat.percent)) { CPUDetailScreen(model: model) }
-            DetailLink(title: "Memory", systemImage: "memorychip", value: parts.memory.percent.map(BeszelFormat.percent)) { MemoryDetailScreen(model: model) }
-            if !parts.disks.isEmpty || !parts.drives.isEmpty || !parts.pools.isEmpty {
-                DetailLink(title: "Disks", systemImage: "internaldrive", value: "\(parts.disks.count)") { DisksDetailScreen(model: model) }
+        let hasFans = !parts.fans.isEmpty || !parts.batteries.isEmpty
+        if hasFans || !parts.containers.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                if hasFans {
+                    DetailLink(title: "Fans and Batteries", systemImage: "fan", value: nil) { FansDetailScreen(model: model) }
+                }
+                if !parts.containers.isEmpty {
+                    DetailLink(title: "Containers", systemImage: "shippingbox", value: "\(parts.containers.count)") { ContainersDetailScreen(model: model) }
+                }
             }
-            if !parts.interfaces.isEmpty {
-                DetailLink(title: "Network", systemImage: "network", value: "\(parts.interfaces.count)") { NetworkDetailScreen(model: model) }
-            }
-            if !parts.sensors.isEmpty {
-                DetailLink(title: "Temperatures", systemImage: "thermometer.medium", value: "\(parts.sensors.count)") { SensorsDetailScreen(model: model) }
-            }
-            if !parts.gpus.isEmpty {
-                DetailLink(title: "GPUs", systemImage: "rectangle.3.group", value: "\(parts.gpus.count)") { GPUDetailScreen(model: model) }
-            }
-            if !parts.fans.isEmpty || !parts.batteries.isEmpty {
-                DetailLink(title: "Fans and Batteries", systemImage: "fan", value: nil) { FansDetailScreen(model: model) }
-            }
-            if !parts.containers.isEmpty {
-                DetailLink(title: "Containers", systemImage: "shippingbox", value: "\(parts.containers.count)") { ContainersDetailScreen(model: model) }
-            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+            .background(.background.secondary, in: .rect(cornerRadius: 16))
         }
-        .padding()
-        .background(.background.secondary, in: .rect(cornerRadius: 16))
     }
 
     @ViewBuilder private var alertsSection: some View {
