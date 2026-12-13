@@ -146,7 +146,7 @@ public final class StackModel {
     public func pullAndRedeploy(options: StackDeployOptions) async throws(APIError) {
         guard let stack, let git = stack.git else { return }
         try await reloading { () async throws(APIError) in
-            try await client.gitRedeploy(id: stack.id, env: env, reference: git.reference, variables: stack.variables, options: options)
+            try await client.gitRedeploy(id: stack.id, env: env, git: git, variables: stack.variables, options: options)
         }
     }
 

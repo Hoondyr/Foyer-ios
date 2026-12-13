@@ -86,8 +86,8 @@ struct LazyPortainerClient: PortainerServicing {
     func updateStack(id: Int, env: Int, file: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
         try await client().updateStack(id: id, env: env, file: file, variables: variables, options: options)
     }
-    func gitRedeploy(id: Int, env: Int, reference: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
-        try await client().gitRedeploy(id: id, env: env, reference: reference, variables: variables, options: options)
+    func gitRedeploy(id: Int, env: Int, git: StackGit, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
+        try await client().gitRedeploy(id: id, env: env, git: git, variables: variables, options: options)
     }
     func deleteStack(id: Int, env: Int) async throws(APIError) { try await client().deleteStack(id: id, env: env) }
     func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack {

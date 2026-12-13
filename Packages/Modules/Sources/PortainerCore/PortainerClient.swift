@@ -29,7 +29,7 @@ public protocol PortainerServicing: Sendable {
     /// Deploys the stack again with this compose file and these variables (Update the Stack, Redeploy).
     func updateStack(id: Int, env: Int, file: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError)
     /// Pulls a Git stack's file again and deploys it.
-    func gitRedeploy(id: Int, env: Int, reference: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError)
+    func gitRedeploy(id: Int, env: Int, git: StackGit, variables: [StackVariable], options: StackDeployOptions) async throws(APIError)
     func deleteStack(id: Int, env: Int) async throws(APIError)
     func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack
 }
@@ -154,7 +154,8 @@ public struct PortainerClient: PortainerServicing {
         _ = try await http.send(endpoint, on: connection)
     }
 
-    public func gitRedeploy(id: Int, env: Int, reference: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
+    public func gitRedeploy(id: Int, env: Int, git: StackGit, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
+        let reference = git.reference
         struct Body: Encodable, Sendable {
             let RepositoryReferenceName: String
             let Env: [StackVariable]

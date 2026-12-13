@@ -97,8 +97,8 @@ actor FakePortainer: PortainerServicing {
         calls.append("update stack \(id) env=\(env) file=\(file) vars=\(variables.map { "\($0.name)=\($0.value)" }.joined(separator: ",")) repull=\(options.repull) prune=\(options.prune)")
         if let stackError { throw stackError }
     }
-    func gitRedeploy(id: Int, env: Int, reference: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
-        calls.append("git redeploy \(id) env=\(env) ref=\(reference) vars=\(variables.map { "\($0.name)=\($0.value)" }.joined(separator: ",")) repull=\(options.repull) prune=\(options.prune)")
+    func gitRedeploy(id: Int, env: Int, git: StackGit, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
+        calls.append("git redeploy \(id) env=\(env) ref=\(git.reference) vars=\(variables.map { "\($0.name)=\($0.value)" }.joined(separator: ",")) repull=\(options.repull) prune=\(options.prune)")
         if let stackError { throw stackError }
     }
     func deleteStack(id: Int, env: Int) async throws(APIError) {

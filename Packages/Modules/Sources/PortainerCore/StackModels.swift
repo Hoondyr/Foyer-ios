@@ -45,6 +45,15 @@ public struct StackGit: Hashable, Sendable {
     /// The branch or tag, such as `refs/heads/main`.
     public let reference: String
     public let path: String
+    /// The saved Git user name, sent back so Portainer 2.27 uses its saved password.
+    public let username: String?
+
+    public init(url: String, reference: String, path: String, username: String? = nil) {
+        self.url = url
+        self.reference = reference
+        self.path = path
+        self.username = username
+    }
 }
 
 /// Options for a deploy: pull the images again, and remove services the file no longer has.

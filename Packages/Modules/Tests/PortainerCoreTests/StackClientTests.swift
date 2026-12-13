@@ -41,7 +41,7 @@ import FoundationNetworking
         #expect(media.updated == Date(timeIntervalSince1970: 1_765_600_000))
         let tools = stacks[1]
         #expect(tools.status == .inactive)
-        #expect(tools.git == StackGit(url: "https://github.com/me/tools.git", reference: "refs/heads/main", path: "docker-compose.yml"))
+        #expect(tools.git == StackGit(url: "https://github.com/me/tools.git", reference: "refs/heads/main", path: "docker-compose.yml", username: "me"))
         #expect(tools.isGit)
         #expect(tools.updated == nil)
     }
@@ -99,7 +99,7 @@ import FoundationNetworking
 
     @Test func gitRedeploySendsReference() async throws {
         StubURLProtocol.route(host: host, ["PUT /portainer/api/stacks/5/git/redeploy": .json(try data("stack"))])
-        try await client.gitRedeploy(id: 5, env: 3, reference: "refs/heads/main", variables: [],
+        try await client.gitRedeploy(id: 5, env: 3, git: StackGit(url: "u", reference: "refs/heads/main", path: "p"), variables: [],
                                      options: StackDeployOptions(repull: false, prune: true))
         #expect(query(StubURLProtocol.requests(for: host).last)["endpointId"] == ["3"])
         let body = try json(StubURLProtocol.lastBody(host: host, "PUT /portainer/api/stacks/5/git/redeploy"))
@@ -107,6 +107,18 @@ import FoundationNetworking
         #expect(body["Prune"] as? Bool == true)
         #expect(body["RepullImageAndRedeploy"] as? Bool == false)
         #expect(body["PullImage"] as? Bool == false)
+        #expect(body["RepositoryAuthentication"] as? Bool == false)
+    }
+
+    /// Portainer 2.27 uses the saved password only when asked to and given the user name.
+    @Test func gitRedeployKeepsSavedCredentials() async throws {
+        StubURLProtocol.route(host: host, ["PUT /portainer/api/stacks/5/git/redeploy": .json(try data("stack"))])
+        try await client.gitRedeploy(id: 5, env: 3, git: StackGit(url: "u", reference: "refs/heads/main", path: "p", username: "me"),
+                                     variables: [], options: StackDeployOptions())
+        let body = try json(StubURLProtocol.lastBody(host: host, "PUT /portainer/api/stacks/5/git/redeploy"))
+        #expect(body["RepositoryAuthentication"] as? Bool == true)
+        #expect(body["RepositoryUsername"] as? String == "me")
+        #expect(body["RepositoryPassword"] as? String == "")
     }
 
     @Test func createSendsNameFileAndVariables() async throws {
