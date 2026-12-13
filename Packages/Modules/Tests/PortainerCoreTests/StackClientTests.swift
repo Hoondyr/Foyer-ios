@@ -21,7 +21,9 @@ import FoundationNetworking
     }
 
     func json(_ body: Data?) throws -> [String: Any] {
-        try #require(JSONSerialization.jsonObject(with: try #require(body)) as? [String: Any])
+        let data = try #require(body)
+        let object = try JSONSerialization.jsonObject(with: data)
+        return try #require(object as? [String: Any])
     }
 
     @Test func stacksDecode() async throws {
