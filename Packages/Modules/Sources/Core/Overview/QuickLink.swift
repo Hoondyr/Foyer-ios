@@ -75,6 +75,6 @@ public struct QuickLinkList: Codable, Equatable, Sendable {
     }
 
     public func save(to defaults: UserDefaults) {
-        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: defaultsKey) }
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.defaultsKey) }
     }
 }
