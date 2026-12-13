@@ -95,6 +95,8 @@ public struct HTTPClient: Sendable {
         switch error.code {
         case .timedOut: .timedOut
         case .cancelled: .cancelled
+        case .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate, .serverCertificateNotYetValid:
+            .untrustedCertificate(host: error.failingURL.flatMap(CertificatePins.hostKey(for:)) ?? "")
         default: .unreachable("\(error.localizedDescription) (URL error \(error.code.rawValue))")
         }
     }

@@ -32,15 +32,87 @@ public struct PortainerClient: PortainerServicing {
         self.connection = connection
     }
 
-    public func environments() async throws(APIError) -> [PortainerEnvironment] { throw .notFound }
-    public func dockerInfoName(env: Int) async throws(APIError) -> String? { throw .notFound }
-    public func containers(env: Int) async throws(APIError) -> [DockerContainer] { throw .notFound }
-    public func inspect(env: Int, id: String) async throws(APIError) -> ContainerDetails { throw .notFound }
-    public func perform(_ action: ContainerAction, env: Int, id: String) async throws(APIError) { throw .notFound }
-    public func recreate(env: Int, id: String, pullImage: Bool) async throws(APIError) -> String { throw .notFound }
-    public func rename(env: Int, id: String, to name: String) async throws(APIError) { throw .notFound }
-    public func remove(env: Int, id: String, volumes: Bool) async throws(APIError) { throw .notFound }
-    public func logs(env: Int, id: String, tail: LogTail, since: String?) async throws(APIError) -> [LogLine] { throw .notFound }
-    public func stats(env: Int, id: String) async throws(APIError) -> StatsSample { throw .notFound }
-    public func version() async throws(APIError) -> String { throw .notFound }
+    public func environments() async throws(APIError) -> [PortainerEnvironment] {
+        try await http.send(Self.json(.get, "api/endpoints", query: [
+            .init(name: "types", value: "1"), .init(name: "types", value: "2"), .init(name: "excludeSnapshots", value: "true"),
+        ], as: [PortainerEnvironment].self), on: connection)
+    }
+
+    public func dockerInfoName(env: Int) async throws(APIError) -> String? {
+        struct Info: Decodable { let Name: String? }
+        let info = try await http.send(Self.json(.get, Self.docker(env, "info"), as: Info.self), on: connection)
+        return info.Name.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    public func containers(env: Int) async throws(APIError) -> [DockerContainer] {
+        try await http.send(Self.json(.get, Self.docker(env, "containers/json"), query: [.init(name: "all", value: "1")], as: [DockerContainer].self), on: connection)
+    }
+
+    public func inspect(env: Int, id: String) async throws(APIError) -> ContainerDetails {
+        try await http.send(Self.json(.get, Self.docker(env, "containers/\(id)/json"), as: ContainerDetails.self), on: connection)
+    }
+
+    public func perform(_ action: ContainerAction, env: Int, id: String) async throws(APIError) {
+        do throws(APIError) {
+            _ = try await http.send(Endpoint.empty(.post, Self.docker(env, "containers/\(id)/\(action.path)")), on: connection)
+        } catch {
+            // Docker answers 304 when the container is already in that state.
+            if case .server(status: 304, _) = error { return }
+            throw error
+        }
+    }
+
+    public func recreate(env: Int, id: String, pullImage: Bool) async throws(APIError) -> String {
+        struct Body: Encodable, Sendable { let PullImage: Bool }
+        struct Reply: Decodable, Sendable { let Id: String }
+        return try await http.send(
+            Self.json(.post, "api/docker/\(env)/containers/\(id)/recreate", body: Body(PullImage: pullImage), as: Reply.self),
+            on: connection
+        ).Id
+    }
+
+    public func rename(env: Int, id: String, to name: String) async throws(APIError) {
+        _ = try await http.send(Endpoint.empty(.post, Self.docker(env, "containers/\(id)/rename"), query: [.init(name: "name", value: name)]), on: connection)
+    }
+
+    public func remove(env: Int, id: String, volumes: Bool) async throws(APIError) {
+        _ = try await http.send(Endpoint.empty(.delete, Self.docker(env, "containers/\(id)"), query: [
+            .init(name: "v", value: volumes ? "1" : "0"), .init(name: "force", value: "1"),
+        ]), on: connection)
+    }
+
+    public func logs(env: Int, id: String, tail: LogTail, since: String?) async throws(APIError) -> [LogLine] {
+        var query: [URLQueryItem] = [
+            .init(name: "stdout", value: "1"), .init(name: "stderr", value: "1"),
+            .init(name: "timestamps", value: "1"), .init(name: "tail", value: tail.query),
+        ]
+        if let since, let seconds = DockerLogs.unixTime(since) { query.append(.init(name: "since", value: seconds)) }
+        var endpoint = Endpoint<[LogLine]>(method: .get, path: Self.docker(env, "containers/\(id)/logs"), query: query) { data in
+            DockerLogs.lines(from: data)
+        }
+        endpoint.timeout = 30
+        return try await http.send(endpoint, on: connection)
+    }
+
+    public func stats(env: Int, id: String) async throws(APIError) -> StatsSample {
+        try await http.send(
+            Endpoint<StatsSample>(method: .get, path: Self.docker(env, "containers/\(id)/stats"), query: [.init(name: "stream", value: "false")]) { data in
+                try StatsSample.decode(data)
+            },
+            on: connection
+        )
+    }
+
+    public func version() async throws(APIError) -> String {
+        struct Status: Decodable { let Version: String }
+        return try await http.send(Self.json(.get, "api/system/status", as: Status.self), on: connection).Version
+    }
+
+    static func docker(_ env: Int, _ path: String) -> String { "api/endpoints/\(env)/docker/\(path)" }
+
+    static func json<Item: Decodable & Sendable>(_ method: HTTPMethod, _ path: String, query: [URLQueryItem] = [], body: (any Encodable & Sendable)? = nil, as type: Item.Type) -> Endpoint<Item> {
+        Endpoint(method: method, path: path, query: query, body: body) { data in
+            try JSONDecoder().decode(Item.self, from: data)
+        }
+    }
 }

@@ -207,6 +207,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
   - **Disks on cards are a choice.** Long-press a card, then **Disks on Card**, to tick which disks it shows (Root, Pool, Parity1 and so on); several can be on, and the last one can't be turned off. Saved per machine on this device. With only Root shown the bar keeps its "Disk" label; otherwise each bar is named. A chosen disk that disappears falls back to Root.
   - **No Details card on the machine screen.** The charts already open their detail screens, so the list repeated them. Only screens with no chart keep a row: Fans and Batteries, and Containers.
   - S.M.A.R.T. rows have full-width separators.
+- **Trusting a self-signed certificate (the person, 2026-12-13: they reach Portainer on its HTTPS port 9443 with Portainer's own certificate).** For any server, when Test Connection fails because the certificate isn't trusted, the server form shows a **Certificate for host:port** section with the SHA-256 fingerprint and **Trust This Certificate**. Foyer then trusts exactly that certificate for that host and port (pinned on the phone, not a secret). A different certificate later is refused, and the form says the certificate changed, in red, before offering to trust the new one. **Forget This Certificate** removes the pin. Real certificates keep using the system's own check.
 
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).

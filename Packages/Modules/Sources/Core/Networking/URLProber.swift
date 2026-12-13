@@ -83,7 +83,9 @@ extension HTTPProber {
             guard let health = try? JSONDecoder().decode(Health.self, from: data) else { return false }
             return health.code == 200
         case .version:
-            return false
+            struct Status: Decodable { let Version: String }
+            guard let status = try? JSONDecoder().decode(Status.self, from: data) else { return false }
+            return !status.Version.isEmpty
         }
     }
 }

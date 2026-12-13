@@ -16,9 +16,15 @@ public struct WebLink: Hashable, Sendable {
     public func url(base: URL) -> URL {
         var components = URLComponents(url: base, resolvingAgainstBaseURL: false) ?? URLComponents()
         let basePath = components.path.hasSuffix("/") ? String(components.path.dropLast()) : components.path
-        components.path = basePath + "/" + path
         components.query = nil
         components.fragment = nil
+        // Single-page apps such as Portainer route with "#!/…", which belongs in the fragment.
+        if path.hasPrefix("#") {
+            components.path = basePath + "/"
+            components.fragment = String(path.dropFirst())
+        } else {
+            components.path = basePath + "/" + path
+        }
         return components.url ?? base.appending(path: path)
     }
 

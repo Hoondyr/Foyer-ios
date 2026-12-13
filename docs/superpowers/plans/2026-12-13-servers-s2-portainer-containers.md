@@ -40,10 +40,11 @@
 - **Merge rule** (Core, pure): a hand link wins (including "none"); otherwise a Docker machine joins the first metrics machine whose name equals its name (case-insensitive), then whose host equals its URL host, then whose name or host equals its Docker host name. Each metrics machine takes at most one Docker machine; the rest get their own cards. Hand links are saved on the phone (`@AppStorage`, keyed by the Beszel machine).
 - **Follow logs by polling**: every 2 seconds ask for lines `since` the last timestamp (always fetched with timestamps, hidden when the switch is off) and drop lines at or before it. No streaming connection.
 - **Live stats** on the container screen refresh every 5 seconds while it's open; network use is the change since the last reading.
-- **Default port 9443** (Portainer's HTTPS port). A self-signed certificate isn't trusted in S2; the build message asks the person how they reach Portainer.
+- **Default port 9443** (Portainer's HTTPS port). The person uses it with Portainer's own self-signed certificate (2026-12-13), so this build adds **trusting a certificate** (Task 0).
 - **Open in Portainer** links are `#!/{env}/docker/containers/{id}` style; the builder appends fragment links as text, since `appending(path:)` would escape `#`.
 
 ## Review Focus
+0. **A pinned certificate that changes** (Portainer regenerated it): refused, and the form shows the change in red; never silently trusted.
 1. **A stopped Portainer or one environment down:** Beszel cards still show; the banner names Portainer; a down environment's own card shows as down with no Docker line, never a blank tab.
 2. **Two environments that both match one Beszel machine** (for example "local" plus an agent with the same host): one joins, the other keeps its own card; nothing disappears.
 3. **Logs from a container with a TTY vs without:** both read as text; a frame split across reads or a non-UTF-8 byte never drops the rest of the log.
@@ -51,6 +52,21 @@
 5. **Leaving the container screen or logs:** the 5-second stats and 2-second follow loops stop.
 
 ---
+
+### Task 0: Trust a self-signed certificate (the person, 2026-12-13)
+
+**Files:**
+- Create: `Sources/Core/Networking/CertificateTrust.swift` (`CertificatePins`, `TrustDecision`, `CertificateFingerprint`, `CertificateTrustStore`), `Sources/Core/Networking/PinningSession.swift` (`URLSession.foyer` with a delegate, Apple only)
+- Modify: `APIError` (`.untrustedCertificate(host:)`), `HTTPClient.map` (certificate URL errors), `HTTPClient` and `HTTPProber` default to `URLSession.foyer`, `InstanceEditor` (Certificate section)
+- Test: `Tests/CoreTests/CertificateTrustTests.swift`
+
+**Interfaces:**
+- `TrustDecision.decide(systemTrusts:fingerprint:pinned:) -> .useDefault | .trust`: a pin only adds trust for the identical certificate.
+- `CertificatePins.hostKey(for: URL) -> "host:port"` (scheme default port when none).
+- The delegate records the fingerprint an untrusted server showed (`CertificateTrustStore.noteSeen`), so the form can show it after a failed test.
+
+- [ ] Tests: `formatsFingerprint`, `realCertificateUsesTheSystemCheck`, `pinnedCertificateIsTrusted`, `changedOrUnpinnedCertificateIsNotTrusted`, `hostKeysIncludeThePort`, `pinsArePerHostAndSurviveBeingSaved`, `storeKeepsPinsInDefaults`, `untrustedCertificateErrorNamesTheHost`.
+- [ ] Stubs, shared RED run with Tasks 1–2; implement; green; commit.
 
 ### Task 1: Probe rule and machine merging in Core
 

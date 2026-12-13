@@ -44,7 +44,7 @@ import Testing
         await fake.fail(env: 2)
         let machines = try await PortainerMachines(server: server, client: fake).machines()
         #expect(machines.map(\.name) == ["a", "b"])
-        #expect(machines[0].docker?.running == 1)
-        #expect(machines[1].docker == nil)
+        #expect(machines.first?.docker?.running == 1)
+        #expect(machines.count == 2 && machines.last?.docker == nil)
     }
 }

@@ -59,7 +59,10 @@ What a service shows comes from these `ServiceModule` hooks:
 - **Servers tab hooks** (Beszel is the example, `Sources/BeszelUI/BeszelModule.swift`):
   - `machineSource(for:context:)`: a `MachineSource` (`Sources/Core/Machines/Machine.swift`) whose `machines()` returns `MachineSummary` cards. `MachineID` is the server plus the source's own key. `MachinesModel` loads every source at once; a failing one is named in `ServerFailuresBanner` and doesn't hide the others.
   - `machineScreen(for:instance:context:)`: the screen a card opens.
-  - `ServiceKind.machineLink` (for example `"system/{id}"`) adds "Open in <Kind>" to a card's long-press menu.
+  - `ServiceKind.machineLink` (for example `"system/{id}"`, or `"#!/{id}/docker/containers"` for a single-page app; a path starting with `#` becomes the URL fragment) adds "Open in <Kind>" to a card's long-press menu.
+  - **Roles and merging (Servers S2).** A `MachineSummary` has a `role`: `.metrics` (Beszel) or `.docker` (Portainer). The Servers tab runs `MachineMerge.merge` (`Sources/Core/Machines/MachineMerge.swift`) on the loaded list: each Docker machine joins one metrics machine by the person's hand link (`MachineLinks`, long-press **Link Portainer Environment**), then name, then host, then `dockerName`. The joined machine is listed in the card's `joined` and its `docker` counts show as the card's Docker line.
+  - `machineSection(for:instance:context:)`: a section your module adds to another module's machine screen for a machine of yours joined to that card. The Servers tab passes them in `EnvironmentValues.machineSections`; a machine screen shows them after its charts.
+  - `machineShortcuts(for:instance:context:)`: long-press entries on a card (Portainer's **Containers**), each a title, symbol and screen.
 
 Return `nil` for what doesn't apply. Anything else, such as qBittorrent, has no agreed home yet: ask the person.
 
@@ -85,6 +88,8 @@ You get these for free. Don't rebuild them.
 **Reachability.** `ServiceKind.probe` is a `ProbeRule` (`Sources/Core/Networking/ProbeRule.swift`): the path that answers and what counts as an answer. The default is `.arrPing()` (`<base>/ping` with `{"status":"OK"}`); `probePrefix` still works (Bazarr: `.arrPing(prefix: "api/system")`). Beszel uses `ProbeRule(path: "api/health", expect: .healthCode200)`. The fallback-URL check and Test Connection use the kind's rule.
 
 qBittorrent (username, password and a cookie) would need a third sign-in kind.
+
+**Self-signed certificates.** `HTTPClient` and `HTTPProber` use `URLSession.foyer` by default, which trusts a certificate the person pinned in the server form (`CertificateTrustStore`, per host and port). A certificate error comes back as `APIError.untrustedCertificate(host:)`, and the form then offers **Trust This Certificate** with its SHA-256 fingerprint. Don't build your own `URLSession` for server calls, or pins won't apply.
 
 ## Step 4: The client
 

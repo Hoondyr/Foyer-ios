@@ -8,14 +8,18 @@ public struct CertificatePins: RawRepresentable, Hashable, Sendable {
     public init() {}
 
     public init?(rawValue: String) {
-        nil
+        guard let saved = try? JSONDecoder().decode([String: String].self, from: Data(rawValue.utf8)) else { return nil }
+        byHost = saved
     }
 
-    public var rawValue: String { "" }
+    public var rawValue: String {
+        guard let data = try? JSONEncoder().encode(byHost) else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
+    }
 
-    public func pin(for hostKey: String) -> String? { nil }
+    public func pin(for hostKey: String) -> String? { byHost[hostKey] }
 
-    public mutating func trust(_ fingerprint: String, for hostKey: String) {}
+    public mutating func trust(_ fingerprint: String, for hostKey: String) { byHost[hostKey] = fingerprint }
 
     public mutating func forget(_ hostKey: String) { byHost[hostKey] = nil }
 
@@ -38,14 +42,15 @@ public enum TrustDecision: Hashable, Sendable {
 
     /// A pin only ever adds trust, and only for the same certificate: a changed one fails.
     public static func decide(systemTrusts: Bool, fingerprint: String?, pinned: String?) -> TrustDecision {
-        .useDefault
+        guard !systemTrusts, let fingerprint, let pinned, fingerprint == pinned else { return .useDefault }
+        return .trust
     }
 }
 
 public enum CertificateFingerprint {
     /// "AB:01:FF…", as browsers show SHA-256 fingerprints.
     public static func format(_ bytes: some Sequence<UInt8>) -> String {
-        ""
+        bytes.map { String(format: "%02X", $0) }.joined(separator: ":")
     }
 }
 
