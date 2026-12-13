@@ -63,7 +63,12 @@ public final class OverviewModel {
         self.now = now
     }
 
+    /// Pull to refresh and the 30-second loop can overlap; only the newest load's answer is kept.
+    private var generation = 0
+
     public func load() async {
+        generation += 1
+        let mine = generation
         let connections = connections, prober = prober, now = now
         let results = await withTaskGroup(of: (Int, ServerStatusRow, [HealthWarning]).self) { group in
             for (index, server) in servers.enumerated() {
@@ -76,7 +81,7 @@ public final class OverviewModel {
             for await result in group { collected.append(result) }
             return collected.sorted { $0.0 < $1.0 }
         }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, mine == generation else { return }
         rows = results.map(\.1)
         warnings = HealthWarning.sorted(results.flatMap(\.2))
         loaded = true
@@ -97,7 +102,7 @@ public final class OverviewModel {
         do {
             connection = try await connections.connection(for: instance)
         } catch {
-            return (row(.down(error == .unauthorized ? "Not signed in" : "Not reachable")), [])
+            return (row(.down(Self.isSignIn(error) ? "Not signed in" : "Not reachable")), [])
         }
         let fallback = instance.fallbackURL != nil && instance.fallbackURL == connection.baseURL
 
@@ -109,10 +114,22 @@ public final class OverviewModel {
         let milliseconds = Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000)
 
         guard let status = server.status else { return (row(.up(milliseconds: milliseconds), fallback: fallback), []) }
-        async let info = try? status.versionInfo()
+        async let info = Self.versionResult(status)
         async let entries = try? status.healthWarnings()
         let (versionInfo, health) = await (info, entries)
-        return (row(.up(milliseconds: milliseconds), fallback: fallback, info: versionInfo),
+        // The ping needs no key, so a wrong key only shows up here.
+        if case let .failure(error) = versionInfo, Self.isSignIn(error) {
+            return (row(.down("Not signed in"), fallback: fallback), [])
+        }
+        return (row(.up(milliseconds: milliseconds), fallback: fallback, info: try? versionInfo.get()),
                 HealthWarning.from(health ?? [], server: tag))
+    }
+
+    nonisolated private static func versionResult(_ status: any ServiceStatusSource) async -> Result<ServerVersionInfo, APIError> {
+        do { return .success(try await status.versionInfo()) } catch { return .failure(error) }
+    }
+
+    nonisolated private static func isSignIn(_ error: APIError) -> Bool {
+        error == .unauthorized || error == .missingAPIKey
     }
 }

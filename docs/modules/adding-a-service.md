@@ -60,6 +60,7 @@ What a service shows comes from these `ServiceModule` hooks:
   - `machineSource(for:context:)`: a `MachineSource` (`Sources/Core/Machines/Machine.swift`) whose `machines()` returns `MachineSummary` cards. `MachineID` is the server plus the source's own key. `MachinesModel` loads every source at once; a failing one is named in `ServerFailuresBanner` and doesn't hide the others.
   - `machineScreen(for:instance:context:)`: the screen a card opens.
   - `ServiceKind.machineLink` (for example `"system/{id}"`) adds "Open in <Kind>" to a card's long-press menu.
+- **Overview hook** (optional, default nil): `statusSource(for:context:)` returns a `ServiceStatusSource` (`Sources/Core/Overview/OverviewModel.swift`) with the server's version, an available update and its health entries, for the Servers tab's Overview. Every enabled server gets a status row anyway, timed with the kind's own `probe`; a kind without a status source shows reachability only. Arr-shaped kinds return `ArrStatusSource` (see `arr-shaped-services.md`). Health entries become warnings whose tap opens `HealthWarning.fixPath(source:)` in the web UI: extend that table when a new kind brings checks with their own settings page.
 
 Return `nil` for what doesn't apply. Anything else, such as qBittorrent, has no agreed home yet: ask the person.
 

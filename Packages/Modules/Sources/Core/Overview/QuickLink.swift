@@ -16,7 +16,7 @@ public struct QuickLink: Codable, Hashable, Identifiable, Sendable {
     /// scheme. Nil without a host, or for anything other than http and https.
     public static func address(from text: String) -> URL? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
+        guard !trimmed.isEmpty, !trimmed.contains(where: \.isWhitespace) else { return nil }
         let withScheme = trimmed.contains("://") ? trimmed : "https://" + trimmed
         guard let url = URL(string: withScheme),
               let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
@@ -56,15 +56,14 @@ public struct QuickLinkList: Codable, Equatable, Sendable {
 
     public mutating func remove(id: UUID) { links.removeAll { $0.id == id } }
 
-    /// Moves a link in front of `target`, or to the end when `target` is nil.
+    /// Drops a link onto `target`'s place (or the end when `target` is nil): dragged forward
+    /// it lands after the target, dragged back it lands before it, so the target always moves.
     public mutating func move(id: UUID, before target: UUID?) {
         guard id != target, let from = links.firstIndex(where: { $0.id == id }) else { return }
+        let targetIndex = target.flatMap { target in links.firstIndex { $0.id == target } }
         let link = links.remove(at: from)
-        if let target, let to = links.firstIndex(where: { $0.id == target }) {
-            links.insert(link, at: to)
-        } else {
-            links.append(link)
-        }
+        guard let targetIndex else { links.append(link); return }
+        links.insert(link, at: targetIndex)
     }
 
     public static func load(from defaults: UserDefaults) -> QuickLinkList {

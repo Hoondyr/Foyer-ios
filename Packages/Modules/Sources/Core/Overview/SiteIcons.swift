@@ -122,7 +122,8 @@ public struct SiteIconFetcher: Sendable {
             if Task.isCancelled { break }
             guard case let (data, response)? = await get(candidate),
                   let http = response as? HTTPURLResponse, http.statusCode == 200,
-                  (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased().hasPrefix("image/"),
+                  let type = http.value(forHTTPHeaderField: "Content-Type")?.lowercased(),
+                  type.hasPrefix("image/"), !type.hasPrefix("image/svg"),
                   !data.isEmpty
             else { continue }
             return SiteIconResult(image: data, title: title)

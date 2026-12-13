@@ -40,6 +40,7 @@ These need nothing beyond Step 0:
 |---|---|---|
 | Lenient models, raw-JSON `patch` | `ManagerModels.swift`, `HTTPClient.patch` in `ManagerAPI.swift` | Safe writes and lenient arrays |
 | `SystemStatus` | `ManagerModels.swift` | `testConnection` returns its `version` |
+| `ArrStatusSource` | `ArrStatusSource.swift` | Return it from `statusSource(for:context:)` with the kind's `APIVersion`: version, update and `health` warnings on the Overview |
 | Commands: `ManagerAPI.command`, `commandStatus`, `commandID(from:)`, `CommandTracker`, `CommandStatus`, `CommandOutcome` | `ManagerAPI.swift`, `CommandTracker.swift`, `Release.swift` | Start a server command and follow it |
 | Banner words: `CommandFeedback`, `SearchFeedback` | `CommandFeedback.swift`, `SearchFeedback.swift` | With `FeedbackCenter.command` / `.search` (`Sources/LibraryManagerUI/SearchFeedback+Run.swift`) |
 | Tags: `MediaTag`, `TagSource`, `TagPicker`, `BulkTagsSheet` | `MediaTag.swift`, `Sources/LibraryManagerUI/MediaEditSheet.swift`, `BulkEditViews.swift` | Every arr has `tag` |

@@ -2,24 +2,40 @@ import Core
 import SwiftUI
 import UIKit
 
-/// Icons for quick links, kept as files in Caches so each site is asked once.
+/// Icons for quick links, kept as files in Caches so each site is asked once. A site that gave
+/// no icon gets an empty file, so it isn't asked again until Refresh Icon. Files are named by
+/// link and address, so a link whose address is edited fetches its new site's icon.
 enum SiteIconCache {
+    enum Entry { case icon(UIImage), noIcon }
+
     static var folder: URL {
         URL.cachesDirectory.appending(path: "QuickLinkIcons", directoryHint: .isDirectory)
     }
 
-    static func file(for id: UUID) -> URL { folder.appending(path: "\(id.uuidString).img") }
-
-    static func cached(_ id: UUID) -> UIImage? {
-        (try? Data(contentsOf: file(for: id))).flatMap(UIImage.init(data:))
+    static func file(for link: QuickLink) -> URL {
+        // FNV-1a over the address: stable between launches, unlike hashValue.
+        let hash = link.url.absoluteString.utf8.reduce(UInt64(0xcbf29ce484222325)) { ($0 ^ UInt64($1)) &* 0x100000001b3 }
+        return folder.appending(path: "\(link.id.uuidString)-\(String(hash, radix: 16)).img")
     }
 
-    static func store(_ data: Data, for id: UUID) {
+    static func cached(_ link: QuickLink) -> Entry? {
+        guard let data = try? Data(contentsOf: file(for: link)) else { return nil }
+        return UIImage(data: data).map(Entry.icon) ?? Entry.noIcon
+    }
+
+    static func store(_ data: Data?, for link: QuickLink) {
+        remove(link.id)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? data.write(to: file(for: id), options: .atomic)
+        try? (data ?? Data()).write(to: file(for: link), options: .atomic)
     }
 
-    static func remove(_ id: UUID) { try? FileManager.default.removeItem(at: file(for: id)) }
+    /// Every cached file for a link, whatever address it was fetched for.
+    static func remove(_ id: UUID) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix(id.uuidString) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
 }
 
 /// A link's icon on a rounded tile, or its first letter on a colour when the site gives none.
@@ -61,20 +77,25 @@ struct SiteIconView: View {
     }
 
     private func load() async {
-        if refresh == 0, let cached = SiteIconCache.cached(link.id) {
+        // Refresh Icon removes the files first, so the cache is always right to use.
+        switch SiteIconCache.cached(link) {
+        case let .icon(cached)?:
             image = cached
             tried = true
             return
+        case .noIcon?:
+            image = nil
+            tried = true
+            return
+        case nil:
+            break
         }
         tried = false
         let result = await SiteIconFetcher().fetch(link.url)
         guard !Task.isCancelled else { return }
-        if let data = result.image, let fetched = UIImage(data: data) {
-            SiteIconCache.store(data, for: link.id)
-            image = fetched
-        } else {
-            image = nil
-        }
+        let fetched = result.image.flatMap(UIImage.init(data:))
+        SiteIconCache.store(fetched == nil ? nil : result.image, for: link)
+        image = fetched
         tried = true
         if link.name.trimmingCharacters(in: .whitespaces).isEmpty, let title = result.title { onTitle(title) }
     }
