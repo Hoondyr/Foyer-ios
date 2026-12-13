@@ -22,12 +22,32 @@ public struct StackRow: Identifiable, Hashable, Sendable {
 
 public enum StackList {
     /// This environment's stacks and the Compose projects on its containers, by name.
-    public static func rows(stacks: [PortainerStack], containers: [DockerContainer], env: Int) -> [StackRow] { [] }
+    public static func rows(stacks: [PortainerStack], containers: [DockerContainer], env: Int) -> [StackRow] {
+        let own = stacks.filter { $0.endpointID == env }
+        let byProject = Dictionary(grouping: containers.filter { $0.stack != nil }, by: { $0.stack ?? "" })
+        var names = Set(own.map(\.name))
+        names.formUnion(byProject.keys)
+        return names
+            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+            .map { name in
+                StackRow(
+                    name: name,
+                    stack: own.first { $0.name == name },
+                    containers: (byProject[name] ?? []).sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                )
+            }
+    }
 }
 
 /// The rule Docker Compose has for project names, checked before Portainer is asked.
 public enum StackName {
-    public static func problem(_ name: String) -> String? { nil }
+    public static func problem(_ name: String) -> String? {
+        guard !name.isEmpty else { return "Enter a name." }
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-_")
+        guard name.allSatisfy({ allowed.contains($0) }) else { return "Use lowercase letters, numbers, - and _ only." }
+        guard let first = name.first, first.isLetter || first.isNumber else { return "Start with a letter or number." }
+        return nil
+    }
 }
 
 /// One environment's stacks, searched.
@@ -45,7 +65,17 @@ public final class StacksModel {
         self.client = client
     }
 
-    public func load() async {}
+    public func load() async {
+        let previous = state.value
+        state = .loading(previous: previous)
+        do throws(APIError) {
+            let stacks = try await client.stacks(env: env)
+            let containers = try await client.containers(env: env)
+            state = .loaded(StackList.rows(stacks: stacks, containers: containers, env: env))
+        } catch {
+            state = error == .cancelled ? .restoring(previous) : .failed(error, previous: previous)
+        }
+    }
 
     public var visibleRows: [StackRow] {
         let needle = search.trimmingCharacters(in: .whitespaces)
@@ -81,21 +111,52 @@ public final class StackModel {
 
     public var stack: PortainerStack? { row?.stack }
 
-    public func load() async {}
+    public func load() async {
+        let previous = stacks.value
+        stacks = .loading(previous: previous)
+        do throws(APIError) {
+            stacks = .loaded(try await client.stacks(env: env))
+        } catch {
+            stacks = error == .cancelled ? .restoring(previous) : .failed(error, previous: previous)
+        }
+        await containers.load()
+        if let stack, !stack.isGit, let text = try? await client.stackFile(id: stack.id) { file = text }
+    }
 
-    public func start() async throws(APIError) {}
+    public func start() async throws(APIError) {
+        guard let stack else { return }
+        try await reloading { () async throws(APIError) in try await client.startStack(id: stack.id, env: env) }
+    }
 
-    public func stop() async throws(APIError) {}
+    public func stop() async throws(APIError) {
+        guard let stack else { return }
+        try await reloading { () async throws(APIError) in try await client.stopStack(id: stack.id, env: env) }
+    }
 
     /// Deploys the stack again with its own file and variables.
-    public func redeploy(options: StackDeployOptions) async throws(APIError) {}
+    public func redeploy(options: StackDeployOptions) async throws(APIError) {
+        guard let stack else { return }
+        try await reloading { () async throws(APIError) in
+            let text = try await currentFile(for: stack)
+            try await client.updateStack(id: stack.id, env: env, file: text, variables: stack.variables, options: options)
+        }
+    }
 
     /// Pulls a Git stack's file from its own branch and deploys it.
-    public func pullAndRedeploy(options: StackDeployOptions) async throws(APIError) {}
+    public func pullAndRedeploy(options: StackDeployOptions) async throws(APIError) {
+        guard let stack, let git = stack.git else { return }
+        try await reloading { () async throws(APIError) in
+            try await client.gitRedeploy(id: stack.id, env: env, reference: git.reference, variables: stack.variables, options: options)
+        }
+    }
 
     /// Deletes the stack; true when it's gone.
     @discardableResult
-    public func delete() async throws(APIError) -> Bool { false }
+    public func delete() async throws(APIError) -> Bool {
+        guard let stack else { return false }
+        try await reloading { () async throws(APIError) in try await client.deleteStack(id: stack.id, env: env) }
+        return true
+    }
 
     private func currentFile(for stack: PortainerStack) async throws(APIError) -> String {
         if let file { return file }
@@ -143,11 +204,17 @@ public final class StackEditorModel {
 
     public var isCreating: Bool { stack == nil }
 
-    public var isDirty: Bool { false }
+    public var isDirty: Bool {
+        file != savedFile || variables != savedVariables || (isCreating && !name.isEmpty)
+    }
 
     public var nameProblem: String? { isCreating ? StackName.problem(name) : nil }
 
-    public var variablesProblem: String? { nil }
+    public var variablesProblem: String? {
+        if variables.contains(where: { $0.name.trimmingCharacters(in: .whitespaces).isEmpty }) { return "Each variable needs a name." }
+        if Set(variables.map(\.name)).count != variables.count { return "Variable names must be different." }
+        return nil
+    }
 
     public var fileProblem: String? {
         file.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Enter the compose file." : nil
@@ -161,7 +228,9 @@ public final class StackEditorModel {
     /// Updates the stack; the draft stays as it is when Portainer refuses.
     public func save(options: StackDeployOptions) async throws(APIError) {
         guard let stack else { return }
-        _ = stack
+        try await client.updateStack(id: stack.id, env: env, file: file, variables: variables, options: options)
+        savedFile = file
+        savedVariables = variables
     }
 
     public func create() async throws(APIError) -> PortainerStack {

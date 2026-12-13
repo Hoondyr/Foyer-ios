@@ -3,14 +3,15 @@ import Core
 import SharedUI
 import SwiftUI
 
-/// One machine: facts, charts over a chosen range, the parts Beszel reports, containers and alerts.
+/// One machine: a one-line header, then tiles for its screens (the person, 2026-12-13:
+/// a tile grid so the screen doesn't get cluttered). Beszel's own tiles are Charts, Fans
+/// and Batteries, its read-only Containers list and Alerts; other modules add theirs.
 struct MachineScreen: View {
     let machine: MachineSummary
     let instance: ServiceInstance
     @State private var model: MachineDetailModel
-    @AppStorage("beszel.chartRange") private var savedRange = ChartRange.hour.rawValue
     @Environment(AppEnvironment.self) private var environment
-    @Environment(\.machineSections) private var machineSections
+    @Environment(\.machineTiles) private var joinedTiles
     @Environment(\.openURL) private var openURL
 
     init(machine: MachineSummary, instance: ServiceInstance, client: any BeszelServicing) {
@@ -21,11 +22,78 @@ struct MachineScreen: View {
     }
 
     var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                MachineTileGrid(tiles: tiles)
+            }
+            .padding(.horizontal)
+            .padding(.bottom, 24)
+        }
+        .navigationTitle(machine.name)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Open in Beszel", systemImage: "safari") {
+                    let base = environment.activeRoutes[instance.id] ?? instance.baseURL
+                    openURL(base.appending(path: "system/\(machine.id.key)"))
+                }
+            }
+        }
+        .task { await model.load() }
+        .refreshable { await model.load() }
+    }
+
+    private var tiles: [MachineTile] {
+        let parts = model.deviceDetails
+        var tiles = [MachineTile(id: "beszel.charts", title: "Charts", systemImage: "chart.xyaxis.line", badge: model.range.title,
+                                 order: .charts, destination: AnyView(ChartsScreen(machine: machine, model: model)))]
+        if !parts.fans.isEmpty || !parts.batteries.isEmpty {
+            tiles.append(MachineTile(id: "beszel.fans", title: "Fans", systemImage: "fan", order: .other,
+                                     destination: AnyView(FansDetailScreen(model: model))))
+        }
+        // Portainer's Containers tile replaces Beszel's read-only list when it's joined.
+        if !parts.containers.isEmpty, !joinedTiles.contains(where: { $0.order == .containers }) {
+            tiles.append(MachineTile(id: "beszel.containers", title: "Containers", systemImage: "shippingbox", badge: "\(parts.containers.count)",
+                                     order: .containers, destination: AnyView(ContainersDetailScreen(model: model))))
+        }
+        if let alerts = model.alerts.value, !alerts.isEmpty {
+            let triggered = alerts.filter(\.triggered).count
+            tiles.append(MachineTile(id: "beszel.alerts", title: "Alerts", systemImage: "bell",
+                                     badge: triggered > 0 ? "\(triggered) triggered" : "\(alerts.count)", troubled: triggered > 0,
+                                     order: .other, destination: AnyView(AlertsScreen(alerts: alerts))))
+        }
+        return tiles + joinedTiles
+    }
+
+    @ViewBuilder private var header: some View {
+        let details = model.details.value ?? nil
+        MachineHeader(machine: machine) {
+            if let uptime = machine.uptime {
+                Text("Up \(Duration.seconds(uptime).formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 2)))")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if let os = details?.osName {
+                Text([os, details?.kernel].compactMap(\.self).joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
+            }
+            if let cpu = details?.cpuModel {
+                let counts = [details?.cores.map { "\($0) cores" }, details?.threads.map { "\($0) threads" }].compactMap(\.self).joined(separator: ", ")
+                Text(counts.isEmpty ? cpu : "\(cpu) · \(counts)").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+/// The machine's charts over a chosen range; each opens its detail screen.
+struct ChartsScreen: View {
+    let machine: MachineSummary
+    let model: MachineDetailModel
+    @AppStorage("beszel.chartRange") private var savedRange = ChartRange.hour.rawValue
+
+    var body: some View {
         let records = model.stats.value ?? []
         let parts = model.deviceDetails
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                header
                 Picker("Range", selection: Binding(get: { model.range }, set: { range in
                     savedRange = range.rawValue
                     Task { await model.setRange(range) }
@@ -68,93 +136,37 @@ struct MachineScreen: View {
                         MetricChart(title: "GPU", points: ChartSeries.gpu(records), unit: .percent, maxPercent: true)
                     }
                 }
-                // Portainer's Docker card when an environment is joined to this machine.
-                ForEach(machineSections.indices, id: \.self) { index in
-                    machineSections[index]
-                }
-                detailsSection(parts)
-                alertsSection
             }
             .buttonStyle(.plain)
             .padding(.horizontal)
             .padding(.bottom, 24)
         }
-        .navigationTitle(machine.name)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button("Open in Beszel", systemImage: "safari") {
-                    let base = environment.activeRoutes[instance.id] ?? instance.baseURL
-                    openURL(base.appending(path: "system/\(machine.id.key)"))
-                }
-            }
-        }
-        .task { await model.load() }
+        .navigationTitle("Charts")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.load() }
     }
+}
 
-    @ViewBuilder private var header: some View {
-        let details = model.details.value ?? nil
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Circle().fill(machine.status == .up ? Color.green : machine.status == .down ? .red : .gray).frame(width: 9, height: 9)
-                Text(machine.status == .up ? "Up" : machine.status.rawValue.capitalized)
-                if let uptime = machine.uptime {
-                    Text("· up \(Duration.seconds(uptime).formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 2)))")
+/// Beszel's alerts for this machine, read only.
+struct AlertsScreen: View {
+    let alerts: [BeszelAlert]
+
+    var body: some View {
+        List(alerts) { alert in
+            HStack {
+                Image(systemName: alert.triggered ? "xmark.circle.fill" : "checkmark.circle")
+                    .foregroundStyle(alert.triggered ? .red : .secondary)
+                Text(alert.name)
+                Spacer()
+                if let value = alert.value {
+                    Text("Above \(value.formatted())" + (alert.minutes.map { " for \($0.formatted()) min" } ?? ""))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
-            }
-            .font(.subheadline)
-            if let os = details?.osName {
-                Text([os, details?.kernel].compactMap(\.self).joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
-            }
-            if let cpu = details?.cpuModel {
-                let counts = [details?.cores.map { "\($0) cores" }, details?.threads.map { "\($0) threads" }].compactMap(\.self).joined(separator: ", ")
-                Text(counts.isEmpty ? cpu : "\(cpu) · \(counts)").font(.footnote).foregroundStyle(.secondary)
             }
         }
-    }
-
-    /// Detail screens with no chart of their own. The charts open the rest (the person,
-    /// 2026-12-13: a full Details list repeated them).
-    @ViewBuilder private func detailsSection(_ parts: DeviceDetails) -> some View {
-        let hasFans = !parts.fans.isEmpty || !parts.batteries.isEmpty
-        // With Portainer joined, its Docker card already opens the containers.
-        let showsContainers = !parts.containers.isEmpty && machineSections.isEmpty
-        if hasFans || showsContainers {
-            VStack(alignment: .leading, spacing: 0) {
-                if hasFans {
-                    DetailLink(title: "Fans and Batteries", systemImage: "fan", value: nil) { FansDetailScreen(model: model) }
-                }
-                if showsContainers {
-                    DetailLink(title: "Containers", systemImage: "shippingbox", value: "\(parts.containers.count)") { ContainersDetailScreen(model: model) }
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(.background.secondary, in: .rect(cornerRadius: 16))
-        }
-    }
-
-    @ViewBuilder private var alertsSection: some View {
-        if let alerts = model.alerts.value, !alerts.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Alerts").font(.headline)
-                ForEach(alerts) { alert in
-                    HStack {
-                        Image(systemName: alert.triggered ? "xmark.circle.fill" : "checkmark.circle")
-                            .foregroundStyle(alert.triggered ? .red : .secondary)
-                        Text(alert.name)
-                        Spacer()
-                        if let value = alert.value {
-                            Text("Above \(value.formatted())" + (alert.minutes.map { " for \($0.formatted()) min" } ?? ""))
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-            .padding()
-            .background(.background.secondary, in: .rect(cornerRadius: 16))
-        }
+        .navigationTitle("Alerts")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

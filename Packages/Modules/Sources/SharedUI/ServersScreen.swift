@@ -170,17 +170,17 @@ public struct ServersScreen: View {
     @ViewBuilder private func machineScreen(_ machine: MachineSummary) -> some View {
         if let instance = instance(for: machine),
            let screen = environment.registry.module(for: instance.kindID)?.machineScreen(for: machine, instance: instance, context: environment.context) {
-            screen.environment(\.machineSections, sections(for: machine))
+            screen.environment(\.machineTiles, tiles(for: machine))
         } else {
             ContentUnavailableView("Server Removed", systemImage: "server.rack")
         }
     }
 
-    /// Sections from the machines joined to this card (Portainer's Docker card).
-    private func sections(for card: MachineSummary) -> [AnyView] {
-        card.joined.compactMap { part in
-            guard let instance = instance(for: part) else { return nil }
-            return environment.registry.module(for: instance.kindID)?.machineSection(for: part, instance: instance, context: environment.context)
+    /// Tiles from the machines joined to this card (Portainer's Containers and Stacks).
+    private func tiles(for card: MachineSummary) -> [MachineTile] {
+        card.joined.flatMap { part -> [MachineTile] in
+            guard let instance = instance(for: part), let module = environment.registry.module(for: instance.kindID) else { return [] }
+            return module.machineTiles(for: part, instance: instance, context: environment.context)
         }
     }
 

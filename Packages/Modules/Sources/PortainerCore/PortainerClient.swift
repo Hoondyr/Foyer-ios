@@ -121,16 +121,70 @@ public struct PortainerClient: PortainerServicing {
         return try await http.send(Self.json(.get, "api/system/status", as: Status.self), on: connection).Version
     }
 
-    public func stacks(env: Int) async throws(APIError) -> [PortainerStack] { [] }
-    public func stackFile(id: Int) async throws(APIError) -> String { "" }
-    public func startStack(id: Int, env: Int) async throws(APIError) {}
-    public func stopStack(id: Int, env: Int) async throws(APIError) {}
-    public func updateStack(id: Int, env: Int, file: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {}
-    public func gitRedeploy(id: Int, env: Int, reference: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {}
-    public func deleteStack(id: Int, env: Int) async throws(APIError) {}
-    public func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack {
-        PortainerStack(id: 0, name: "", endpointID: env)
+    public func stacks(env: Int) async throws(APIError) -> [PortainerStack] {
+        try await http.send(Self.json(.get, "api/stacks", query: [.init(name: "filters", value: "{\"EndpointID\":\(env)}")], as: [PortainerStack].self), on: connection)
+            .filter { $0.endpointID == env }
     }
+
+    public func stackFile(id: Int) async throws(APIError) -> String {
+        struct Reply: Decodable { let StackFileContent: String }
+        return try await http.send(Self.json(.get, "api/stacks/\(id)/file", as: Reply.self), on: connection).StackFileContent
+    }
+
+    public func startStack(id: Int, env: Int) async throws(APIError) {
+        _ = try await http.send(Endpoint.empty(.post, "api/stacks/\(id)/start", query: Self.endpoint(env)), on: connection)
+    }
+
+    public func stopStack(id: Int, env: Int) async throws(APIError) {
+        _ = try await http.send(Endpoint.empty(.post, "api/stacks/\(id)/stop", query: Self.endpoint(env)), on: connection)
+    }
+
+    public func updateStack(id: Int, env: Int, file: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
+        struct Body: Encodable, Sendable {
+            let StackFileContent: String
+            let Env: [StackVariable]
+            let Prune: Bool
+            let RepullImageAndRedeploy: Bool
+            /// Portainer before 2.36 reads this one.
+            let PullImage: Bool
+        }
+        let body = Body(StackFileContent: file, Env: variables, Prune: options.prune, RepullImageAndRedeploy: options.repull, PullImage: options.repull)
+        var endpoint = Endpoint<EmptyResponse>.empty(.put, "api/stacks/\(id)", query: Self.endpoint(env), body: body)
+        endpoint.timeout = 600
+        _ = try await http.send(endpoint, on: connection)
+    }
+
+    public func gitRedeploy(id: Int, env: Int, reference: String, variables: [StackVariable], options: StackDeployOptions) async throws(APIError) {
+        struct Body: Encodable, Sendable {
+            let RepositoryReferenceName: String
+            let Env: [StackVariable]
+            let Prune: Bool
+            let RepullImageAndRedeploy: Bool
+            let PullImage: Bool
+        }
+        let body = Body(RepositoryReferenceName: reference, Env: variables, Prune: options.prune, RepullImageAndRedeploy: options.repull, PullImage: options.repull)
+        var endpoint = Endpoint<EmptyResponse>.empty(.put, "api/stacks/\(id)/git/redeploy", query: Self.endpoint(env), body: body)
+        endpoint.timeout = 600
+        _ = try await http.send(endpoint, on: connection)
+    }
+
+    public func deleteStack(id: Int, env: Int) async throws(APIError) {
+        _ = try await http.send(Endpoint.empty(.delete, "api/stacks/\(id)", query: Self.endpoint(env) + [.init(name: "external", value: "false")]), on: connection)
+    }
+
+    public func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack {
+        struct Body: Encodable, Sendable {
+            let Name: String
+            let StackFileContent: String
+            let Env: [StackVariable]
+        }
+        var endpoint = Self.json(.post, "api/stacks/create/standalone/string", query: Self.endpoint(env),
+                                 body: Body(Name: name, StackFileContent: file, Env: variables), as: PortainerStack.self)
+        endpoint.timeout = 600
+        return try await http.send(endpoint, on: connection)
+    }
+
+    static func endpoint(_ env: Int) -> [URLQueryItem] { [.init(name: "endpointId", value: String(env))] }
 
     static func docker(_ env: Int, _ path: String) -> String { "api/endpoints/\(env)/docker/\(path)" }
 

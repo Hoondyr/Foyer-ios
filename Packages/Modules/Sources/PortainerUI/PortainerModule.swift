@@ -44,16 +44,18 @@ public struct PortainerModule: ServiceModule {
         AnyView(PortainerMachineScreen(machine: machine, instance: instance, client: LazyPortainerClient(instance: instance, context: context), webBase: instance.baseURL))
     }
 
-    @MainActor public func machineSection(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? {
-        AnyView(DockerSection(machine: machine, instance: instance, client: LazyPortainerClient(instance: instance, context: context), webBase: instance.baseURL))
+    @MainActor public func machineTiles(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineTile] {
+        PortainerTiles.tiles(machine: machine, instance: instance, client: LazyPortainerClient(instance: instance, context: context), webBase: instance.baseURL)
     }
 
     @MainActor public func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut] {
         guard machine.status == .up else { return [] }
-        let containers = PortainerScreens.containers(
-            machine: machine, instance: instance, client: LazyPortainerClient(instance: instance, context: context), webBase: instance.baseURL
-        )
-        return [MachineShortcut(title: "Containers", systemImage: "shippingbox", destination: AnyView(containers))]
+        let client = LazyPortainerClient(instance: instance, context: context)
+        let containers = PortainerScreens.containers(machine: machine, instance: instance, client: client, webBase: instance.baseURL)
+        return [
+            MachineShortcut(title: "Containers", systemImage: "shippingbox", destination: AnyView(containers)),
+            MachineShortcut(title: "Stacks", systemImage: "square.stack.3d.up", destination: AnyView(PortainerScreens.stacks(machine: machine, client: client, webBase: instance.baseURL))),
+        ]
     }
 }
 

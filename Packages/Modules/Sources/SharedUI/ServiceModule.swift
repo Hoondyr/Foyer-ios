@@ -68,9 +68,10 @@ public protocol ServiceModule {
     func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)?
     /// The screen a machine's card opens.
     @MainActor func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView?
-    /// A section this module adds to another module's machine screen, for a machine of its own
-    /// joined to that card (Portainer's Docker card on a Beszel machine).
-    @MainActor func machineSection(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView?
+    /// Tiles this module adds to the machine screen for a machine of its own: on its own
+    /// screen, and on another module's screen when joined to that card (Portainer's
+    /// Containers and Stacks on a Beszel machine).
+    @MainActor func machineTiles(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineTile]
     /// Long-press entries on a machine card, such as Containers.
     @MainActor func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut]
 }
@@ -100,7 +101,7 @@ extension ServiceModule {
 
     @MainActor public func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
 
-    @MainActor public func machineSection(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
+    @MainActor public func machineTiles(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineTile] { [] }
 
     @MainActor public func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut] { [] }
 }
@@ -134,6 +135,6 @@ public struct MachineShortcut {
 }
 
 extension EnvironmentValues {
-    /// Sections other modules add to the machine screen being shown (Portainer's Docker card).
-    @Entry public var machineSections: [AnyView] = []
+    /// Tiles other modules add to the machine screen being shown (Portainer's Containers and Stacks).
+    @Entry public var machineTiles: [MachineTile] = []
 }

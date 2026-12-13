@@ -34,6 +34,8 @@ public struct MachineTile: Identifiable {
     }
 
     public static func arranged(_ tiles: [MachineTile]) -> [MachineTile] {
-        tiles
+        tiles.sorted { a, b in
+            a.order != b.order ? a.order < b.order : a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
+        }
     }
 }
