@@ -31,11 +31,13 @@ public struct PortainerMachines: MachineSource {
         if Task.isCancelled { throw .cancelled }
         return environments.map { environment in
             let answer = found[environment.id]
+            // Portainer can still call an environment up after its agent stopped answering.
+            let answered = environment.status != .up || answer?.containers != nil
             return MachineSummary(
                 id: MachineID(server: server.id, key: String(environment.id)),
                 name: environment.name,
                 host: environment.host,
-                status: environment.status,
+                status: answered ? environment.status : .unknown,
                 kindID: "portainer",
                 serverName: server.name,
                 role: .docker,

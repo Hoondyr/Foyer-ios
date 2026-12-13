@@ -153,7 +153,13 @@ public final class ContainerModel {
     }
 
     public func recreate(pullImage: Bool) async throws(APIError) {
-        let newID = try await client.recreate(env: env, id: id, pullImage: pullImage)
+        let newID: String
+        do throws(APIError) {
+            newID = try await client.recreate(env: env, id: id, pullImage: pullImage)
+        } catch {
+            await load()
+            throw error
+        }
         id = newID
         stats = nil
         rates = nil
@@ -161,12 +167,23 @@ public final class ContainerModel {
     }
 
     public func rename(to name: String) async throws(APIError) {
-        try await client.rename(env: env, id: id, to: name)
+        do throws(APIError) {
+            try await client.rename(env: env, id: id, to: name)
+        } catch {
+            await load()
+            throw error
+        }
         await load()
     }
 
+    /// On success the screen closes; on failure it reloads, so a container removed elsewhere shows as gone.
     public func remove(volumes: Bool) async throws(APIError) {
-        try await client.remove(env: env, id: id, volumes: volumes)
+        do throws(APIError) {
+            try await client.remove(env: env, id: id, volumes: volumes)
+        } catch {
+            await load()
+            throw error
+        }
     }
 }
 

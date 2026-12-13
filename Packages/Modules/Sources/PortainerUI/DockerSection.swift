@@ -34,8 +34,10 @@ struct DockerSection: View {
             .buttonStyle(.plain)
             if let docker = machine.docker {
                 DockerSummaryText(docker: docker)
-            } else if machine.status != .up {
-                Text("Portainer can't reach this environment.").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Label("Portainer can't reach this environment.", systemImage: "xmark.circle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
             }
         }
         .padding()
