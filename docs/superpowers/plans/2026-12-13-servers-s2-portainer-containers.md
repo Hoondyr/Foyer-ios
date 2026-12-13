@@ -1,6 +1,6 @@
 # Servers S2: Portainer containers — Implementation Plan
 
-**Status:** plan written 2026-12-13; built 2026-12-13 with the review fixes; test build sent, waiting for the person. Branch `feat/servers` (S1 merged into main 2026-12-13).
+**Status:** **done**, merged into main 2026-12-13 after two rounds of the person's feedback ("looks great, go ahead"). Branch `feat/servers` (S1 merged into main 2026-12-13).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -166,7 +166,7 @@
 - [ ] Update `docs/modules/adding-a-service.md` (machine roles, merging, `machineSection`, `machineShortcuts`), the spec's "Decisions made while building" (S2 calls), this plan's status, the roadmap; copy them to `/mnt/project-files/foyer/`.
 - [ ] Whole-branch review (superpowers:requesting-code-review) with this Review Focus; fix Critical and Important test-first; minors to `deferred-issues.md`.
 - [ ] Send the test build: add Portainer with an access token; Docker line on the nas card; Containers list, filter and search; each action incl. Recreate with pull; Rename; Remove; logs with follow; a stopped Portainer. Ask how they reach Portainer (HTTPS with a real certificate, or plain HTTP on 9000).
-- [ ] After approval: fast-forward main, mark S2 done.
+- [x] After approval: fast-forward main, mark S2 done.
 
 ## Feedback rounds
 - Round 1 (2026-12-13): container rows push once, log lines not red, no duplicate Containers row.

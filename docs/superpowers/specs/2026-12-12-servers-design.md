@@ -177,7 +177,7 @@ Not planned: an SFTP file browser (dropped by the person, 2026-12-12), port forw
 ## Delivery
 One branch, `feat/servers`, test builds in this order. Each gets its own plan in `docs/superpowers/plans/`.
 1. **S1: Servers tab and Beszel** (**done**, merged 2026-12-13). Sign-in kinds, the Servers hook, cards, machine screen with charts and the per-device detail screens.
-2. **S2: Portainer containers.** Containers list and screen, actions including Recreate, logs; Docker line on cards.
+2. **S2: Portainer containers** (**done**, merged 2026-12-13). Containers list and screen, actions including Recreate, logs; Docker line on cards.
 3. **S3: Portainer stacks.** Stack list, editor, redeploy, create, delete; Git pull and redeploy.
 4. **S4: Portainer images, volumes and networks, plus Updates.** Updates (the person asked, 2026-12-13): a list of containers whose image has a newer version, each with a link to see what changed and a Recreate with Pull Latest Image button. Portainer already works this out (`GET /api/docker/{env}/containers/{id}/image_status` gives `updated`, `outdated`, `skipped`, `processing` or `error`, comparing the local digest with the registry's). The link comes from the image's `org.opencontainers.image.source` label (its GitHub repo's releases page) and falls back to the registry page (Docker Hub tags, the GitHub package). It also puts an "Update available" mark on container rows and a count on the Docker card. Planned in S4 because it is about images; S4's plan settles the details.
 5. **S5: SSH terminal.** Keys, install command, host keys, the terminal, several sessions with the floating button, and the container console on the same terminal screen.
