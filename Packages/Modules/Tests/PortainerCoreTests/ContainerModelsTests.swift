@@ -110,6 +110,34 @@ import Testing
         LogLine(time: String(format: "2026-12-13T10:00:%02d.%09dZ", second, nanos), text: text)
     }
 
+    private func freshDefaults() -> UserDefaults {
+        let name = "logs-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    @Test func timestampsAreOnByDefault() {
+        let model = LogsModel(env: 1, id: "x", client: FakePortainer(), defaults: freshDefaults())
+        #expect(model.showTimestamps)
+        #expect(model.tail == .last(100))
+        #expect(!model.follow)
+    }
+
+    @Test func logOptionsAreRememberedForNextTime() {
+        let defaults = freshDefaults()
+        let first = LogsModel(env: 1, id: "x", client: FakePortainer(), defaults: defaults)
+        first.tail = .all
+        first.showTimestamps = false
+        first.follow = true
+        let next = LogsModel(env: 2, id: "y", client: FakePortainer(), defaults: defaults)
+        #expect(next.tail == .all)
+        #expect(!next.showTimestamps)
+        #expect(next.follow)
+        next.tail = .last(500)
+        #expect(LogsModel(env: 1, id: "x", client: FakePortainer(), defaults: defaults).tail == .last(500))
+    }
+
     @Test func pollAppendsOnlyNewerLines() async {
         let fake = FakePortainer()
         await fake.queueLogs([line(1, 0, "a"), line(2, 5, "b")])

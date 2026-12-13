@@ -7,7 +7,6 @@ import SwiftUI
 struct LogsScreen: View {
     let name: String
     @State private var model: LogsModel
-    @State private var follow = false
 
     init(env: Int, id: String, name: String, client: any PortainerServicing) {
         self.name = name
@@ -35,7 +34,7 @@ struct LogsScreen: View {
                     .textSelection(.enabled)
                 }
                 .onChange(of: model.visibleLines.count) {
-                    if follow, let last = model.visibleLines.indices.last { proxy.scrollTo(last, anchor: .bottom) }
+                    if model.follow, let last = model.visibleLines.indices.last { proxy.scrollTo(last, anchor: .bottom) }
                 }
                 .onAppear {
                     if let last = model.visibleLines.indices.last { proxy.scrollTo(last, anchor: .bottom) }
@@ -57,15 +56,15 @@ struct LogsScreen: View {
                     })) {
                         ForEach(Self.tails, id: \.title) { option in Text(option.title).tag(option.tail) }
                     }
-                    Toggle("Follow", systemImage: "arrow.down.to.line", isOn: $follow)
+                    Toggle("Follow", systemImage: "arrow.down.to.line", isOn: $model.follow)
                     Toggle("Timestamps", systemImage: "clock", isOn: $model.showTimestamps)
                 }
             }
         }
         .task { await model.load() }
-        .task(id: follow) {
+        .task(id: model.follow) {
             // New lines every two seconds while Follow is on; stops when the screen closes.
-            guard follow else { return }
+            guard model.follow else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(2))
                 guard !Task.isCancelled else { return }

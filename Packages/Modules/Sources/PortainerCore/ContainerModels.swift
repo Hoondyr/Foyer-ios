@@ -119,10 +119,11 @@ public final class ContainerModel {
     public let env: Int
     @ObservationIgnored private let client: any PortainerServicing
 
-    public init(env: Int, id: String, client: any PortainerServicing) {
+    public init(env: Int, id: String, client: any PortainerServicing, defaults: UserDefaults = .standard) {
         self.env = env
         self.id = id
         self.client = client
+        self.defaults = defaults
     }
 
     public func load() async {
@@ -195,16 +196,19 @@ public final class LogsModel {
     public private(set) var state: Loadable<Int> = .idle
     public var tail: LogTail = .last(100)
     public var showTimestamps = false
+    public var follow = false
     public var search = ""
+    @ObservationIgnored private let defaults: UserDefaults
 
     public let env: Int
     public let id: String
     @ObservationIgnored private let client: any PortainerServicing
 
-    public init(env: Int, id: String, client: any PortainerServicing) {
+    public init(env: Int, id: String, client: any PortainerServicing, defaults: UserDefaults = .standard) {
         self.env = env
         self.id = id
         self.client = client
+        self.defaults = defaults
     }
 
     /// Replaces the lines with the last `tail` of the log.

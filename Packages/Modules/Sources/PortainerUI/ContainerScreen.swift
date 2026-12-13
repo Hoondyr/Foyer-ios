@@ -160,11 +160,21 @@ struct ContainerScreen: View {
             }
             if let health = details.health {
                 LabeledContent("Health") {
-                    Label(health.rawValue.capitalized, systemImage: health == .unhealthy ? "xmark.circle.fill" : "checkmark.circle")
-                        .foregroundStyle(health == .unhealthy ? .red : .secondary)
+                    HStack(spacing: 6) {
+                        Image(systemName: health == .unhealthy ? "xmark.circle.fill" : "checkmark.circle")
+                        Text(health.rawValue.capitalized)
+                    }
+                    .foregroundStyle(health == .unhealthy ? .red : .secondary)
                 }
+                .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             }
-            LabeledContent("Image") { Text(details.image).textSelection(.enabled) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Image")
+                Text(details.image)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let stack = details.stack { LabeledContent("Stack", value: stack) }
             if let started = details.startedAt, details.state.isRunning {
                 LabeledContent("Started") { Text(started, format: .relative(presentation: .named)) }
