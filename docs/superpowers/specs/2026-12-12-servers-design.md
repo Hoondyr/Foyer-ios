@@ -241,6 +241,10 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **One machine, one screen** (the person, 2026-12-13: "that looks good"): with exactly one machine (every source answering), the Servers tab drops the Machines | Overview switch and shows one scrolling screen titled with the machine's name: the machine header and tiles first, then Overview's Quick Links, Services board and Warnings. Pull to refresh reloads all of it; the toolbar keeps Open in Beszel and adds + for a quick link. With two or more machines, or a source failing, the switch and the cards come back. Built on top of Overview once it is on main.
 - **Create Stack** checks the name first (lowercase letters, numbers, `-` and `_`, starting with a letter or number) and opens the new stack after deploying. Delete keeps volumes and asks first.
 
+### S4 planning, 2026-12-13
+- **Portainer CE has no image status.** The `image_status` route used for "update available" is Business Edition only (CE's web UI hides it behind `isBE`; checked in Portainer's source). So Foyer works out updates itself: Docker's `distribution/{image}/json` gives the registry's current digest for the tag, compared with the local image's `RepoDigests`. Images built locally show "Built locally"; private registries without saved credentials show "Couldn't check". Results are kept for 15 minutes per environment. Plan: `docs/superpowers/plans/2026-12-13-servers-s4-images-volumes-networks-updates.md`.
+- **Volumes and Networks get tiles too**, next to Images.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.
