@@ -49,6 +49,10 @@ public struct LidarrModule: ServiceModule {
         LidarrHistorySource(instance: instance, http: context.http, connections: context.connections)
     }
 
+    public func statusSource(for instance: ServiceInstance, context: ServiceContext) -> (any ServiceStatusSource)? {
+        ArrStatusSource(http: context.http, instance: instance, connections: context.connections, version: .v1)
+    }
+
     public func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String {
         try await LidarrClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey)).status().version
     }

@@ -74,6 +74,10 @@ public protocol ServiceModule {
     @MainActor func machineTiles(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineTile]
     /// Long-press entries on a machine card, such as Containers.
     @MainActor func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut]
+
+    /// Version, update and health warnings for the Overview's status board, or nil when the
+    /// kind can't tell (the row then shows reachability only).
+    func statusSource(for instance: ServiceInstance, context: ServiceContext) -> (any ServiceStatusSource)?
 }
 
 extension ServiceModule {
@@ -104,6 +108,8 @@ extension ServiceModule {
     @MainActor public func machineTiles(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineTile] { [] }
 
     @MainActor public func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut] { [] }
+
+    public func statusSource(for instance: ServiceInstance, context: ServiceContext) -> (any ServiceStatusSource)? { nil }
 }
 
 /// What a library tab reloads on: the chosen instance and the store's revision, so a new

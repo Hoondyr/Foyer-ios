@@ -33,7 +33,7 @@ struct RootView: View {
             }
             .badge(downloading)
             Tab("Servers", systemImage: "server.rack", value: "servers") {
-                ServersScreen()
+                ServersTab()
                     .environment(\.serversPopToRoot, serversReselects)
             }
             Tab("Settings", systemImage: "gearshape", value: "settings") {

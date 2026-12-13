@@ -24,6 +24,8 @@ public struct ServersScreen: View {
     @State private var path = NavigationPath()
     @AppStorage("servers.cardDisks") private var diskChoices = CardDiskChoices()
     @AppStorage("servers.machineLinks") private var machineLinks = MachineLinks()
+    @Environment(\.serversSection) private var serversSection
+    @State private var overviewRefresher = OverviewRefresher()
 
     public init() {}
 
@@ -58,10 +60,16 @@ public struct ServersScreen: View {
                 "No Servers", systemImage: "server.rack",
                 description: Text("Add Beszel, Portainer or an SSH host in Settings.")
             )
+            .serversSwitchInset()
         } else if let only = onlyMachine {
-            // One machine: its screen straight away, no card (the person, 2026-12-13).
+            // One machine, one screen (the person, 2026-12-13): its tiles, then Overview's
+            // links, status and warnings, with no Machines | Overview switch.
             machineScreen(only)
+                .environment(\.machineFooter, MachineFooter(content: AnyView(OverviewSections(refresher: overviewRefresher))) {
+                    await overviewRefresher.refresh()
+                })
                 .id(only.id)
+                .onAppear { serversSection?.wrappedValue = ServersSection.machines.rawValue }
         } else {
             ScrollView {
                 LazyVStack(spacing: 12) {
@@ -93,6 +101,7 @@ public struct ServersScreen: View {
                 .padding(.bottom, 24)
             }
             .refreshable { await model.load() }
+            .serversSwitchInset()
         }
     }
 

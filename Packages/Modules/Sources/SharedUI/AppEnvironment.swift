@@ -15,6 +15,8 @@ public final class AppEnvironment {
     /// The URL each instance with a fallback is using right now.
     public private(set) var activeRoutes: [UUID: URL] = [:]
     private var failover: FailoverConnectionProvider?
+    /// Times the Overview's reachability checks.
+    public var prober: any URLProber = HTTPProber()
     private var networkWatcher: NetworkWatcher?
 
     public init(registry: ServiceRegistry, instances: InstanceStore, context: ServiceContext) {
@@ -84,6 +86,15 @@ public final class AppEnvironment {
     public func machineSources() -> [(instance: ServiceInstance, source: any MachineSource)] {
         enabledInstances().compactMap { instance in
             registry.module(for: instance.kindID)?.machineSource(for: instance, context: context).map { (instance: instance, source: $0) }
+        }
+    }
+
+    /// Every enabled server, with its kind's reachability check and status source, for the Overview.
+    public func overviewServers() -> [OverviewServer] {
+        enabledInstances().map { instance in
+            let module = registry.module(for: instance.kindID)
+            return OverviewServer(instance: instance, probe: module?.kind.probe ?? .arrPing(),
+                                  status: module?.statusSource(for: instance, context: context))
         }
     }
 

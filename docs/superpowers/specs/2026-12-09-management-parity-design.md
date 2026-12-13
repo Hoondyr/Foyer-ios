@@ -232,6 +232,7 @@ Each phase gets its own plan and merges to main when its CI is green, so the per
 
 15. **Undo** (the person, 2026-12-12, from the brainstorm): after Lidarr and Bazarr, a short Undo banner after reversible changes (monitor toggles, profile changes, mass edits) that restores the previous values. Deletes keep their confirmation and have no undo.
 16. **Add from a link via share sheet** (the person, 2026-12-12): much later. A real share extension is fine even though it uses an extra App ID on AltStore.
+17. **Overview in the Servers tab** (the person, 2026-12-13): a Machines | Overview switch; Overview has Quick Links (bookmark tiles with site icons, mainly for indexers), a service status board and *arr health warnings that open the page where each is fixed. Spec `docs/superpowers/specs/2026-12-13-overview-design.md`, plan `docs/superpowers/plans/2026-12-13-overview.md`, built on `feat/overview` in its own thread, alongside the Servers work. Design approved 2026-12-13. **Done**: merged into main on 2026-12-13 after the person tested it ("overview looks good").
 Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issues.md`, each labelled "Fix" or "Not worth fixing". New minors from each phase's final review are added there.
 
 ## Constraints
@@ -417,3 +418,4 @@ These record what was actually built or agreed after the design above. Where the
 - With one machine, the Servers tab is one screen: the machine and its tiles, then Overview (Quick Links, Services, Warnings), with no switch (the person, 2026-12-13).
 - The Servers machine screen becomes a tile grid (Charts, Containers, Stacks, Images, Updates, Terminal, Tools, Snippets, Media), each tile its own screen, shown only when the machine has it (the person picked it, 2026-12-13). Built from S3 on; see the Servers spec's "Decisions made while building".
 
+- **Overview** (the person, 2026-12-13): Quick Links live in the Servers tab behind a Machines | Overview switch, with the service status board and health warnings ("yea add 1 and 2 aswell"). Health warnings open the exact *arr web UI page where they are fixed. Links open in Safari; icons come straight from each site, never a third-party icon service. Up/down dots on links and disk space are not now; Wake-on-LAN is dropped (needs an entitlement sideloaded apps can't get). See `docs/superpowers/specs/2026-12-13-overview-design.md`.

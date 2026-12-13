@@ -12,6 +12,7 @@ struct MachineScreen: View {
     @State private var model: MachineDetailModel
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.machineTiles) private var joinedTiles
+    @Environment(\.machineFooter) private var footer
     @Environment(\.openURL) private var openURL
 
     init(machine: MachineSummary, instance: ServiceInstance, client: any BeszelServicing) {
@@ -26,6 +27,7 @@ struct MachineScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 MachineTileGrid(tiles: tiles)
+                footer?.content
             }
             .padding(.horizontal)
             .padding(.bottom, 24)
@@ -40,7 +42,10 @@ struct MachineScreen: View {
             }
         }
         .task { await model.load() }
-        .refreshable { await model.load() }
+        .refreshable {
+            await model.load()
+            await footer?.refresh()
+        }
     }
 
     private var tiles: [MachineTile] {

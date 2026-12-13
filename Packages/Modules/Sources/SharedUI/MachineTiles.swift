@@ -39,3 +39,19 @@ public struct MachineTile: Identifiable {
         }
     }
 }
+
+/// What the Servers tab puts under a machine screen's tiles when there is only one machine:
+/// Overview's sections, and how to reload them with the rest on pull to refresh.
+public struct MachineFooter {
+    public let content: AnyView
+    public let refresh: @MainActor () async -> Void
+
+    public init(content: AnyView, refresh: @escaping @MainActor () async -> Void) {
+        self.content = content
+        self.refresh = refresh
+    }
+}
+
+extension EnvironmentValues {
+    @Entry public var machineFooter: MachineFooter?
+}

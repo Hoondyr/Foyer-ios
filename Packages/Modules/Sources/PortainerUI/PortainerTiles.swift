@@ -35,6 +35,7 @@ struct PortainerMachineScreen: View {
     let instance: ServiceInstance
     let client: any PortainerServicing
     let webBase: URL?
+    @Environment(\.machineFooter) private var footer
 
     var body: some View {
         ScrollView {
@@ -45,10 +46,12 @@ struct PortainerMachineScreen: View {
                         .foregroundStyle(.secondary)
                 }
                 MachineTileGrid(tiles: PortainerTiles.tiles(machine: machine, instance: instance, client: client, webBase: webBase))
+                footer?.content
             }
             .padding(.horizontal)
             .padding(.bottom, 24)
         }
+        .refreshable { await footer?.refresh() }
         .navigationTitle(machine.name)
     }
 }
