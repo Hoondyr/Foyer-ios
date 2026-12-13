@@ -121,6 +121,8 @@ struct DisksDetailScreen: View {
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                         }
+                        // The PASSED label would otherwise set where the row line starts.
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
                 }
             }
