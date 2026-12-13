@@ -27,7 +27,7 @@ extension URLProber {
 public struct HTTPProber: URLProber {
     private let session: URLSession
 
-    public init(session: URLSession = .shared) {
+    public init(session: URLSession = .foyer) {
         self.session = session
     }
 
@@ -82,6 +82,8 @@ extension HTTPProber {
             struct Health: Decodable { let code: Int }
             guard let health = try? JSONDecoder().decode(Health.self, from: data) else { return false }
             return health.code == 200
+        case .version:
+            return false
         }
     }
 }

@@ -36,6 +36,12 @@ import TestSupport
         #expect(await !prober.answers(base, rule: rule, timeout: .seconds(2)))
     }
 
+    @Test func versionAcceptsPortainerStatus() {
+        #expect(HTTPProber.accepts(Data(#"{"Version":"2.27.0","InstanceID":"x"}"#.utf8), .version))
+        #expect(!HTTPProber.accepts(Data(#"{"Version":""}"#.utf8), .version))
+        #expect(!HTTPProber.accepts(Data(#"{"status":"OK"}"#.utf8), .version))
+    }
+
     @Test func healthCheckExplainsWrongReply() async {
         let rule = ProbeRule(path: "api/health", expect: .healthCode200)
         StubURLProtocol.route(host: host, ["GET /beszel/api/health": .json(Data("<html>Log in</html>".utf8))])

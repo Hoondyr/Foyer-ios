@@ -46,11 +46,20 @@ public struct MachineSummary: Identifiable, Hashable, Sendable {
     public var lastSeen: Date?
     public var kindID: String
     public var serverName: String
+    /// What the source knows about: system metrics (Beszel) or Docker (Portainer).
+    public var role: MachineRole
+    /// Container counts when Docker runs here (Portainer).
+    public var docker: DockerSummary?
+    /// The Docker host's own name (`docker info`), for matching with Beszel.
+    public var dockerName: String?
+    /// Machines from other sources shown on this card (a Portainer environment).
+    public var joined: [MachineSummary]
 
     public init(
         id: MachineID, name: String, host: String? = nil, status: MachineStatus,
         cpu: Double? = nil, memory: Double? = nil, disk: Double? = nil, disks: [DiskUsage] = [], temperature: Double? = nil,
-        uptime: TimeInterval? = nil, lastSeen: Date? = nil, kindID: String, serverName: String
+        uptime: TimeInterval? = nil, lastSeen: Date? = nil, kindID: String, serverName: String,
+        role: MachineRole = .metrics, docker: DockerSummary? = nil, dockerName: String? = nil, joined: [MachineSummary] = []
     ) {
         self.id = id
         self.name = name
@@ -65,7 +74,36 @@ public struct MachineSummary: Identifiable, Hashable, Sendable {
         self.lastSeen = lastSeen
         self.kindID = kindID
         self.serverName = serverName
+        self.role = role
+        self.docker = docker
+        self.dockerName = dockerName
+        self.joined = joined
     }
+}
+
+/// What a machine source knows about a machine.
+public enum MachineRole: String, Hashable, Sendable {
+    case metrics, docker
+}
+
+/// Container counts for a card's Docker line.
+public struct DockerSummary: Hashable, Sendable {
+    public var running: Int
+    public var stopped: Int
+    /// Running with a failing health check.
+    public var unhealthy: Int
+    /// Exited with a non-zero code.
+    public var failed: Int
+
+    public init(running: Int, stopped: Int, unhealthy: Int = 0, failed: Int = 0) {
+        self.running = running
+        self.stopped = stopped
+        self.unhealthy = unhealthy
+        self.failed = failed
+    }
+
+    /// Shown in red with an X.
+    public var isTroubled: Bool { unhealthy > 0 || failed > 0 }
 }
 
 /// One disk's fill level on a card.

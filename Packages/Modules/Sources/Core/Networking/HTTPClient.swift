@@ -8,7 +8,7 @@ public struct HTTPClient: Sendable {
     private let session: URLSession
     private let timeout: TimeInterval
 
-    public init(session: URLSession = .shared, timeout: TimeInterval = 15) {
+    public init(session: URLSession = .foyer, timeout: TimeInterval = 15) {
         self.session = session
         self.timeout = timeout
     }

@@ -1,0 +1,50 @@
+import Core
+import Foundation
+import Testing
+@testable import PortainerCore
+
+@Suite struct PortainerMachinesTests {
+    let server = ServerTag(id: UUID(), name: "Portainer")
+
+    @Test func environmentsBecomeDockerMachines() async throws {
+        let fake = FakePortainer()
+        await fake.set(environments: [PortainerEnvironment(id: 1, name: "local", url: "unix:///var/run/docker.sock")])
+        await fake.set(containers: [
+            DockerContainer(id: "a", name: "a", state: .running, status: "Up 3 days (healthy)"),
+            DockerContainer(id: "b", name: "b", state: .running, status: "Up 3 days (unhealthy)"),
+            DockerContainer(id: "c", name: "c", state: .exited, status: "Exited (1) 2 hours ago"),
+            DockerContainer(id: "d", name: "d", state: .exited, status: "Exited (0) 3 days ago"),
+        ], env: 1)
+        await fake.set(dockerName: "mediaserver", env: 1)
+        let machines = try await PortainerMachines(server: server, client: fake).machines()
+        let local = try #require(machines.first)
+        #expect(local.id == MachineID(server: server.id, key: "1"))
+        #expect(local.role == .docker)
+        #expect(local.kindID == "portainer")
+        #expect(local.dockerName == "mediaserver")
+        #expect(local.host == nil)
+        #expect(local.docker == DockerSummary(running: 2, stopped: 2, unhealthy: 1, failed: 1))
+        #expect(local.docker?.isTroubled == true)
+    }
+
+    @Test func downEnvironmentHasNoCounts() async throws {
+        let fake = FakePortainer()
+        await fake.set(environments: [PortainerEnvironment(id: 3, name: "pi", url: "tcp://192.168.0.50:9001", status: .down)])
+        let pi = try #require(try await PortainerMachines(server: server, client: fake).machines().first)
+        #expect(pi.status == .down)
+        #expect(pi.docker == nil)
+        #expect(pi.host == "192.168.0.50")
+        #expect(await fake.count("containers") == 0)
+    }
+
+    @Test func oneEnvironmentFailingStillListsOthers() async throws {
+        let fake = FakePortainer()
+        await fake.set(environments: [PortainerEnvironment(id: 1, name: "a"), PortainerEnvironment(id: 2, name: "b")])
+        await fake.set(containers: [DockerContainer(id: "x", name: "x", state: .running)], env: 1)
+        await fake.fail(env: 2)
+        let machines = try await PortainerMachines(server: server, client: fake).machines()
+        #expect(machines.map(\.name) == ["a", "b"])
+        #expect(machines[0].docker?.running == 1)
+        #expect(machines[1].docker == nil)
+    }
+}

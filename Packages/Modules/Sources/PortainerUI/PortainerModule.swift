@@ -1,0 +1,64 @@
+import Core
+import Foundation
+import PortainerCore
+import SharedUI
+import SwiftUI
+
+/// Registers Portainer: Docker environments for the Servers tab, and their containers.
+/// Signs in with a Portainer access token.
+public struct PortainerModule: ServiceModule {
+    public static let kind = ServiceKind(
+        id: "portainer", displayName: "Portainer", systemImage: "shippingbox", defaultPort: 9443,
+        webLinks: webLinks, signIn: .apiKey,
+        probe: ProbeRule(path: "api/system/status", expect: .version),
+        machineLink: "#!/{id}/docker/containers"
+    )
+
+    static let webLinks: [WebLink] = [
+        WebLink(title: "Stacks", path: "#!/home", systemImage: "square.stack.3d.up"),
+        WebLink(title: "Environments", path: "#!/endpoints", systemImage: "server.rack"),
+        WebLink(title: "Settings", path: "#!/settings", systemImage: "gearshape"),
+    ]
+
+    public init() {}
+
+    public var kind: ServiceKind { Self.kind }
+
+    public func librarySection(for instances: [ServiceInstance], context: ServiceContext) -> LibrarySection? { nil }
+    public func calendarSource(for instance: ServiceInstance, context: ServiceContext) -> (any CalendarSource)? { nil }
+    public func activitySource(for instance: ServiceInstance, context: ServiceContext) -> (any ActivitySource)? { nil }
+
+    public func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String {
+        let client = PortainerClient(http: context.http, connection: Connection(baseURL: baseURL, apiKey: apiKey))
+        let version = try await client.version()
+        // The status page is public; listing environments proves the token works.
+        _ = try await client.environments()
+        return "Portainer \(version)"
+    }
+
+    public func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)? {
+        PortainerMachines(server: ServerTag(id: instance.id, name: instance.name), client: LazyPortainerClient(instance: instance, context: context))
+    }
+}
+
+/// Resolves the connection (main or fallback URL, saved token) on every call.
+struct LazyPortainerClient: PortainerServicing {
+    let instance: ServiceInstance
+    let context: ServiceContext
+
+    private func client() async throws(APIError) -> PortainerClient {
+        PortainerClient(http: context.http, connection: try await context.connections.connection(for: instance))
+    }
+
+    func environments() async throws(APIError) -> [PortainerEnvironment] { try await client().environments() }
+    func dockerInfoName(env: Int) async throws(APIError) -> String? { try await client().dockerInfoName(env: env) }
+    func containers(env: Int) async throws(APIError) -> [DockerContainer] { try await client().containers(env: env) }
+    func inspect(env: Int, id: String) async throws(APIError) -> ContainerDetails { try await client().inspect(env: env, id: id) }
+    func perform(_ action: ContainerAction, env: Int, id: String) async throws(APIError) { try await client().perform(action, env: env, id: id) }
+    func recreate(env: Int, id: String, pullImage: Bool) async throws(APIError) -> String { try await client().recreate(env: env, id: id, pullImage: pullImage) }
+    func rename(env: Int, id: String, to name: String) async throws(APIError) { try await client().rename(env: env, id: id, to: name) }
+    func remove(env: Int, id: String, volumes: Bool) async throws(APIError) { try await client().remove(env: env, id: id, volumes: volumes) }
+    func logs(env: Int, id: String, tail: LogTail, since: String?) async throws(APIError) -> [LogLine] { try await client().logs(env: env, id: id, tail: tail, since: since) }
+    func stats(env: Int, id: String) async throws(APIError) -> StatsSample { try await client().stats(env: env, id: id) }
+    func version() async throws(APIError) -> String { try await client().version() }
+}

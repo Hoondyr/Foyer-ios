@@ -12,6 +12,8 @@ public enum APIError: Error, Hashable, Sendable {
     case decoding(String)
     case encoding(String)
     case cancelled
+    /// The server's certificate isn't trusted; `host` is its "host:port" key for pinning.
+    case untrustedCertificate(host: String)
 
     public var userMessage: String {
         switch self {
@@ -25,6 +27,7 @@ public enum APIError: Error, Hashable, Sendable {
         case .decoding: "Unexpected response from the server"
         case .encoding: "Couldn't prepare the request"
         case .cancelled: "Cancelled"
+        case .untrustedCertificate: "This server's certificate isn't trusted"
         }
     }
 
