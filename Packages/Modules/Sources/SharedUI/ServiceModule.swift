@@ -68,6 +68,11 @@ public protocol ServiceModule {
     func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)?
     /// The screen a machine's card opens.
     @MainActor func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView?
+    /// A section this module adds to another module's machine screen, for a machine of its own
+    /// joined to that card (Portainer's Docker card on a Beszel machine).
+    @MainActor func machineSection(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView?
+    /// Long-press entries on a machine card, such as Containers.
+    @MainActor func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut]
 }
 
 extension ServiceModule {
@@ -94,6 +99,10 @@ extension ServiceModule {
     public func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)? { nil }
 
     @MainActor public func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
+
+    @MainActor public func machineSection(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
+
+    @MainActor public func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut] { [] }
 }
 
 /// What a library tab reloads on: the chosen instance and the store's revision, so a new
@@ -109,4 +118,22 @@ public struct InstanceLoadKey: Hashable {
         self.revision = revision
         self.route = route
     }
+}
+
+/// A long-press entry on a machine card that opens a screen.
+public struct MachineShortcut {
+    public let title: String
+    public let systemImage: String
+    public let destination: AnyView
+
+    public init(title: String, systemImage: String, destination: AnyView) {
+        self.title = title
+        self.systemImage = systemImage
+        self.destination = destination
+    }
+}
+
+extension EnvironmentValues {
+    /// Sections other modules add to the machine screen being shown (Portainer's Docker card).
+    @Entry public var machineSections: [AnyView] = []
 }

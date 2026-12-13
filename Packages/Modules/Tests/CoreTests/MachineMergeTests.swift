@@ -95,7 +95,7 @@ import Testing
         links.link(nil, to: pi.id)
         let restored = try #require(MachineLinks(rawValue: links.rawValue))
         #expect(restored.linked(for: nas.id) == .docker(MachineID(server: portainer, key: "7")))
-        #expect(restored.linked(for: pi.id) == .none)
+        #expect(restored.linked(for: pi.id) == .unlinked)
     }
 
     @Test func dockerOnlyMachineKeepsItsCard() {

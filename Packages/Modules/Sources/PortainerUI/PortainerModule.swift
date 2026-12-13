@@ -39,6 +39,22 @@ public struct PortainerModule: ServiceModule {
     public func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)? {
         PortainerMachines(server: ServerTag(id: instance.id, name: instance.name), client: LazyPortainerClient(instance: instance, context: context))
     }
+
+    @MainActor public func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? {
+        AnyView(PortainerMachineScreen(machine: machine, instance: instance, client: LazyPortainerClient(instance: instance, context: context), webBase: instance.baseURL))
+    }
+
+    @MainActor public func machineSection(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? {
+        AnyView(DockerSection(machine: machine, instance: instance, client: LazyPortainerClient(instance: instance, context: context), webBase: instance.baseURL))
+    }
+
+    @MainActor public func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut] {
+        guard machine.status == .up else { return [] }
+        let containers = PortainerScreens.containers(
+            machine: machine, instance: instance, client: LazyPortainerClient(instance: instance, context: context), webBase: instance.baseURL
+        )
+        return [MachineShortcut(title: "Containers", systemImage: "shippingbox", destination: AnyView(containers))]
+    }
 }
 
 /// Resolves the connection (main or fallback URL, saved token) on every call.

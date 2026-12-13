@@ -1,0 +1,129 @@
+import Core
+import PortainerCore
+import SharedUI
+import SwiftUI
+
+/// Where a container row leads.
+struct ContainerRoute: Hashable {
+    let id: String
+    let name: String
+}
+
+/// One environment's containers, grouped by stack, with a filter, search and actions.
+struct ContainersScreen: View {
+    let title: String
+    let env: Int
+    /// The machine's address, for opening published ports.
+    let host: String?
+    let client: any PortainerServicing
+    let webBase: URL?
+
+    @Environment(FeedbackCenter.self) private var feedback
+    @State private var model: ContainersModel
+    @State private var pending: PendingAction?
+
+    init(title: String, env: Int, host: String?, client: any PortainerServicing, webBase: URL?) {
+        self.title = title
+        self.env = env
+        self.host = host
+        self.client = client
+        self.webBase = webBase
+        _model = State(initialValue: ContainersModel(env: env, client: client))
+    }
+
+    var body: some View {
+        LoadableView(model.containers, isEmpty: { $0.isEmpty }, emptyTitle: "No Containers", emptySystemImage: "shippingbox") {
+            await model.load()
+        } content: { _ in
+            List {
+                Section {
+                    Picker("Show", selection: $model.filter) {
+                        ForEach(ContainerFilter.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
+                }
+                if model.groups.isEmpty {
+                    ContentUnavailableView.search(text: model.search)
+                }
+                ForEach(model.groups) { group in
+                    Section(group.title) {
+                        ForEach(group.containers) { container in
+                            NavigationLink(value: ContainerRoute(id: container.id, name: container.name)) {
+                                ContainerRow(container: container)
+                            }
+                            .contextMenu {
+                                ContainerActionButtons(container: container) { action in
+                                    Task { await run(action, on: container) }
+                                } ask: { pending = $0 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(title)
+        .searchable(text: $model.search, prompt: "Name, image or stack")
+        .navigationDestination(for: ContainerRoute.self) { route in
+            ContainerScreen(env: env, id: route.id, name: route.name, host: host, client: client, webBase: webBase) {
+                await model.load()
+            }
+        }
+        .modifier(ContainerActionDialogs(pending: $pending) { container, pull in
+            await feedback.run("Recreating \(container.name)", success: "Recreated \(container.name)") { () async throws(APIError) in
+                try await model.recreate(container, pullImage: pull)
+            }
+        } rename: { container, name in
+            await feedback.run("Renaming \(container.name)", success: "Renamed to \(name)") { () async throws(APIError) in
+                try await model.rename(container, to: name)
+            }
+        } remove: { container, volumes in
+            await feedback.run("Removing \(container.name)", success: "Removed \(container.name)") { () async throws(APIError) in
+                try await model.remove(container, volumes: volumes)
+            }
+        } kill: { container in
+            await run(.kill, on: container)
+        })
+        .task { await model.load() }
+        .refreshable { await model.load() }
+    }
+
+    private func run(_ action: ContainerAction, on container: DockerContainer) async {
+        await feedback.run("\(action.working) \(container.name)", success: "\(action.done) \(container.name)") { () async throws(APIError) in
+            try await model.perform(action, on: container)
+        }
+    }
+}
+
+/// Name, image and state; the stack is the section it sits in.
+struct ContainerRow: View {
+    let container: DockerContainer
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(container.state.tint)
+                .frame(width: 9, height: 9)
+                .accessibilityLabel(container.state.title)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(container.name).font(.body)
+                    if container.health == .unhealthy || container.failed {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.red)
+                            .accessibilityLabel(container.failed ? "Failed" : "Unhealthy")
+                    }
+                }
+                Text(container.image)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Text(container.status)
+                    .font(.caption)
+                    .foregroundStyle(container.failed || container.health == .unhealthy ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
+                    .lineLimit(1)
+            }
+        }
+    }
+}

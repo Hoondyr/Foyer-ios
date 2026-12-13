@@ -10,6 +10,7 @@ struct MachineScreen: View {
     @State private var model: MachineDetailModel
     @AppStorage("beszel.chartRange") private var savedRange = ChartRange.hour.rawValue
     @Environment(AppEnvironment.self) private var environment
+    @Environment(\.machineSections) private var machineSections
     @Environment(\.openURL) private var openURL
 
     init(machine: MachineSummary, instance: ServiceInstance, client: any BeszelServicing) {
@@ -66,6 +67,10 @@ struct MachineScreen: View {
                     NavigationLink { GPUDetailScreen(model: model) } label: {
                         MetricChart(title: "GPU", points: ChartSeries.gpu(records), unit: .percent, maxPercent: true)
                     }
+                }
+                // Portainer's Docker card when an environment is joined to this machine.
+                ForEach(machineSections.indices, id: \.self) { index in
+                    machineSections[index]
                 }
                 detailsSection(parts)
                 alertsSection

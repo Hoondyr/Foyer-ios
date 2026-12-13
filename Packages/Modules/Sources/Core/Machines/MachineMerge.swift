@@ -6,7 +6,7 @@ public struct MachineLinks: RawRepresentable, Hashable, Sendable {
     public enum Link: Hashable, Sendable {
         case automatic
         /// The person chose None: no Docker machine joins this card.
-        case none
+        case unlinked
         case docker(MachineID)
     }
 

@@ -412,16 +412,16 @@ public struct InstanceEditor: View {
             async let away = prober.check(fallbackURL, rule: rule, timeout: .seconds(8))
             let (homeResult, awayResult) = await (home, away)
             switchCheck = ["Address: \(homeResult.detail)", "Fallback: \(awayResult.detail)"]
-            let (home, homeHost) = await Self.check(url, key: key, module: module, context: environment.context)
-            let (away, awayHost) = await Self.check(fallbackURL, key: key, module: module, context: environment.context)
-            test = home
-            fallbackTest = away
+            let (homeTest, homeHost) = await Self.check(url, key: key, module: module, context: environment.context)
+            let (awayTest, awayHost) = await Self.check(fallbackURL, key: key, module: module, context: environment.context)
+            test = homeTest
+            fallbackTest = awayTest
             untrustedHosts = [homeHost, awayHost].compactMap(\.self)
         } else {
             switchCheck = []
             fallbackTest = .idle
-            let (home, homeHost) = await Self.check(url, key: key, module: module, context: environment.context)
-            test = home
+            let (homeTest, homeHost) = await Self.check(url, key: key, module: module, context: environment.context)
+            test = homeTest
             untrustedHosts = [homeHost].compactMap(\.self)
         }
     }
