@@ -113,14 +113,14 @@ public struct SiteIconFetcher: Sendable {
     public func fetch(_ page: URL) async -> SiteIconResult {
         var html = ""
         var base = page
-        if let (data, response) = await get(page), let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
+        if case let (data, response)? = await get(page), let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) {
             html = String(decoding: data.prefix(512 * 1024), as: UTF8.self)
             base = http.url ?? page
         }
         let title = SiteIcons.title(html: html)
         for candidate in SiteIcons.candidates(html: html, page: base).prefix(Self.maxAttempts) {
             if Task.isCancelled { break }
-            guard let (data, response) = await get(candidate),
+            guard case let (data, response)? = await get(candidate),
                   let http = response as? HTTPURLResponse, http.statusCode == 200,
                   (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased().hasPrefix("image/"),
                   !data.isEmpty
