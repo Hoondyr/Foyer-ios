@@ -119,11 +119,10 @@ public final class ContainerModel {
     public let env: Int
     @ObservationIgnored private let client: any PortainerServicing
 
-    public init(env: Int, id: String, client: any PortainerServicing, defaults: UserDefaults = .standard) {
+    public init(env: Int, id: String, client: any PortainerServicing) {
         self.env = env
         self.id = id
         self.client = client
-        self.defaults = defaults
     }
 
     public func load() async {
