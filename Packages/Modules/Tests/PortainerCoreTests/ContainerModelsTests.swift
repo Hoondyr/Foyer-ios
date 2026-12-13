@@ -78,6 +78,18 @@ import Testing
         #expect(await fake.count("inspect new9") == 1)
     }
 
+    @Test func failedRenameRecreateOrRemoveReloadsTheScreen() async {
+        let fake = FakePortainer()
+        await fake.failActions(.notFound)
+        let model = ContainerModel(env: 1, id: "gone", client: fake)
+        await #expect(throws: APIError.notFound) { try await model.rename(to: "x") }
+        await #expect(throws: APIError.notFound) { try await model.recreate(pullImage: true) }
+        await #expect(throws: APIError.notFound) { try await model.remove(volumes: false) }
+        #expect(await fake.count("inspect gone") == 3)
+        let showsGone = if case .failed(.notFound, _) = model.details { true } else { false }
+        #expect(showsGone)
+    }
+
     @Test func networkRatesFromTwoReadings() async {
         let fake = FakePortainer()
         let start = Date(timeIntervalSince1970: 1000)

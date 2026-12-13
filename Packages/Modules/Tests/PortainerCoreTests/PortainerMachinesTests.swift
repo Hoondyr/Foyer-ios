@@ -46,5 +46,7 @@ import Testing
         #expect(machines.map(\.name) == ["a", "b"])
         #expect(machines.first?.docker?.running == 1)
         #expect(machines.count == 2 && machines.last?.docker == nil)
+        // Portainer still says "up", but its containers didn't answer: not shown as up.
+        #expect(machines.last?.status == .unknown)
     }
 }
