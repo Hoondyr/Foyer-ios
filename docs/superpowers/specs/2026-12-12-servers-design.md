@@ -266,6 +266,9 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - The machine header adds the temperature Beszel reports ("· 52°C").
 - CPU and RAM look a little behind because Beszel's agent reports about once a minute (an average over that minute); Foyer already reloads every 30 seconds. Live numbers come with SSH (S6's Processes tool).
 
+### After S4, 2026-12-14 (the person: "server looks good"; S4 merged into main)
+- **The Updates tile always has a count** (the person: remembered or checked before Updates is opened, whichever makes more sense). Both: the last result is saved on the phone (per Portainer server and environment), so the tile shows "N updates" right away, even after the app restarts; and when the machine screen shows a result older than an hour, or none, Foyer checks again in the background (the same check as the Updates screen: one registry question per image, four at a time, using Registry Sign-ins). Built alongside S5.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.
