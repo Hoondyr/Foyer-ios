@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 /// Whether a container's image has a newer version on its registry.
-public enum ImageUpdateStatus: Hashable, Sendable {
+public enum ImageUpdateStatus: String, Hashable, Sendable, Codable {
     case upToDate, updateAvailable, builtLocally, couldNotCheck
 }
 
@@ -103,26 +103,47 @@ public enum UpdateLink {
     }
 }
 
-/// Update results kept in memory for 15 minutes per environment, so the machine screen's
-/// Updates tile can show a count without asking every registry each time. Observable, so
+/// Update results per environment, saved so the machine screen's Updates tile always has a
+/// count, even after the app restarts. The Updates screen reuses a result for 15 minutes; the
+/// tile asks for a background check once the saved result is an hour old. Observable, so
 /// container rows and the tile pick up a new check without being rebuilt.
 @MainActor
 @Observable
 public final class ImageUpdateCache {
-    public static let shared = ImageUpdateCache()
+    public static let shared = ImageUpdateCache(defaults: .standard)
+    /// How long the Updates screen reuses a result.
     public static let lifetime: TimeInterval = 15 * 60
+    /// How old a saved result gets before the tile checks again in the background.
+    public static let backgroundAge: TimeInterval = 60 * 60
+    static let defaultsKey = "portainer.imageUpdates"
 
     private struct Key: Hashable { let server: UUID; let env: Int }
+    private struct Saved: Codable { let server: UUID; let env: Int; let date: Date; let statuses: [String: ImageUpdateStatus] }
     private var entries: [Key: (date: Date, statuses: [String: ImageUpdateStatus])] = [:]
+    @ObservationIgnored private let defaults: UserDefaults?
+    /// Background checks running or tried recently, so a failing registry isn't asked on every reload.
+    @ObservationIgnored private var running: Set<Key> = []
+    @ObservationIgnored private var attempted: [Key: Date] = [:]
 
-    public init() {}
-
-    public func results(server: UUID, env: Int, now: Date = .now) -> (date: Date, statuses: [String: ImageUpdateStatus])? {
-        guard let entry = entries[Key(server: server, env: env)], now.timeIntervalSince(entry.date) < Self.lifetime else { return nil }
-        return entry
+    /// With no `defaults`, results stay in memory only.
+    public init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+        // RED stub: nothing loaded yet.
+    }
     }
 
-    /// Whether the last fresh check found an update for this container.
+    /// The last saved result, however old.
+    public func results(server: UUID, env: Int) -> (date: Date, statuses: [String: ImageUpdateStatus])? {
+        entries[Key(server: server, env: env)]
+    }
+
+    /// Whether the saved result is younger than `maxAge`.
+    public func isFresh(server: UUID, env: Int, maxAge: TimeInterval = lifetime, now: Date = .now) -> Bool {
+        guard let entry = entries[Key(server: server, env: env)] else { return false }
+        return now.timeIntervalSince(entry.date) < Self.lifetime // RED stub
+    }
+
+    /// Whether the last check found an update for this container.
     public func hasUpdate(server: UUID?, env: Int, container: String) -> Bool {
         guard let server else { return false }
         return results(server: server, env: env)?.statuses[container] == .updateAvailable
@@ -130,6 +151,16 @@ public final class ImageUpdateCache {
 
     public func store(_ statuses: [String: ImageUpdateStatus], server: UUID, env: Int, at date: Date = .now) {
         entries[Key(server: server, env: env)] = (date, statuses)
+        guard let defaults else { return }
+        let saved = entries.map { Saved(server: $0.key.server, env: $0.key.env, date: $0.value.date, statuses: $0.value.statuses) }
+        if let data = try? JSONEncoder().encode(saved) { defaults.set(data, forKey: Self.defaultsKey) }
+    }
+
+    /// Checks in the background when the saved result is an hour old or missing: one check at a
+    /// time per environment, and not again within 15 minutes of a try that failed.
+    public func refreshIfDue(server: UUID, env: Int, client: any PortainerServicing,
+                             credentials: @escaping @MainActor () -> [RegistryCredential]) async {
+        // RED stub
     }
 }
 
@@ -181,7 +212,7 @@ public final class UpdatesModel {
             let containers = try await client.containers(env: env)
             let configured = await configuredNames(containers)
             let statuses: [String: ImageUpdateStatus]
-            if !force, let cached = cache.results(server: server, env: env),
+            if !force, cache.isFresh(server: server, env: env), let cached = cache.results(server: server, env: env),
                containers.allSatisfy({ cached.statuses[$0.id] != nil }) {
                 statuses = cached.statuses
                 checked = cached.date

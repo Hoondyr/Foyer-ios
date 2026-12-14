@@ -17,6 +17,12 @@ enum PortainerTiles {
         let env = Int(machine.id.key) ?? 0
         let prefix = "portainer.\(machine.id.server).\(machine.id.key)"
         let updates = ImageUpdateCache.shared.results(server: instance.id, env: env)?.statuses.values.filter { $0 == .updateAvailable }.count
+        let server = instance.id
+        Task {
+            await ImageUpdateCache.shared.refreshIfDue(server: server, env: env, client: client) {
+                RegistryCredentialStore(secrets: KeychainStore(), server: server).load()
+            }
+        }
         return [
             MachineTile(
                 id: "portainer.containers.\(machine.id.server).\(machine.id.key)", title: "Containers", systemImage: "shippingbox",
