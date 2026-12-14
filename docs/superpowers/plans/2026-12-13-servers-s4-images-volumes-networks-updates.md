@@ -1,6 +1,6 @@
 # Servers S4: images, volumes, networks and Updates — Implementation Plan
 
-**Status:** plan written 2026-12-13. Tasks 1 to 4 built 2026-12-14 (RED seen on CI run 49179722748, GREEN 36d1587); review and test build next. Rulings: no counts on the Images, Volumes and Networks tiles; Open in Portainer per screen; `ImageUpdateCache` is observable; the server id is passed to the container screens. Branch `feat/servers` (S3 merged into main 2026-12-13).
+**Status:** plan written 2026-12-13. Tasks 1 to 4 built 2026-12-14 (RED seen on CI run 49179722748, GREEN 36d1587). Review: two Important findings fixed test-first (a container on a moved tag shows Update available; Pull Image by digest pulls that digest), minors deferred as #97–#101. Test build sent 2026-12-14 (run 49189007225); waiting for the person. Rulings: no counts on the Images, Volumes and Networks tiles; Open in Portainer per screen; `ImageUpdateCache` is observable; the server id is passed to the container screens. Branch `feat/servers` (S3 merged into main 2026-12-13).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
