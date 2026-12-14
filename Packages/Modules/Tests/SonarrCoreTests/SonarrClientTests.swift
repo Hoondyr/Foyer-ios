@@ -242,4 +242,22 @@ import Testing
         #expect(try await client.refreshSeries(id: 1) == 32)
         #expect(try body("POST /sonarr/api/v3/command") == .object(["name": .string("RefreshSeries"), "seriesId": .number(1)]))
     }
+
+    /// The series screen asks for its own downloads only; the answer is a bare list.
+    @Test func queueDetailsForOneSeries() async throws {
+        let json = #"[{"id": 7, "seriesId": 1, "episodeId": 12, "status": "downloading", "size": 100, "sizeleft": 40, "statusMessages": []}]"#
+        StubURLProtocol.route(host: host, ["GET /sonarr/api/v3/queue/details": .json(Data(json.utf8))])
+        let records = try await client.queueDetails(seriesID: 1)
+        #expect(records.map(\.episodeId) == [12])
+        let items = URLComponents(url: try #require(StubURLProtocol.requests(for: host).last?.url), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        #expect(items.contains(URLQueryItem(name: "seriesId", value: "1")))
+        #expect(items.count == 1)
+    }
+
+    /// The web UI's Queue refresh button.
+    @Test func refreshMonitoredDownloadsCommand() async throws {
+        StubURLProtocol.route(host: host, ["POST /sonarr/api/v3/command": .json(Data(#"{"id": 9}"#.utf8))])
+        #expect(try await client.refreshMonitoredDownloads() == 9)
+        #expect(try body("POST /sonarr/api/v3/command") == .object(["name": .string("RefreshMonitoredDownloads")]))
+    }
 }

@@ -59,7 +59,7 @@ struct AlbumDetailScreen: View {
                 ForEach(model.media, id: \.self) { medium in
                     Section(model.media.count > 1 ? "Disc \(medium)" : "Tracks") {
                         ForEach(model.tracksByMedium[medium] ?? []) { track in
-                            TrackRow(track: track, isMonitored: album.monitored && (model.artist?.monitored ?? true), isReleased: isReleased(album))
+                            TrackRow(track: track, isMonitored: album.monitored && (model.artist?.monitored ?? true), isReleased: isReleased(album), download: model.download)
                                 .contextMenu {
                                     if let file = model.files.first(where: { $0.id == track.trackFileId }) {
                                         Button("File Details", systemImage: "doc.text.magnifyingglass") { detailsFile = file }
@@ -81,6 +81,7 @@ struct AlbumDetailScreen: View {
             FileDetailsScreen(file: file, episodes: model.fileLabel(file), matchLabel: "Tracks")
         }
         .refreshable {
+            await model.refreshFromDownloadClient()
             await model.load()
             await history.load()
         }
@@ -118,8 +119,13 @@ struct AlbumDetailScreen: View {
         .onChange(of: model.album.value) { _, album in
             if let album { onChange?(album) }
         }
+        .pollingDownloads { await model.refreshDownloads() }
         .task {
-            if case .idle = model.album { await model.load() }
+            if case .idle = model.album {
+                await model.load()
+                // Opened without its artist, the first poll found no album yet; don't wait 5 s for the status.
+                await model.refreshDownloads()
+            }
             if case .idle = history.state { await history.load() }
         }
     }
@@ -225,6 +231,9 @@ struct AlbumDetailScreen: View {
                 }
                 Text(facts(album)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                 AlbumTrackCount(album: album, isMonitored: album.monitored && (model.artist?.monitored ?? true)).font(.subheadline)
+                if let download = model.download {
+                    DownloadStatusView(state: download).font(.subheadline)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -269,6 +278,8 @@ struct TrackRow: View {
     let track: Track
     let isMonitored: Bool
     let isReleased: Bool
+    /// The album's download; a missing track shows its status icon instead of the red cross.
+    var download: DownloadState?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -291,6 +302,8 @@ struct TrackRow: View {
     private var status: some View {
         if track.hasFile {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityLabel("Downloaded")
+        } else if let download {
+            Image(systemName: download.status.symbol).foregroundStyle(download.status.color).accessibilityLabel(download.status.label)
         } else if isMonitored && isReleased {
             Image(systemName: "xmark.circle").foregroundStyle(.red).accessibilityLabel("Missing")
         } else {

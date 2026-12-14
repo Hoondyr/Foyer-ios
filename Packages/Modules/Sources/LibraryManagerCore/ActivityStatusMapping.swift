@@ -39,3 +39,13 @@ public func episodeLabel(season: Int, episode: Int, title: String?) -> String {
     guard let title, !title.isEmpty else { return code }
     return "\(code) · \(title)"
 }
+
+/// One queue record as a detail screen's download state.
+public func downloadState(status: String?, trackedDownloadState: String?, size: Double, sizeleft: Double, timeleft: String?) -> DownloadState {
+    DownloadState(
+        status: activityStatus(status: status, trackedDownloadState: trackedDownloadState),
+        progress: downloadProgress(size: size, sizeLeft: sizeleft),
+        timeLeft: TimeLeftParser.parse(timeleft),
+        sizeBytes: Int64(size)
+    )
+}

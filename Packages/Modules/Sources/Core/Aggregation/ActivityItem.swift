@@ -4,7 +4,7 @@ public enum ActivityStatus: String, Sendable, CaseIterable {
     case downloading, queued, paused, importing, completed, warning, failed, unknown
 
     /// Display order: active and attention-needing items first.
-    var sortRank: Int {
+    public var sortRank: Int {
         switch self {
         case .downloading: 0
         case .importing: 1
@@ -60,4 +60,11 @@ public protocol ActivitySource: Sendable {
     var instance: ServiceInstance { get }
     func items() async throws(APIError) -> [ActivityItem]
     func remove(itemID: String, blocklist: Bool) async throws(APIError)
+    /// Asks the server to check its download clients now, like the web UI's Queue refresh button,
+    /// and waits briefly for that to finish. Quiet on failure: the queue load after it reports problems.
+    func refreshFromDownloadClients() async
+}
+
+extension ActivitySource {
+    public func refreshFromDownloadClients() async {}
 }

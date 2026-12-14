@@ -136,9 +136,25 @@ public struct LidarrActivitySource: ActivitySource {
         }
     }
 
+    public func refreshFromDownloadClients() async {
+        guard let connection = try? await connections.connection(for: instance) else { return }
+        let client = LidarrClient(http: http, connection: connection)
+        await refreshDownloadClients(
+            start: { () async throws(APIError) -> Int? in try await client.refreshMonitoredDownloads() },
+            status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+        )
+    }
+
     public func remove(itemID: String, blocklist: Bool) async throws(APIError) {
         guard itemID.hasPrefix(prefix), let id = Int(itemID.dropFirst(prefix.count)) else { throw .notFound }
         let connection = try await connections.connection(for: instance)
         try await LidarrClient(http: http, connection: connection).removeQueueItem(id: id, blocklist: blocklist)
+    }
+}
+
+/// Queue records folded into one state per album.
+func lidarrDownloads(_ records: [LidarrQueueRecord]) -> [Int: DownloadState] {
+    DownloadState.byID(records, id: { $0.albumId ?? $0.album?.id }) {
+        downloadState(status: $0.status, trackedDownloadState: $0.trackedDownloadState, size: $0.size, sizeleft: $0.sizeleft, timeleft: $0.timeleft)
     }
 }

@@ -50,7 +50,9 @@ struct MovieDetailScreen: View {
                 .listRowBackground(Color.clear)
 
                 Section {
-                    if model.files.isEmpty {
+                    if model.files.isEmpty, let download = model.download {
+                        DownloadStatusView(state: download)
+                    } else if model.files.isEmpty {
                         MovieFileStatus(movie: movie)
                     } else {
                         ForEach(model.files) { file in
@@ -120,6 +122,7 @@ struct MovieDetailScreen: View {
             .listStyle(.insetGrouped)
         }
         .refreshable {
+            await model.refreshFromDownloadClient()
             await model.load()
             await history.load()
         }
@@ -183,6 +186,7 @@ struct MovieDetailScreen: View {
         .onChange(of: model.movie.value) { _, movie in
             if let movie { onChange(movie) }
         }
+        .pollingDownloads { await model.refreshDownloads() }
         .task {
             if case .idle = model.movie { await model.load() }
             // On its own check, so a history load cut short by leaving the screen runs again on return.

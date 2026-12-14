@@ -10,6 +10,8 @@ import Observation
 public final class ArtistDetailModel {
     public private(set) var artist: Loadable<Artist> = .idle
     public private(set) var albums: [Album] = []
+    /// Queue state by album id, kept fresh by `refreshDownloads()` while the screen is open.
+    public private(set) var downloads: [Int: DownloadState] = [:]
     public var lastActionError: APIError?
 
     @ObservationIgnored public let artistID: Int
@@ -68,6 +70,33 @@ public final class ArtistDetailModel {
             artist = Task.isCancelled || error is CancellationError
                 ? .restoring(previous) : .failed(.unreachable(error.localizedDescription), previous: previous)
         }
+    }
+
+    /// Pull to refresh: has the server check its download clients now (the web UI's Queue refresh),
+    /// then reads this screen's queue, so the status is current rather than up to a minute old.
+    public func refreshFromDownloadClient() async {
+        let client = client
+        await refreshDownloadClients(
+            start: { () async throws(APIError) -> Int? in try await client.refreshMonitoredDownloads() },
+            status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+        )
+        await refreshDownloads()
+    }
+
+    /// Asks the server what of this artist is downloading. A failed ask keeps what was known, quietly.
+    /// When an album leaves the queue, the artist reloads once to show its new track count.
+    public func refreshDownloads() async {
+        let records: [LidarrQueueRecord]
+        do { records = try await client.queueDetails(artistID: artistID) } catch { return }
+        let next = lidarrDownloads(records)
+        let left = !Set(downloads.keys).subtracting(next.keys).isEmpty
+        // Keep the old state until the reload lands, so a cut-short or failed reload is tried again next poll.
+        if left {
+            await load()
+            if Task.isCancelled { return }
+            if case .failed = artist { return }
+        }
+        downloads = next
     }
 
     public func toggleArtistMonitored() async {

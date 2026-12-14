@@ -66,6 +66,7 @@ struct ArtistDetailScreen: View {
                                     album: album,
                                     artist: artist,
                                     connection: session.connection,
+                                    download: model.downloads[album.id],
                                     isEffectivelyMonitored: model.isEffectivelyMonitored(album),
                                     canToggle: model.canToggleAlbum(album.id),
                                     toggle: { Task { await run { await model.toggleAlbumMonitored(album.id) } } }
@@ -90,6 +91,7 @@ struct ArtistDetailScreen: View {
             .listStyle(.insetGrouped)
         }
         .refreshable {
+            await model.refreshFromDownloadClient()
             await model.load()
             await history.load()
         }
@@ -155,6 +157,7 @@ struct ArtistDetailScreen: View {
         .onChange(of: model.artist.value) { _, artist in
             if let artist { onChange(artist) }
         }
+        .pollingDownloads { await model.refreshDownloads() }
         .task {
             if case .idle = model.artist { await model.load() }
             // On its own check, so a history load cut short by leaving the screen runs again on return.
@@ -296,6 +299,8 @@ struct AlbumRow: View {
     let album: Album
     var artist: Artist?
     let connection: Connection
+    /// The album's place in the queue, shown under its track count.
+    var download: DownloadState?
     var isEffectivelyMonitored = true
     var canToggle = true
     var toggle: (() -> Void)?
@@ -319,6 +324,9 @@ struct AlbumRow: View {
                 }
                 AlbumTrackCount(album: album, isMonitored: isEffectivelyMonitored)
                     .font(.caption)
+                if let download {
+                    DownloadStatusView(state: download).font(.caption)
+                }
             }
             Spacer(minLength: 0)
             Button(album.monitored ? "Unmonitor album" : "Monitor album",

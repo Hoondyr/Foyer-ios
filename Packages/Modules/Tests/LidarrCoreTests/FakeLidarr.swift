@@ -93,6 +93,21 @@ actor FakeLidarr: LidarrServicing {
     func status() async throws(APIError) -> SystemStatus { throw .notFound }
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus { throw .notFound }
     func calendar(start: Date, end: Date) async throws(APIError) -> [Album] { try record("calendar"); return [] }
+    /// The id RefreshMonitoredDownloads answers with; nil means the server sent none.
+    var refreshCommandID: Int?
+    func set(refreshCommandID: Int?) { self.refreshCommandID = refreshCommandID }
+    func refreshMonitoredDownloads() async throws(APIError) -> Int? { try record("refresh-downloads"); return refreshCommandID }
+    var queueDetailsReply: [LidarrQueueRecord] = []
+    /// Fails only the queue-details call, so the rest of the screen still loads.
+    var queueDetailsFailure: APIError?
+    func set(queueDetails: [LidarrQueueRecord]) { queueDetailsReply = queueDetails }
+    func set(queueDetailsFailure: APIError?) { self.queueDetailsFailure = queueDetailsFailure }
+    func queueDetails(artistID: Int) async throws(APIError) -> [LidarrQueueRecord] {
+        // Only queueDetailsFailure fails this call, so a test can fail the reload behind it.
+        calls.append("queue-details")
+        if let queueDetailsFailure { throw queueDetailsFailure }
+        return queueDetailsReply
+    }
     func queue() async throws(APIError) -> [LidarrQueueRecord] { try record("queue"); return [] }
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) { try await write("remove-queue/\(id)") }
     func history(page: Int, pageSize: Int, eventTypes: [Int]) async throws(APIError) -> PagedRecords<LidarrHistoryRecord> {

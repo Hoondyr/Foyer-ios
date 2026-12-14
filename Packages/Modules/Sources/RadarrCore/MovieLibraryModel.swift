@@ -159,6 +159,8 @@ public final class MovieDetailModel {
     public private(set) var movie: Loadable<Movie> = .idle
     public private(set) var files: [MovieFile] = []
     public private(set) var extras: [ExtraFile] = []
+    /// The movie's place in the queue, kept fresh by `refreshDownloads()` while the screen is open.
+    public private(set) var download: DownloadState?
     public var selection = FileSelection()
     public var lastActionError: APIError?
 
@@ -191,6 +193,35 @@ public final class MovieDetailModel {
             movie = Task.isCancelled || error is CancellationError
                 ? .restoring(previous) : .failed(.unreachable(error.localizedDescription), previous: previous)
         }
+    }
+
+    /// Pull to refresh: has the server check its download clients now (the web UI's Queue refresh),
+    /// then reads this screen's queue, so the status is current rather than up to a minute old.
+    public func refreshFromDownloadClient() async {
+        let client = client
+        await refreshDownloadClients(
+            start: { () async throws(APIError) -> Int? in try await client.refreshMonitoredDownloads() },
+            status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+        )
+        await refreshDownloads()
+    }
+
+    /// Asks the server whether this movie is downloading. A failed ask keeps what was known, quietly.
+    /// When the download leaves the queue, the movie reloads once to show its file.
+    public func refreshDownloads() async {
+        let records: [RadarrQueueRecord]
+        do { records = try await client.queueDetails(movieID: movieID) } catch { return }
+        let next = DownloadState.byID(records, id: { $0.movieId ?? $0.movie?.id }) {
+            downloadState(status: $0.status, trackedDownloadState: $0.trackedDownloadState, size: $0.size, sizeleft: $0.sizeleft, timeleft: $0.timeleft)
+        }[movieID]
+        let left = download != nil && next == nil
+        // Keep the old state until the reload lands, so a cut-short or failed reload is tried again next poll.
+        if left {
+            await load()
+            if Task.isCancelled { return }
+            if case .failed = movie { return }
+        }
+        download = next
     }
 
     public func toggleMonitored() async {

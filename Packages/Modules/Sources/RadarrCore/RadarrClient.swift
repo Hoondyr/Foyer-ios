@@ -12,11 +12,15 @@ public protocol RadarrServicing: QualityLanguageSource, TagSource {
     func add(_ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String, monitored: Bool, minimumAvailability: MinimumAvailability, searchNow: Bool) async throws(APIError) -> Movie
     func calendar(start: Date, end: Date) async throws(APIError) -> [Movie]
     func queue() async throws(APIError) -> [RadarrQueueRecord]
+    /// GET queue/details for one movie: what its detail screen shows as downloading.
+    func queueDetails(movieID: Int) async throws(APIError) -> [RadarrQueueRecord]
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError)
     func qualityProfiles() async throws(APIError) -> [QualityProfile]
     func rootFolders() async throws(APIError) -> [RootFolder]
     func status() async throws(APIError) -> SystemStatus
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus
+    /// Starts RefreshMonitoredDownloads (the web UI's Queue refresh) and returns its id.
+    func refreshMonitoredDownloads() async throws(APIError) -> Int?
     func releases(movieID: Int) async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
     func movieFiles(movieID: Int) async throws(APIError) -> [MovieFile]
@@ -171,6 +175,10 @@ public struct RadarrClient: RadarrServicing {
         return page.records
     }
 
+    public func queueDetails(movieID: Int) async throws(APIError) -> [RadarrQueueRecord] {
+        try await send(.json(.get, "api/v3/queue/details", query: [URLQueryItem(name: "movieId", value: String(movieID))]))
+    }
+
     public func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) {
         _ = try await send(ManagerAPI.deleteQueueItem(id: id, blocklist: blocklist))
     }
@@ -178,6 +186,10 @@ public struct RadarrClient: RadarrServicing {
     public func qualityProfiles() async throws(APIError) -> [QualityProfile] { try await send(ManagerAPI.qualityProfiles()) }
     public func rootFolders() async throws(APIError) -> [RootFolder] { try await send(ManagerAPI.rootFolders()) }
     public func status() async throws(APIError) -> SystemStatus { try await send(ManagerAPI.systemStatus()) }
+
+    public func refreshMonitoredDownloads() async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("RefreshMonitoredDownloads")]))))
+    }
 
     public func commandStatus(id: Int) async throws(APIError) -> CommandStatus { try await send(ManagerAPI.commandStatus(id: id)) }
 

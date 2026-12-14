@@ -211,4 +211,20 @@ import Testing
         #expect(try await client.tags().map(\.label) == ["jazz"])
         #expect(try await client.createTag(label: "kids").id == 2)
     }
+
+    /// The artist and album screens ask for the artist's downloads only; the answer is a bare list.
+    @Test func queueDetailsForOneArtist() async throws {
+        let json = #"[{"id": 7, "artistId": 2, "albumId": 30, "status": "downloading", "size": 100, "sizeleft": 50, "statusMessages": []}]"#
+        StubURLProtocol.route(host: host, ["GET /lidarr/api/v1/queue/details": .json(Data(json.utf8))])
+        let records = try await client.queueDetails(artistID: 2)
+        #expect(records.map(\.albumId) == [30])
+        let sent = query()
+        #expect(sent["artistId"] == "2")
+        #expect(sent["includeAlbum"] == "false")
+    }
+
+    @Test func refreshMonitoredDownloadsUsesV1() async throws {
+        StubURLProtocol.route(host: host, ["POST /lidarr/api/v1/command": .json(Data(#"{"id": 9}"#.utf8))])
+        #expect(try await client.refreshMonitoredDownloads() == 9)
+    }
 }

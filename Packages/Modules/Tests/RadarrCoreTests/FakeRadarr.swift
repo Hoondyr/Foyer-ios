@@ -42,6 +42,21 @@ actor FakeRadarr: RadarrServicing {
         try record("add"); return Movie(id: 99, title: lookup.title)
     }
     func calendar(start: Date, end: Date) async throws(APIError) -> [Movie] { try record("calendar"); return [] }
+    /// The id RefreshMonitoredDownloads answers with; nil means the server sent none.
+    var refreshCommandID: Int?
+    func set(refreshCommandID: Int?) { self.refreshCommandID = refreshCommandID }
+    func refreshMonitoredDownloads() async throws(APIError) -> Int? { try record("refresh-downloads"); return refreshCommandID }
+    var queueDetailsReply: [RadarrQueueRecord] = []
+    /// Fails only the queue-details call, so the rest of the screen still loads.
+    var queueDetailsFailure: APIError?
+    func set(queueDetails: [RadarrQueueRecord]) { queueDetailsReply = queueDetails }
+    func set(queueDetailsFailure: APIError?) { self.queueDetailsFailure = queueDetailsFailure }
+    func queueDetails(movieID: Int) async throws(APIError) -> [RadarrQueueRecord] {
+        // Only queueDetailsFailure fails this call, so a test can fail the reload behind it.
+        calls.append("queue-details")
+        if let queueDetailsFailure { throw queueDetailsFailure }
+        return queueDetailsReply
+    }
     func queue() async throws(APIError) -> [RadarrQueueRecord] { try record("queue"); return [] }
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) { try record("remove") }
     func qualityProfiles() async throws(APIError) -> [QualityProfile] { try record("profiles"); return [] }

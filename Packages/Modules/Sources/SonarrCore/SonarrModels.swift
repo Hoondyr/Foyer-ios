@@ -216,6 +216,8 @@ public struct SonarrQueueRecord: Decodable, Identifiable, Sendable {
     public let errorMessage: String?
     public let statusMessages: [QueueStatusMessage]
     public let downloadId: String?
+    /// What the download is for; missing when the server couldn't match it.
+    public let episodeId: Int?
     public let series: Series?
     public let episode: Episode?
 
@@ -231,12 +233,13 @@ public struct SonarrQueueRecord: Decodable, Identifiable, Sendable {
         errorMessage = try c.decodeIfPresent(String.self, forKey: .errorMessage)
         statusMessages = try c.decodeArray(QueueStatusMessage.self, forKey: .statusMessages)
         downloadId = try c.decodeIfPresent(String.self, forKey: .downloadId)
+        episodeId = try c.decodeIfPresent(Int.self, forKey: .episodeId)
         series = try c.decodeIfPresent(Series.self, forKey: .series)
         episode = try c.decodeIfPresent(Episode.self, forKey: .episode)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, status, trackedDownloadState, size, sizeleft, timeleft, errorMessage, statusMessages, downloadId, series, episode
+        case id, title, status, trackedDownloadState, size, sizeleft, timeleft, errorMessage, statusMessages, downloadId, episodeId, series, episode
     }
 }
 

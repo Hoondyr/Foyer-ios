@@ -26,8 +26,12 @@ public protocol LidarrServicing: TagSource, QualityLanguageSource {
     func rootFolders() async throws(APIError) -> [RootFolder]
     func status() async throws(APIError) -> SystemStatus
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus
+    /// Starts RefreshMonitoredDownloads (the web UI's Queue refresh) and returns its id.
+    func refreshMonitoredDownloads() async throws(APIError) -> Int?
     func calendar(start: Date, end: Date) async throws(APIError) -> [Album]
     func queue() async throws(APIError) -> [LidarrQueueRecord]
+    /// GET queue/details for one artist: what the artist and album screens show as downloading.
+    func queueDetails(artistID: Int) async throws(APIError) -> [LidarrQueueRecord]
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError)
     /// One page of every artist's history, newest first.
     func history(page: Int, pageSize: Int, eventTypes: [Int]) async throws(APIError) -> PagedRecords<LidarrHistoryRecord>
@@ -148,6 +152,10 @@ public struct LidarrClient: LidarrServicing {
     public func metadataProfiles() async throws(APIError) -> [MetadataProfile] { try await send(.json(.get, "api/v1/metadataprofile")) }
     public func rootFolders() async throws(APIError) -> [RootFolder] { try await send(ManagerAPI.rootFolders(version: Self.version)) }
     public func status() async throws(APIError) -> SystemStatus { try await send(ManagerAPI.systemStatus(version: Self.version)) }
+    public func refreshMonitoredDownloads() async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("RefreshMonitoredDownloads")]), version: Self.version)))
+    }
+
     public func commandStatus(id: Int) async throws(APIError) -> CommandStatus { try await send(ManagerAPI.commandStatus(id: id, version: Self.version)) }
     public func tags() async throws(APIError) -> [MediaTag] { try await send(ManagerAPI.tags(version: Self.version)) }
     public func createTag(label: String) async throws(APIError) -> MediaTag { try await send(ManagerAPI.createTag(label: label, version: Self.version)) }
@@ -171,6 +179,14 @@ public struct LidarrClient: LidarrServicing {
             URLQueryItem(name: "includeUnknownArtistItems", value: "true"),
         ]))
         return page.records
+    }
+
+    public func queueDetails(artistID: Int) async throws(APIError) -> [LidarrQueueRecord] {
+        try await send(.json(.get, "api/v1/queue/details", query: [
+            URLQueryItem(name: "artistId", value: String(artistID)),
+            // The top-level albumId is enough; Lidarr would embed the whole album by default.
+            URLQueryItem(name: "includeAlbum", value: "false"),
+        ]))
     }
 
     public func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) {

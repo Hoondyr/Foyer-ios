@@ -12,6 +12,8 @@ public final class AlbumDetailModel {
     public private(set) var tracks: [Track] = []
     /// The album's track files (14b), newest track order.
     public private(set) var files: [MediaFile] = []
+    /// The album's place in the queue, kept fresh by `refreshDownloads()` while the screen is open.
+    public private(set) var download: DownloadState?
     public var fileSelection = FileSelection()
     public var lastActionError: APIError?
 
@@ -44,6 +46,35 @@ public final class AlbumDetailModel {
     public var canToggleMonitored: Bool {
         guard let album = album.value else { return false }
         return LidarrMonitorRules.canToggle(monitored: album.monitored, artistMonitored: artist?.monitored ?? true)
+    }
+
+    /// Pull to refresh: has the server check its download clients now (the web UI's Queue refresh),
+    /// then reads this screen's queue, so the status is current rather than up to a minute old.
+    public func refreshFromDownloadClient() async {
+        let client = client
+        await refreshDownloadClients(
+            start: { () async throws(APIError) -> Int? in try await client.refreshMonitoredDownloads() },
+            status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+        )
+        await refreshDownloads()
+    }
+
+    /// Asks the server whether this album is downloading, through its artist's queue. Waits for the
+    /// album to load (it names the artist). A failed ask keeps what was known, quietly.
+    /// When the download leaves the queue, the album reloads once to show its tracks.
+    public func refreshDownloads() async {
+        guard let artistID = album.value?.artistId ?? artist?.id else { return }
+        let records: [LidarrQueueRecord]
+        do { records = try await client.queueDetails(artistID: artistID) } catch { return }
+        let next = lidarrDownloads(records)[albumID]
+        let left = download != nil && next == nil
+        // Keep the old state until the reload lands, so a cut-short or failed reload is tried again next poll.
+        if left {
+            await load()
+            if Task.isCancelled { return }
+            if case .failed = album { return }
+        }
+        download = next
     }
 
     public func load() async {

@@ -168,4 +168,13 @@ import Testing
         #expect(try await client.refreshMovie(id: 7) == 42)
         #expect(try body("POST /radarr/api/v3/command") == .object(["name": .string("RefreshMovie"), "movieIds": .array([.number(7)])]))
     }
+
+    /// The movie screen asks for its own downloads only; the answer is a bare list.
+    @Test func queueDetailsForOneMovie() async throws {
+        let json = #"[{"id": 7, "movieId": 3, "status": "queued", "size": 100, "sizeleft": 100, "statusMessages": []}]"#
+        StubURLProtocol.route(host: host, ["GET /radarr/api/v3/queue/details": .json(Data(json.utf8))])
+        let records = try await client.queueDetails(movieID: 3)
+        #expect(records.map(\.movieId) == [3])
+        #expect(StubURLProtocol.requests(for: host).last?.url?.query == "movieId=3")
+    }
 }

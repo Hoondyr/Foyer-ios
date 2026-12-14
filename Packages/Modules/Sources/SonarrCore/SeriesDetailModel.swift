@@ -9,6 +9,8 @@ public final class SeriesDetailModel {
     public private(set) var series: Loadable<Series> = .idle
     public private(set) var episodesBySeason: [Int: [Episode]] = [:]
     public private(set) var files: [Int: EpisodeFile] = [:]
+    /// Queue state by episode id, kept fresh by `refreshDownloads()` while the screen is open.
+    public private(set) var downloads: [Int: DownloadState] = [:]
     public var lastActionError: APIError?
     public var selection = FileSelection()
 
@@ -67,6 +69,42 @@ public final class SeriesDetailModel {
             series = Task.isCancelled || error is CancellationError
                 ? .restoring(previous) : .failed(.unreachable(error.localizedDescription), previous: previous)
         }
+    }
+
+    /// Asks the server what of this series is downloading. A failed ask keeps what was known, quietly,
+    /// since the screen polls it. When an episode leaves the queue, the series reloads once to show its file.
+    public func refreshDownloads() async {
+        let records: [SonarrQueueRecord]
+        do { records = try await client.queueDetails(seriesID: seriesID) } catch { return }
+        let next = DownloadState.byID(records, id: { $0.episodeId ?? $0.episode?.id }) {
+            downloadState(status: $0.status, trackedDownloadState: $0.trackedDownloadState, size: $0.size, sizeleft: $0.sizeleft, timeleft: $0.timeleft)
+        }
+        let left = !Set(downloads.keys).subtracting(next.keys).isEmpty
+        // Keep the old state until the reload lands, so a cut-short or failed reload is tried again next poll.
+        if left {
+            await load()
+            if Task.isCancelled { return }
+            if case .failed = series { return }
+        }
+        downloads = next
+    }
+
+    /// Pull to refresh: has the server check its download clients now (the web UI's Queue refresh),
+    /// then reads this screen's queue, so the status is current rather than up to a minute old.
+    public func refreshFromDownloadClient() async {
+        let client = client
+        await refreshDownloadClients(
+            start: { () async throws(APIError) -> Int? in try await client.refreshMonitoredDownloads() },
+            status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+        )
+        await refreshDownloads()
+    }
+
+    /// How many of a season's episodes are downloading, and how many wait in the queue otherwise.
+    public func downloadSummary(season: Int) -> (downloading: Int, queued: Int) {
+        let states = (episodesBySeason[season] ?? []).compactMap { downloads[$0.id] }
+        let downloading = states.filter { $0.status == .downloading }.count
+        return (downloading, states.count - downloading)
     }
 
     public func toggleSeriesMonitored() async {

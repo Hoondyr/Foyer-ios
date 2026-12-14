@@ -60,6 +60,7 @@ struct SeriesDetailScreen: View {
                             seriesMonitored: series.monitored,
                             canToggle: model.canToggleSeason(number),
                             isExpanded: expanded.contains(number),
+                            downloads: model.downloadSummary(season: number),
                             toggle: { Task { await run { await model.toggleSeason(number) } } },
                             toggleExpanded: { withAnimation { binding(for: number).wrappedValue.toggle() } },
                             search: { searchSeason(number, series: series) },
@@ -91,6 +92,7 @@ struct SeriesDetailScreen: View {
                                 EpisodeRow(
                                     episode: episode,
                                     file: episode.episodeFileId.flatMap { model.files[$0] },
+                                    download: model.downloads[episode.id],
                                     isEffectivelyMonitored: model.isEffectivelyMonitored(episode),
                                     canToggle: model.canToggleEpisode(episode.id),
                                     toggle: { Task { await run { await model.toggleEpisode(episode.id) } } },
@@ -136,6 +138,7 @@ struct SeriesDetailScreen: View {
             .listStyle(.insetGrouped)
         }
         .refreshable {
+            await model.refreshFromDownloadClient()
             await model.load()
             await history.load()
             for addOn in addOns { await addOn.load() }
@@ -236,6 +239,7 @@ struct SeriesDetailScreen: View {
         .onChange(of: model.series.value) { _, series in
             if let series { onChange(series) }
         }
+        .pollingDownloads { await model.refreshDownloads() }
         .task {
             if case .idle = model.series {
                 await model.load()
@@ -428,6 +432,7 @@ private struct SeasonHeader: View {
     let seriesMonitored: Bool
     let canToggle: Bool
     let isExpanded: Bool
+    var downloads: (downloading: Int, queued: Int) = (0, 0)
     let toggle: () -> Void
     let toggleExpanded: () -> Void
     let search: () -> Void
@@ -443,12 +448,21 @@ private struct SeasonHeader: View {
         return (aired.filter(\.hasFile).count, aired.count)
     }
 
+    /// "· 1 downloading", or "· 3 queued" when nothing in the season is downloading.
+    private var queueText: Text {
+        if downloads.downloading > 0 {
+            return Text(" · \(downloads.downloading) downloading").foregroundStyle(ActivityStatus.downloading.color)
+        }
+        if downloads.queued > 0 { return Text(" · \(downloads.queued) queued") }
+        return Text("")
+    }
+
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(number == 0 ? "Specials" : "Season \(number)").font(.headline)
                     .foregroundStyle(isEffectivelyMonitored ? Color.primary : Color.secondary)
-                Text("\(counts.files) of \(counts.total) episodes")
+                (Text("\(counts.files) of \(counts.total) episodes") + queueText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -477,6 +491,8 @@ private struct SeasonHeader: View {
 struct EpisodeRow: View {
     let episode: Episode
     let file: EpisodeFile?
+    /// The episode's place in the queue, shown in place of Missing (or Unaired) while it is there.
+    var download: DownloadState?
     var isEffectivelyMonitored = true
     var canToggle = true
     var toggle: (() -> Void)?
@@ -484,7 +500,7 @@ struct EpisodeRow: View {
     var tags: [EpisodeTagView.Tag] = []
 
     private enum FileState {
-        case downloaded(String), missing, unaired, unmonitored
+        case downloaded(String), queue(DownloadState), missing, unaired, unmonitored
     }
 
     private var state: FileState {
@@ -492,6 +508,7 @@ struct EpisodeRow: View {
             let detail = file.map { "\($0.qualityName) · \($0.size.formatted(.byteCount(style: .file)))" } ?? "Downloaded"
             return .downloaded(detail)
         }
+        if let download { return .queue(download) }
         guard let airDate = episode.airDateUtc, airDate <= .now else { return .unaired }
         return isEffectivelyMonitored ? .missing : .unmonitored
     }
@@ -509,6 +526,11 @@ struct EpisodeRow: View {
                 detailLine
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                if case let .queue(download) = state, download.showsProgress {
+                    DownloadProgressBar(state: download)
+                        .padding(.vertical, 2)
+                }
                 if !tags.isEmpty {
                     EpisodeTagView(tags: tags)
                 }
@@ -534,6 +556,7 @@ struct EpisodeRow: View {
     private var statusText: Text {
         switch state {
         case let .downloaded(detail): Text(detail).foregroundStyle(.green)
+        case let .queue(download): download.statusText
         case .missing: Text("Missing").foregroundStyle(.red)
         case .unaired: Text("Unaired").foregroundStyle(.secondary)
         case .unmonitored: Text("Unmonitored").foregroundStyle(.tertiary)

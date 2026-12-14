@@ -173,7 +173,14 @@ struct QueueList<Header: View>: View {
             }
         }
         .animation(.default, value: items.map(\.id))
-        .refreshable { await load() }
+        .refreshable {
+            // Like the web UI's Queue refresh: every server checks its download clients first.
+            let sources = sources
+            await withTaskGroup(of: Void.self) { group in
+                for source in sources { group.addTask { await source.refreshFromDownloadClients() } }
+            }
+            await load()
+        }
         .task {
             while !Task.isCancelled {
                 await load()
@@ -295,7 +302,7 @@ private struct ActivityRow: View {
 }
 
 extension ActivityStatus {
-    var label: String {
+    public var label: String {
         switch self {
         case .downloading: "Downloading"
         case .queued: "Queued"
@@ -308,7 +315,7 @@ extension ActivityStatus {
         }
     }
 
-    var symbol: String {
+    public var symbol: String {
         switch self {
         case .downloading: "arrow.down.circle.fill"
         case .queued: "clock.fill"
@@ -321,7 +328,7 @@ extension ActivityStatus {
         }
     }
 
-    var color: Color {
+    public var color: Color {
         switch self {
         // Sonarr and Radarr show downloads in purple.
         case .downloading: .purple

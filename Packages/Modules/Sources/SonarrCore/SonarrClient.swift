@@ -19,11 +19,15 @@ public protocol SonarrServicing: QualityLanguageSource, TagSource {
     func add(_ lookup: SeriesLookup, qualityProfileID: Int, rootFolderPath: String, monitor: MonitorOption, seasonFolder: Bool, searchNow: Bool) async throws(APIError) -> Series
     func calendar(start: Date, end: Date) async throws(APIError) -> [Episode]
     func queue() async throws(APIError) -> [SonarrQueueRecord]
+    /// GET queue/details for one series: what its detail screen shows as downloading.
+    func queueDetails(seriesID: Int) async throws(APIError) -> [SonarrQueueRecord]
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError)
     func qualityProfiles() async throws(APIError) -> [QualityProfile]
     func rootFolders() async throws(APIError) -> [RootFolder]
     func status() async throws(APIError) -> SystemStatus
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus
+    /// Starts RefreshMonitoredDownloads (the web UI's Queue refresh) and returns its id.
+    func refreshMonitoredDownloads() async throws(APIError) -> Int?
     func releases(episodeID: Int) async throws(APIError) -> [Release]
     func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
@@ -217,6 +221,12 @@ public struct SonarrClient: SonarrServicing {
         return page.records
     }
 
+    public func queueDetails(seriesID: Int) async throws(APIError) -> [SonarrQueueRecord] {
+        try await send(.json(.get, "api/v3/queue/details", query: [
+            URLQueryItem(name: "seriesId", value: String(seriesID)),
+        ]))
+    }
+
     public func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) {
         _ = try await send(ManagerAPI.deleteQueueItem(id: id, blocklist: blocklist))
     }
@@ -224,6 +234,10 @@ public struct SonarrClient: SonarrServicing {
     public func qualityProfiles() async throws(APIError) -> [QualityProfile] { try await send(ManagerAPI.qualityProfiles()) }
     public func rootFolders() async throws(APIError) -> [RootFolder] { try await send(ManagerAPI.rootFolders()) }
     public func status() async throws(APIError) -> SystemStatus { try await send(ManagerAPI.systemStatus()) }
+
+    public func refreshMonitoredDownloads() async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("RefreshMonitoredDownloads")]))))
+    }
 
     public func commandStatus(id: Int) async throws(APIError) -> CommandStatus { try await send(ManagerAPI.commandStatus(id: id)) }
 
