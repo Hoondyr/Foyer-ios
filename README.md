@@ -1,18 +1,31 @@
 # Foyer
 
-A fast, native SwiftUI app for managing a self-hosted media server. v1 covers Sonarr and Radarr: libraries, details, adding new titles, a calendar of upcoming releases and the download queue. It is built so more services (qBittorrent, Prowlarr, Overseerr/Jellyseerr and others) can be added as separate modules.
+> [!IMPORTANT]
+> **This code in this project was made entirely with AI.** It was made for a personal need, but I decided to share it in case someone else found it useful.
 
-Requires **iOS 27** or later.
+A fast, native SwiftUI app for managing a self-hosted media server from an iPhone or iPad. It talks to Sonarr, Radarr, Lidarr and Bazarr for your libraries, and to Beszel and Portainer for the machines they run on. Each service is a separate module, so more can be added later.
 
-## Features (v1)
+Requires **iOS 27** or later. Foyer is a personal project and is not affiliated with any of the services it connects to.
 
-- Sonarr and Radarr (v4 API), with as many servers of each as you like. API keys live in the Keychain.
-- Series and movie libraries with posters, search, filters and sorting.
-- Details: seasons and episodes with file status, monitored toggles for series, seasons, episodes and movies, and manual searches.
-- Search for and add new series and movies, with quality profile and root folder pickers.
-- A calendar of upcoming episodes and releases across all servers.
-- An activity view of every download queue, refreshed every 5 seconds.
-- Pull to refresh, swipe actions and context menus throughout.
+## Features
+
+**Library**
+- Sonarr, Radarr and Lidarr in one Library tab with a switch between shows, movies and music, as a list or a poster grid.
+- As many servers of each service as you like, each with a main and a fallback address (for example LAN and remote). API keys and passwords live in the Keychain.
+- Search, filters and sorting, plus a mass editor for monitoring, quality profiles, tags and root folders.
+- Detail screens for series, seasons, episodes, movies, artists and albums: file status, monitored toggles, live download progress, editing, rename, refresh and scan.
+- Files: file details, edit and delete, and manual import from a download folder.
+- Automatic and interactive search, Missing lists, and adding new titles with quality profile and root folder pickers.
+- Bazarr subtitles inside the series and movie screens.
+
+**Calendar and Activity**
+- A calendar of upcoming episodes, movies and albums across all servers.
+- Activity shows every download queue, refreshed every 5 seconds, plus History with mark as failed.
+
+**Servers**
+- Beszel machines with CPU, memory, disk, network, temperatures and containers.
+- Portainer containers and stacks, with logs, start, stop and restart, and a stack editor.
+- An Overview with Quick Links (bookmark tiles with site icons), a service status board and *arr health warnings.
 
 ## Getting the IPA
 
@@ -35,17 +48,20 @@ There is no Mac in the loop. The Xcode project is generated from `project.yml` w
 - **Test** runs the `Modules` package tests and the app tests on an iOS simulator.
 - **Unsigned IPA** builds with `CODE_SIGNING_ALLOWED=NO`, zips `Payload/Foyer.app` into `Foyer.ipa`, checks it with `scripts/verify-ipa.sh`, and uploads it.
 
+To build it yourself on a Mac with Xcode 27, run `xcodegen generate` and open `Foyer.xcodeproj`. Change `bundleIdPrefix` in `project.yml` if you sign it with your own team.
+
 ## Code layout
 
 - `App/` is the thin app target. It only wires modules together.
-- `Packages/Modules/` holds all the code. `*Core` targets (Foundation only) hold networking, models and logic. `*UI` targets hold the SwiftUI screens.
+- `Packages/Modules/` holds all the code. `*Core` targets (Foundation only) hold networking, models and logic. `*UI` targets hold the SwiftUI screens. `LibraryManagerCore` and `LibraryManagerUI` hold what the *arr services share.
 
 ## Adding a service
 
-Each service is a pair of targets in `Packages/Modules/Package.swift`:
+Each service is a `XCore` and `XUI` pair of targets in `Packages/Modules/Package.swift`, with a type conforming to `ServiceModule`, registered in one line in `App/FoyerApp.swift`. The full guides are:
 
-1. `XCore` (Foundation only): the API client, models, and optionally a `CalendarSource` and an `ActivitySource` (see `SonarrCore/SonarrSources.swift`).
-2. `XUI`: screens plus a type conforming to `ServiceModule` (`SharedUI/ServiceModule.swift`). It declares a `ServiceKind`, returns a library tab, its calendar and activity sources, and a connection test.
-3. Register it in `App/FoyerApp.swift`: `AppEnvironment.live(modules: [SonarrModule(), RadarrModule(), XModule()])`.
+- [Adding a service](docs/modules/adding-a-service.md), the general module framework.
+- [Arr-shaped services](docs/modules/arr-shaped-services.md), for services with the Sonarr/Radarr API shape such as Prowlarr or Readarr.
 
-Settings, the calendar and the activity view pick the new service up automatically.
+## License
+
+[MIT](LICENSE)
