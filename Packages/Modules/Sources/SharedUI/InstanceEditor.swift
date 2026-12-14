@@ -211,6 +211,7 @@ public struct InstanceEditor: View {
                 }
             }
             .navigationTitle(isEditing ? name : "Add \(mode.kind.displayName)")
+            .feedbackBanner()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

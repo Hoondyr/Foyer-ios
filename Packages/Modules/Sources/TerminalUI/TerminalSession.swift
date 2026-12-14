@@ -267,7 +267,7 @@ public final class TerminalSessions {
     @discardableResult
     public func open(_ transport: any TerminalTransport) -> TerminalSession {
         let session = TerminalSession(transport: transport, list: list)
-        list.open(title: session.title, host: session.host, id: session.id)
+        list.open(title: session.title, host: session.host, key: session.key, id: session.id)
         sessions.append(session)
         session.connect()
         return session
@@ -284,7 +284,40 @@ public final class TerminalSessions {
         list.close(session.id)
     }
 
-    /// The app went to the background.
+    /// Sessions open for one place, for its Terminal tile.
+    public func count(forKey key: String) -> Int { list.count(forKey: key) }
+
+    @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    @ObservationIgnored private var liveBeforeBackground: [UUID] = []
+
+    /// The app went to the background: keep the connections while iOS gives Foyer time
+    /// (about half a minute), then close them.
+    public func enteredBackground() {
+        liveBeforeBackground = list.live()
+        guard !liveBeforeBackground.isEmpty, backgroundTask == .invalid else { return }
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Terminal sessions") { [weak self] in
+            MainActor.assumeIsolated {
+                self?.suspendAll()
+                self?.endBackgroundTime()
+            }
+        }
+    }
+
+    /// The app is back: sessions that were live before and dropped since connect again.
+    public func becameActive() {
+        endBackgroundTime()
+        let ids = list.toReconnect(liveBeforeBackground)
+        liveBeforeBackground = []
+        for session in sessions where ids.contains(session.id) { session.connect() }
+    }
+
+    private func endBackgroundTime() {
+        guard backgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundTask)
+        backgroundTask = .invalid
+    }
+
+    /// iOS is about to stop Foyer in the background: close the connections cleanly.
     public func suspendAll() {
         for session in sessions { session.suspend() }
         list.markAllDisconnected()

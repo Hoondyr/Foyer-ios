@@ -16,7 +16,8 @@ struct SSHTransport: TerminalTransport {
     /// so Reconnect after a network change dials the right one.
     let address: @Sendable @MainActor () -> URL
 
-    var key: String { "ssh.\(instance.id.uuidString)" }
+    var key: String { Self.key(for: instance) }
+    static func key(for instance: ServiceInstance) -> String { "ssh.\(instance.id.uuidString)" }
     var title: String { instance.name }
     var host: String { SSHAddress.parts(of: instance.baseURL)?.host ?? instance.name }
 

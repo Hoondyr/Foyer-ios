@@ -115,6 +115,9 @@ private struct MachineTileView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
+        .overlay(alignment: .topTrailing) {
+            if let accessory = tile.accessory { accessory.padding(10) }
+        }
         .background(.background.secondary, in: .rect(cornerRadius: 16))
         .contentShape(.rect(cornerRadius: 16))
     }

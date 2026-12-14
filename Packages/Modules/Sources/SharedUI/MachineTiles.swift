@@ -24,9 +24,11 @@ public struct MachineTile: Identifiable {
     public let troubled: Bool
     public let order: Order
     public let destination: AnyView
+    /// Drawn in the tile's top corner, such as the Terminal tile's red count of open sessions.
+    public let accessory: AnyView?
 
     public init(id: String, key: String? = nil, title: String, systemImage: String, badge: String? = nil, troubled: Bool = false,
-                order: Order, destination: AnyView) {
+                order: Order, destination: AnyView, accessory: AnyView? = nil) {
         self.id = id
         self.key = key ?? title.lowercased()
         self.title = title
@@ -35,6 +37,7 @@ public struct MachineTile: Identifiable {
         self.troubled = troubled
         self.order = order
         self.destination = destination
+        self.accessory = accessory
     }
 
     public static func arranged(_ tiles: [MachineTile]) -> [MachineTile] {

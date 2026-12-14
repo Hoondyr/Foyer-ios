@@ -30,7 +30,7 @@ public struct SSHModule: ServiceModule {
     }
 
     @MainActor public func appOverlay() -> AnyView? {
-        AnyView(SessionsOverlay())
+        AnyView(TerminalLifecycle())
     }
 
     @MainActor public func settingsLinks() -> [SettingsLink] {
@@ -53,7 +53,8 @@ public struct SSHModule: ServiceModule {
         [MachineTile(
             id: "ssh.terminal.\(instance.id)", key: "terminal", title: "Terminal", systemImage: "terminal",
             badge: machine.status == .up ? nil : "Can't reach", troubled: machine.status == .down,
-            order: .terminal, destination: AnyView(SSHScreens.terminal(instance: instance))
+            order: .terminal, destination: AnyView(SSHScreens.terminal(instance: instance)),
+            accessory: AnyView(SessionCountBadge(key: SSHTransport.key(for: instance)))
         )]
     }
 

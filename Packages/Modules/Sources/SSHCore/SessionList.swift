@@ -11,10 +11,12 @@ public struct SessionInfo: Identifiable, Hashable, Sendable {
     public let id: UUID
     public let title: String
     public let host: String
+    /// The place the session belongs to, such as one SSH host (`TerminalTransport.key`).
+    public var key: String = ""
     public var state: SessionState
 }
 
-/// The open terminal sessions, for the floating button and the session list.
+/// The open terminal sessions, for the Terminal tile's count and the reconnect after the background.
 @MainActor
 @Observable
 public final class SessionList {
@@ -26,8 +28,8 @@ public final class SessionList {
     public var count: Int { sessions.count }
 
     @discardableResult
-    public func open(title: String, host: String, id: UUID = UUID()) -> UUID {
-        sessions.append(SessionInfo(id: id, title: title, host: host, state: .connecting))
+    public func open(title: String, host: String, key: String = "", id: UUID = UUID()) -> UUID {
+        sessions.append(SessionInfo(id: id, title: title, host: host, key: key, state: .connecting))
         return id
     }
 
@@ -46,5 +48,18 @@ public final class SessionList {
             if case .disconnected = sessions[index].state { continue }
             sessions[index].state = .disconnected(nil)
         }
+    }
+
+    /// Sessions open for one place, for the red count on its Terminal tile.
+    public func count(forKey key: String) -> Int {
+        0 // RED stub
+    }
+
+    public func live() -> [UUID] {
+        [] // RED stub
+    }
+
+    public func toReconnect(_ live: [UUID]) -> [UUID] {
+        [] // RED stub
     }
 }

@@ -137,6 +137,32 @@ private func freshDefaults() -> UserDefaults {
         list.markAllDisconnected()
         #expect(list.sessions.map(\.state) == [.disconnected(nil), .disconnected("Host closed the connection")])
     }
+
+    @Test func liveSessionsComeBackAfterBackground() {
+        let list = SessionList()
+        let a = list.open(title: "nas", host: "nas.local")
+        let b = list.open(title: "pi", host: "pi.local")
+        let c = list.open(title: "vm", host: "vm.local")
+        list.setState(.connected, for: a)
+        list.setState(.disconnected("Host closed the connection"), for: c)
+        let live = list.live()
+        #expect(live == [a, b])
+        list.markAllDisconnected()
+        #expect(list.toReconnect(live) == [a, b])
+        list.setState(.connecting, for: a)
+        list.close(b)
+        #expect(list.toReconnect(live).isEmpty)
+    }
+
+    @Test func countsSessionsPerPlace() {
+        let list = SessionList()
+        list.open(title: "nas", host: "nas.local", key: "ssh.1")
+        list.open(title: "nas", host: "nas.local", key: "ssh.1")
+        list.open(title: "pi", host: "pi.local", key: "ssh.2")
+        #expect(list.count(forKey: "ssh.1") == 2)
+        #expect(list.count(forKey: "ssh.2") == 1)
+        #expect(list.count(forKey: "ssh.3") == 0)
+    }
 }
 
 @Suite struct OpenSSHKeyFormatTests {

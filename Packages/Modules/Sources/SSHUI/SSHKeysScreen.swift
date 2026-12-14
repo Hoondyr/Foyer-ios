@@ -158,6 +158,7 @@ struct GenerateKeySheet: View {
             }
             .navigationTitle("Generate Key")
             .navigationBarTitleDisplayMode(.inline)
+            .feedbackBanner()
             .toolbar {
                 if made == nil {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -231,6 +232,7 @@ struct ImportKeySheet: View {
             }
             .navigationTitle("Import Key")
             .navigationBarTitleDisplayMode(.inline)
+            .feedbackBanner()
             .toolbar {
                 if added == nil {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
