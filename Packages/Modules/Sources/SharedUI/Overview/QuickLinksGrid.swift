@@ -27,6 +27,12 @@ struct QuickLinksGrid: View {
                     Button { openURL(link.url) } label: { tile(for: link) }
                         .buttonStyle(.plain)
                         .contextMenu { menu(for: link) }
+                        .itemConfirmation("Delete \(link.displayName)?", for: link, pending: $pendingDelete) { link in
+                            Button("Delete", role: .destructive) {
+                                SiteIconCache.remove(link.id)
+                                withAnimation { list.remove(id: link.id) }
+                            }
+                        }
                         .draggable(link.id.uuidString)
                         .dropDestination(for: String.self) { items, _ in
                             guard let raw = items.first, let id = UUID(uuidString: raw) else { return false }
@@ -46,17 +52,6 @@ struct QuickLinksGrid: View {
                 Text("Add sites you open often, like your indexers.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            }
-        }
-        .confirmationDialog(
-            "Delete \(pendingDelete?.displayName ?? "Link")?",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { link in
-            Button("Delete", role: .destructive) {
-                SiteIconCache.remove(link.id)
-                withAnimation { list.remove(id: link.id) }
             }
         }
     }

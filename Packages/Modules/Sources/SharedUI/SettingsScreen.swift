@@ -37,6 +37,14 @@ public struct SettingsScreen: View {
                                 Button("Edit", systemImage: "pencil") { editing = .edit(instance, kind) }
                                 Button("Remove", systemImage: "trash", role: .destructive) { pendingRemoval = instance }
                             }
+                            // On the row, so the question opens from the server long-pressed.
+                            .itemConfirmation("Remove \(instance.name)?", for: instance, pending: $pendingRemoval) { instance in
+                                Button("Remove", role: .destructive) {
+                                    do { try environment.instances.remove(id: instance.id) } catch { errorMessage = "Couldn't remove the server." }
+                                }
+                            } message: { _ in
+                                Text("Its API key is deleted from this device.")
+                            }
                         }
                     }
                 }
@@ -86,18 +94,6 @@ public struct SettingsScreen: View {
         }
         .sheet(item: $editing) { mode in
             InstanceEditor(mode: mode)
-        }
-        .confirmationDialog(
-            "Remove \(pendingRemoval?.name ?? "server")?",
-            isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingRemoval
-        ) { instance in
-            Button("Remove", role: .destructive) {
-                do { try environment.instances.remove(id: instance.id) } catch { errorMessage = "Couldn't remove the server." }
-            }
-        } message: { _ in
-            Text("Its API key is deleted from this device.")
         }
         .alert("Something Went Wrong", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("OK", role: .cancel) {}

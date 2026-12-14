@@ -128,6 +128,10 @@ struct ArtistDetailScreen: View {
                         }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
+                    .confirmationDialog("Delete \(model.artist.value?.artistName ?? "artist")?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { Task { await delete(files: false) } }
+                        Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
+                    }
                 }
             }
         }
@@ -141,10 +145,6 @@ struct ArtistDetailScreen: View {
             RenameFilesSheet(model: request.model) { ids in
                 if let artist = model.artist.value { renameFiles(ids, artist: artist) }
             }
-        }
-        .confirmationDialog("Delete \(model.artist.value?.artistName ?? "artist")?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { Task { await delete(files: false) } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(isPresented: $editing) {

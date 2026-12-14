@@ -66,16 +66,6 @@ public struct ManualImportScreen: View {
                 NavigationStack { bulkPicker(field, model: model, data: data) }
             }
         }
-        .confirmationDialog(
-            problemTitle,
-            isPresented: $confirmProblems,
-            titleVisibility: .visible
-        ) {
-            Button("Import Anyway", role: .destructive) { Task { await startImport() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(problemList)
-        }
     }
 
     // MARK: Content
@@ -191,6 +181,16 @@ public struct ManualImportScreen: View {
             }
             .buttonStyle(.glassProminent)
             .disabled(!model.canImport || isImporting)
+            .confirmationDialog(
+                problemTitle,
+                isPresented: $confirmProblems,
+                titleVisibility: .visible
+            ) {
+                Button("Import Anyway", role: .destructive) { Task { await startImport() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(problemList)
+            }
         }
         .controlSize(.large)
     }

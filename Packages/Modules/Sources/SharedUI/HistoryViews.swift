@@ -129,6 +129,7 @@ public struct HistoryRowButton: View {
     let scope: HistoryRowScope
     let select: (HistoryItem) -> Void
     let markFailed: (HistoryItem) -> Void
+    @Environment(\.historyFailurePrompt) private var failurePrompt
 
     public init(item: HistoryItem, scope: HistoryRowScope, select: @escaping (HistoryItem) -> Void, markFailed: @escaping (HistoryItem) -> Void) {
         self.item = item
@@ -152,6 +153,8 @@ public struct HistoryRowButton: View {
                 Button("Mark as Failed", systemImage: "xmark.circle", role: .destructive) { markFailed(item) }
             }
         }
+        // Asked from this row, so the confirmation opens from what was long-pressed.
+        .modifier(OptionalMarkFailedDialog(item: item, prompt: failurePrompt))
     }
 }
 
@@ -209,14 +212,14 @@ struct HistoryDetailSheet: View {
                         Button("Mark as Failed", role: .destructive) {
                             pendingFailure = item
                         }
+                        .modifier(MarkFailedDialog(pendingFailure: $pendingFailure) { item in
+                            if await markFailed(item) { dismiss() }
+                        })
                     }
                 }
             }
             .navigationTitle(item.event.label)
             .navigationBarTitleDisplayMode(.inline)
-            .modifier(MarkFailedDialog(pendingFailure: $pendingFailure) { item in
-                if await markFailed(item) { dismiss() }
-            })
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -272,7 +275,8 @@ private struct HistoryInteractions: ViewModifier {
             .sheet(item: $selected) { item in
                 HistoryDetailSheet(item: item, markFailed: run)
             }
-            .modifier(MarkFailedDialog(pendingFailure: $pendingFailure) { _ = await run($0) })
+            // Each row asks its own question (see HistoryRowButton).
+            .environment(\.historyFailurePrompt, HistoryFailurePrompt(pending: $pendingFailure) { _ = await run($0) })
     }
 
     private func run(_ item: HistoryItem) async -> Bool {
@@ -282,18 +286,45 @@ private struct HistoryInteractions: ViewModifier {
     }
 }
 
-/// "Mark as failed?", naming the release and what the server does next.
+/// The question a history row asks before Mark as Failed, handed down by `historyInteractions`.
+struct HistoryFailurePrompt {
+    let pending: Binding<HistoryItem?>
+    let perform: (HistoryItem) async -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var historyFailurePrompt: HistoryFailurePrompt?
+}
+
+/// The row's confirmation, when the list around it set one up.
+private struct OptionalMarkFailedDialog: ViewModifier {
+    let item: HistoryItem
+    let prompt: HistoryFailurePrompt?
+
+    func body(content: Content) -> some View {
+        if let prompt {
+            content.modifier(MarkFailedDialog(pendingFailure: prompt.pending, only: item, perform: prompt.perform))
+        } else {
+            content
+        }
+    }
+}
+
+/// "Mark as failed?", naming the release and what the server does next. Attached to the row or
+/// button it was asked from, so on iOS 26 it opens there instead of at the top of the screen.
 private struct MarkFailedDialog: ViewModifier {
     @Binding var pendingFailure: HistoryItem?
+    /// The row this is attached to; `nil` answers for any item.
+    var only: HistoryItem?
     let perform: (HistoryItem) async -> Void
     @Environment(AppEnvironment.self) private var environment
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
             "Mark as failed?",
-            isPresented: Binding(get: { pendingFailure != nil }, set: { if !$0 { pendingFailure = nil } }),
+            isPresented: Binding(get: { asked != nil }, set: { if !$0, asked != nil { pendingFailure = nil } }),
             titleVisibility: .visible,
-            presenting: pendingFailure
+            presenting: asked
         ) { item in
             Button("Mark as Failed", role: .destructive) {
                 Task { await perform(item) }
@@ -301,6 +332,11 @@ private struct MarkFailedDialog: ViewModifier {
         } message: { item in
             Text("\(item.sourceTitle)\n\nThe release is blocklisted so it won't be grabbed again. \(serviceName(item)) then searches for another if Redownload Failed is on.")
         }
+    }
+
+    private var asked: HistoryItem? {
+        guard let pendingFailure, only == nil || only?.id == pendingFailure.id else { return nil }
+        return pendingFailure
     }
 
     private func serviceName(_ item: HistoryItem) -> String {

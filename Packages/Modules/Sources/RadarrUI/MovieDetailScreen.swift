@@ -157,12 +157,12 @@ struct MovieDetailScreen: View {
                         }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
+                    .confirmationDialog("Delete \(model.movie.value?.title ?? "movie")?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { Task { await delete(files: false) } }
+                        Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
+                    }
                 }
             }
-        }
-        .confirmationDialog("Delete \(model.movie.value?.title ?? "movie")?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { Task { await delete(files: false) } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }

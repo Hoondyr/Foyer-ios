@@ -144,7 +144,7 @@ Copy the patterns in `SonarrUI` and `RadarrUI`. Keep logic out of views: anythin
 - **Detail:** load in `.task`, `LoadableView` for the first load, sections for related data. Pass `onChange` and `onDelete` back to the list, so the list updates without a reload.
 - **Actions:** buttons, toolbar items and long-press menus (`.contextMenu`). **Never swipe actions.**
 - **Edit forms:** a draft type that knows its start values, has a Reset for each changed field, and sends only what changed. See `FileEditDraft` in `Sources/LibraryManagerCore/FileEdit.swift`. A swipe down mustn't throw away an edit.
-- **Destructive actions** ask first with a `confirmationDialog` attached to the row or button that started them.
+- **Destructive actions** ask first with a `confirmationDialog` attached to the row or button that started them. On iOS 26 the dialog is a popover pointing at the view it hangs off, so one on the whole screen points at the top. For a question about one item of a list, use `itemConfirmation(_:for:pending:)` from SharedUI on the row or card; for a toolbar action, put it on that button or menu.
 - **Bulk actions** use floating buttons at the bottom with **no bar or blur behind them** (`BulkActionButtons` in `Sources/LibraryManagerUI/BulkEditViews.swift`). With several servers, changes that belong to one server (profile, root folder, tags) are offered only when every pick is on one server (`BulkServerSection`).
 - **Paired buttons** (two side by side, or stacked) use the same control size and font. Never let only one of them shrink to fit (`minimumScaleFactor`). If the words don't fit side by side, stack the buttons at full width, as the folder sheet does.
 - **Images** come only from the server (`PosterView`, `ImageLoader`). No outside image sources.

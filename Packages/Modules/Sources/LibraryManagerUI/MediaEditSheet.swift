@@ -32,26 +32,30 @@ public struct MediaEditSheet<Content: View>: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
-                        if isSaving {
-                            ProgressView()
-                        } else {
-                            Button("Save") {
-                                if pathChanged {
-                                    askMove = true
-                                } else {
-                                    // Set before the task starts, so a second tap finds Save gone.
-                                    isSaving = true
-                                    Task { await submit(moveFiles: false) }
+                        // The question hangs off the Save spot, not the form, so it opens from
+                        // Save; it sits on the group because Save is disabled while it shows.
+                        Group {
+                            if isSaving {
+                                ProgressView()
+                            } else {
+                                Button("Save") {
+                                    if pathChanged {
+                                        askMove = true
+                                    } else {
+                                        // Set before the task starts, so a second tap finds Save gone.
+                                        isSaving = true
+                                        Task { await submit(moveFiles: false) }
+                                    }
                                 }
+                                .disabled(!hasChanges || askMove)
                             }
-                            .disabled(!hasChanges || askMove)
+                        }
+                        .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+                            Button("Move") { isSaving = true; Task { await submit(moveFiles: true) } }
+                            Button("Don't Move") { isSaving = true; Task { await submit(moveFiles: false) } }
+                            Button("Cancel", role: .cancel) {}
                         }
                     }
-                }
-                .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-                    Button("Move") { isSaving = true; Task { await submit(moveFiles: true) } }
-                    Button("Don't Move") { isSaving = true; Task { await submit(moveFiles: false) } }
-                    Button("Cancel", role: .cancel) {}
                 }
                 .feedbackBanner()
         }
