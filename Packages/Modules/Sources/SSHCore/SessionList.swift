@@ -52,14 +52,20 @@ public final class SessionList {
 
     /// Sessions open for one place, for the red count on its Terminal tile.
     public func count(forKey key: String) -> Int {
-        0 // RED stub
+        sessions.filter { $0.key == key }.count
     }
 
+    /// The sessions connected or connecting, noted when the app goes to the background.
     public func live() -> [UUID] {
-        [] // RED stub
+        sessions.filter { if case .disconnected = $0.state { false } else { true } }.map(\.id)
     }
 
+    /// Of the sessions that were live before the background, the ones that are down now and
+    /// should connect again when the app comes back. Closed sessions are left out.
     public func toReconnect(_ live: [UUID]) -> [UUID] {
-        [] // RED stub
+        sessions.filter { info in
+            guard live.contains(info.id), case .disconnected = info.state else { return false }
+            return true
+        }.map(\.id)
     }
 }
