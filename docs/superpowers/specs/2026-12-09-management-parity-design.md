@@ -257,6 +257,7 @@ Deferred review findings are tracked in `/mnt/project-files/foyer/deferred-issue
   - One exception (the person, 2026-12-12): music art Lidarr has none for comes from Deezer, matched by MusicBrainz ID only, with a switch in the Lidarr server editor (on by default). Only the IDs are sent. See the Lidarr spec, "Missing art from Deezer".
 - Each phase gets a plan before code. Replies name the skills used.
 - Each phase is fast-forwarded to main once its CI is green and the person has said they're happy with the branch's test build (no pull request). Fixes found while testing stay on the same branch until then. The push itself builds the IPA, so no manual build is started (a manual run cancels the push run and starts over).
+- Never cut a CI run short (the person, 2026-12-14: "we are wasting a lot of CI time by just cancelling things when they are almost done"). Don't push to a branch while its run is going; batch commits into one push after it finishes. Before fast-forwarding main, check main has no run in progress. Never cancel or restart a nearly done run.
 - Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` only. No session links.
 - Branches get meaningful names (`feat/history`, `fix/polish-1`), never an auto-generated `claude/project-…` name (the person, 2026-12-10).
 - Every important decision, preference or change of direction is written into this spec and the current phase plan as it is made, not left in chat.
