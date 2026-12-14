@@ -30,13 +30,18 @@ public struct TileLayout: Codable, Hashable, Sendable {
     public mutating func hide(_ key: String) { hidden.insert(key) }
     public mutating func show(_ key: String) { hidden.remove(key) }
 
-    /// Moves within `keys` (every tile, in the order the person sees them) and saves that order.
+    /// Moves within `keys` (this machine's tiles, in the order the person sees them). Saved
+    /// keys this machine doesn't have keep their places: this machine's tiles are moved
+    /// among the places its own tiles held.
     public mutating func move(keys: [String], from source: IndexSet, to destination: Int) {
-        var keys = keys
-        let moving = source.sorted().map { keys[$0] }
+        var moved = keys
+        let moving = source.sorted().map { moved[$0] }
         let before = source.filter { $0 < destination }.count
-        for index in source.sorted(by: >) { keys.remove(at: index) }
-        keys.insert(contentsOf: moving, at: destination - before)
-        order = keys
+        for index in source.sorted(by: >) { moved.remove(at: index) }
+        moved.insert(contentsOf: moving, at: destination - before)
+        let full = order + keys.filter { !order.contains($0) }
+        let mine = Set(keys)
+        var next = moved.makeIterator()
+        order = full.map { mine.contains($0) ? (next.next() ?? $0) : $0 }
     }
 }

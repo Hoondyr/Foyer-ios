@@ -16,7 +16,8 @@ public struct MachineTileGrid: View {
 
     public var body: some View {
         let arranged = store.arrange(tiles)
-        Group {
+        // A stable container, so hiding the last tile doesn't close the Edit Tiles sheet.
+        VStack(spacing: 0) {
             if arranged.shown.isEmpty {
                 Button("Show Tiles", systemImage: "square.grid.2x2") { editing = true }
                     .frame(maxWidth: .infinity, alignment: .leading)

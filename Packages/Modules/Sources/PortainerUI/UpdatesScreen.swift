@@ -52,7 +52,7 @@ struct UpdatesScreen: View {
                     Text(model.updateCount == 0 ? "All up to date" : model.updateCount == 1 ? "1 update" : "\(model.updateCount) updates")
                 } footer: {
                     if let checked = model.checked {
-                        Text("Checked \(checked.formatted(.relative(presentation: .named))). Each image's tag on its registry is compared with the image on this machine. Images from a private registry need a sign-in under Registry Sign-ins.")
+                        Text("Checked \(checked.formatted(.relative(presentation: .named))). Private images need a sign-in (the key button).")
                     }
                 }
             }
@@ -66,9 +66,7 @@ struct UpdatesScreen: View {
                 .disabled({ if case .loading = model.state { true } else { false } }())
             }
             ToolbarItem(placement: .primaryAction) {
-                Menu("More", systemImage: "ellipsis") {
-                    Button("Registry Sign-ins", systemImage: "key") { signIns = true }
-                }
+                Button("Registry Sign-ins", systemImage: "key") { signIns = true }
             }
         }
         .sheet(isPresented: $signIns, onDismiss: { Task { await model.check(force: true) } }) {
