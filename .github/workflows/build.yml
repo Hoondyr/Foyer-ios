@@ -10,6 +10,8 @@ on:
     paths-ignore: ["docs/**", "**/*.md", ".superpowers/**"]
   workflow_dispatch:
 
+# SwiftTerm runs a build plugin (SwiftTermBuildInfoPlugin: build info and a terminfo table,
+# read 2026-12-14). CI has no one to click "Trust", so every xcodebuild skips plugin validation.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   # A new push waits for the running build instead of cancelling it (the person, 2026-12-14:
@@ -53,7 +55,7 @@ jobs:
         working-directory: Packages/Modules
         run: |
           set -o pipefail
-          xcodebuild test -scheme Modules-Package -destination "$DEST" -configuration Release ENABLE_TESTABILITY=YES \
+          xcodebuild test -skipPackagePluginValidation -scheme Modules-Package -destination "$DEST" -configuration Release ENABLE_TESTABILITY=YES \
             -only-testing:LibraryManagerCoreTests/MultiServerLoadTests \
             -only-testing:SharedUITests/TickedConnectionsTests \
             -only-testing:SonarrCoreTests/SeriesMultiServerTests \
@@ -69,12 +71,12 @@ jobs:
         working-directory: Packages/Modules
         run: |
           set -o pipefail
-          xcodebuild test -scheme Modules-Package -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
+          xcodebuild test -skipPackagePluginValidation -scheme Modules-Package -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
 
       - name: Test app
         run: |
           set -o pipefail
-          xcodebuild test -project Foyer.xcodeproj -scheme Foyer -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
+          xcodebuild test -skipPackagePluginValidation -project Foyer.xcodeproj -scheme Foyer -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
 
   ipa:
     name: Unsigned IPA
@@ -93,7 +95,7 @@ jobs:
       - name: Build unsigned app
         run: |
           set -o pipefail
-          xcodebuild build \
+          xcodebuild build -skipPackagePluginValidation \
             -project Foyer.xcodeproj \
             -scheme Foyer \
             -configuration Release \
