@@ -141,6 +141,9 @@ public struct MachineHeader<Extra: View>: View {
                 if let memory = machine.memory {
                     Text("· \(memory.formatted(.number.precision(.fractionLength(0))))% RAM").monospacedDigit()
                 }
+                if let temperature = machine.temperature {
+                    Text("· \(temperature.formatted(.number.precision(.fractionLength(0))))°C").monospacedDigit()
+                }
             }
             .font(.subheadline)
             extra

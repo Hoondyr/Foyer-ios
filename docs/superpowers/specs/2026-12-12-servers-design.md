@@ -260,6 +260,11 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - Updates rows are quieter (the person: the buttons had too much text): name, image (one line) and status, with two round icon buttons on the right for an update (see what's new; recreate with the latest image). Long-press shows both with their full names.
 - Private registries: Registry Sign-ins (host, username, token) on the Updates screen, kept in the phone's Keychain per Portainer server and sent with the update check. Portainer's own saved registries can't be used: its proxy only fills them in for pulls, and it never hands their passwords out.
 
+### S4 round 3, 2026-12-14 (the person: "servers looks good")
+- The Stacks tile counts Portainer's stacks too: stopping a stack in Portainer removes its containers, so "2 of 2 running" hid two stopped stacks. Stacks = Portainer's stacks for the environment plus compose projects Portainer doesn't manage; a stack runs when Portainer calls it active or any of its containers runs.
+- The machine header adds the temperature Beszel reports ("· 52°C").
+- CPU and RAM look a little behind because Beszel's agent reports about once a minute (an average over that minute); Foyer already reloads every 30 seconds. Live numbers come with SSH (S6's Processes tool).
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.

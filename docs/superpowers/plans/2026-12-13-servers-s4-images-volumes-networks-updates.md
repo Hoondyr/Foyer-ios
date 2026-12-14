@@ -113,3 +113,10 @@ The person: "Looks good", then six asks. Decisions (also in the spec's "S4 round
 7. **Quieter Updates rows** (the person, 2026-12-14: too much text on the buttons): name, image on one line, status label; for an update, two round icon-only buttons (safari: See What's New; arrow.down.circle: Recreate with Latest Image) with their names kept for VoiceOver and in the long-press menu.
 
 Tests (RED first): `TileLayoutTests` (savedOrder, unseenTilesGoLast, hiddenAreSeparate, moveReorders, codableRoundTrip), `PortainerMachinesTests.stacksAreCountedFromContainers`, `RegistryAuthTests` (matchesHost, dockerHubWhenNoHost, noMatchIsNil, headerIsBase64URLJSON), `ImageClientTests.digestSendsRegistryAuth`, `UpdatesModelTests.privateImageUsesItsSignIn`, `RegistryCredentialStoreTests.savesAndLoads`.
+
+
+## Round 3 (2026-12-14)
+The person: "servers looks good", with: the Stacks tile said 2 of 2 running with 4 stacks (2 stopped); temperature in the at-a-glance header; CPU and RAM look stale.
+- `PortainerMachines` also asks `stacks(env:)` (a failure falls back to the containers' compose labels). Test: `PortainerMachinesTests.stoppedStacksComeFromPortainer`.
+- `MachineHeader` shows `machine.temperature`.
+- Stale CPU and RAM: Beszel's one-minute agent interval, not Foyer (already reloading every 30 s). No change; live numbers with SSH in S6.
