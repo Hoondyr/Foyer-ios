@@ -220,6 +220,6 @@ import Testing
         #expect(records.map(\.albumId) == [30])
         let sent = query()
         #expect(sent["artistId"] == "2")
-        #expect(sent["includeAlbum"] == "true")
+        #expect(sent["includeAlbum"] == "false")
     }
 }

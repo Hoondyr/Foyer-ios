@@ -80,8 +80,13 @@ public final class SeriesDetailModel {
             downloadState(status: $0.status, trackedDownloadState: $0.trackedDownloadState, size: $0.size, sizeleft: $0.sizeleft, timeleft: $0.timeleft)
         }
         let left = !Set(downloads.keys).subtracting(next.keys).isEmpty
+        // Keep the old state until the reload lands, so a cut-short or failed reload is tried again next poll.
+        if left {
+            await load()
+            if Task.isCancelled { return }
+            if case .failed = series { return }
+        }
         downloads = next
-        if left { await load() }
     }
 
     /// How many of a season's episodes are downloading, and how many wait in the queue otherwise.

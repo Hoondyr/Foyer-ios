@@ -57,8 +57,13 @@ public final class AlbumDetailModel {
         do { records = try await client.queueDetails(artistID: artistID) } catch { return }
         let next = lidarrDownloads(records)[albumID]
         let left = download != nil && next == nil
+        // Keep the old state until the reload lands, so a cut-short or failed reload is tried again next poll.
+        if left {
+            await load()
+            if Task.isCancelled { return }
+            if case .failed = album { return }
+        }
         download = next
-        if left { await load() }
     }
 
     public func load() async {

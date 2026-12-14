@@ -222,7 +222,6 @@ public struct SonarrClient: SonarrServicing {
     public func queueDetails(seriesID: Int) async throws(APIError) -> [SonarrQueueRecord] {
         try await send(.json(.get, "api/v3/queue/details", query: [
             URLQueryItem(name: "seriesId", value: String(seriesID)),
-            URLQueryItem(name: "includeEpisode", value: "true"),
         ]))
     }
 

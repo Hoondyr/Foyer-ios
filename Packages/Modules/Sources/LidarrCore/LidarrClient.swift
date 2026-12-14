@@ -178,7 +178,8 @@ public struct LidarrClient: LidarrServicing {
     public func queueDetails(artistID: Int) async throws(APIError) -> [LidarrQueueRecord] {
         try await send(.json(.get, "api/v1/queue/details", query: [
             URLQueryItem(name: "artistId", value: String(artistID)),
-            URLQueryItem(name: "includeAlbum", value: "true"),
+            // The top-level albumId is enough; Lidarr would embed the whole album by default.
+            URLQueryItem(name: "includeAlbum", value: "false"),
         ]))
     }
 

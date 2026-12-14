@@ -99,7 +99,8 @@ actor FakeLidarr: LidarrServicing {
     func set(queueDetails: [LidarrQueueRecord]) { queueDetailsReply = queueDetails }
     func set(queueDetailsFailure: APIError?) { self.queueDetailsFailure = queueDetailsFailure }
     func queueDetails(artistID: Int) async throws(APIError) -> [LidarrQueueRecord] {
-        try record("queue-details")
+        // Only queueDetailsFailure fails this call, so a test can fail the reload behind it.
+        calls.append("queue-details")
         if let queueDetailsFailure { throw queueDetailsFailure }
         return queueDetailsReply
     }

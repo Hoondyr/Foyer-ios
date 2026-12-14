@@ -79,8 +79,13 @@ public final class ArtistDetailModel {
         do { records = try await client.queueDetails(artistID: artistID) } catch { return }
         let next = lidarrDownloads(records)
         let left = !Set(downloads.keys).subtracting(next.keys).isEmpty
+        // Keep the old state until the reload lands, so a cut-short or failed reload is tried again next poll.
+        if left {
+            await load()
+            if Task.isCancelled { return }
+            if case .failed = artist { return }
+        }
         downloads = next
-        if left { await load() }
     }
 
     public func toggleArtistMonitored() async {

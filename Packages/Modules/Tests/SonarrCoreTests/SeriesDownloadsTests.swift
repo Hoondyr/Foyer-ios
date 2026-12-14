@@ -61,4 +61,19 @@ func sonarrQueue(_ entries: [(Int?, String)]) throws -> [SonarrQueueRecord] {
         #expect(await fake.calls.filter { $0 == "series/1" }.count == 2)
         #expect(model.downloads.isEmpty)
     }
+
+    /// A reload that fails leaves the old state, so the next poll tries the reload again.
+    @Test func failedReloadIsRetried() async throws {
+        let model = await loadedModel()
+        await fake.set(queueDetails: try sonarrQueue([(12, "downloading")]))
+        await model.refreshDownloads()
+        await fake.set(queueDetails: [])
+        await fake.set(failure: .unreachable("x"))
+        await model.refreshDownloads()
+        #expect(model.downloads[12] != nil)
+        await fake.set(failure: nil)
+        await model.refreshDownloads()
+        #expect(model.downloads.isEmpty)
+        #expect(await fake.calls.filter { $0 == "series/1" }.count == 3)
+    }
 }

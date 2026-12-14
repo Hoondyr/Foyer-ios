@@ -48,7 +48,8 @@ actor FakeRadarr: RadarrServicing {
     func set(queueDetails: [RadarrQueueRecord]) { queueDetailsReply = queueDetails }
     func set(queueDetailsFailure: APIError?) { self.queueDetailsFailure = queueDetailsFailure }
     func queueDetails(movieID: Int) async throws(APIError) -> [RadarrQueueRecord] {
-        try record("queue-details")
+        // Only queueDetailsFailure fails this call, so a test can fail the reload behind it.
+        calls.append("queue-details")
         if let queueDetailsFailure { throw queueDetailsFailure }
         return queueDetailsReply
     }

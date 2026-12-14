@@ -251,6 +251,6 @@ import Testing
         #expect(records.map(\.episodeId) == [12])
         let items = URLComponents(url: try #require(StubURLProtocol.requests(for: host).last?.url), resolvingAgainstBaseURL: false)?.queryItems ?? []
         #expect(items.contains(URLQueryItem(name: "seriesId", value: "1")))
-        #expect(items.contains(URLQueryItem(name: "includeEpisode", value: "true")))
+        #expect(items.count == 1)
     }
 }

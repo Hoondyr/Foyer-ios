@@ -120,7 +120,11 @@ struct AlbumDetailScreen: View {
         }
         .pollingDownloads { await model.refreshDownloads() }
         .task {
-            if case .idle = model.album { await model.load() }
+            if case .idle = model.album {
+                await model.load()
+                // Opened without its artist, the first poll found no album yet; don't wait 5 s for the status.
+                await model.refreshDownloads()
+            }
             if case .idle = history.state { await history.load() }
         }
     }

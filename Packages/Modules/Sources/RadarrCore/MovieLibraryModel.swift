@@ -204,8 +204,13 @@ public final class MovieDetailModel {
             downloadState(status: $0.status, trackedDownloadState: $0.trackedDownloadState, size: $0.size, sizeleft: $0.sizeleft, timeleft: $0.timeleft)
         }[movieID]
         let left = download != nil && next == nil
+        // Keep the old state until the reload lands, so a cut-short or failed reload is tried again next poll.
+        if left {
+            await load()
+            if Task.isCancelled { return }
+            if case .failed = movie { return }
+        }
         download = next
-        if left { await load() }
     }
 
     public func toggleMonitored() async {
