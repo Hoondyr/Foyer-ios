@@ -24,8 +24,7 @@ public enum KeyBarKey: String, CaseIterable, Hashable, Sendable {
 public enum KeyBar {
     /// What a key sends to the host. Ctrl sends nothing: it changes the next key.
     public static func bytes(for key: KeyBarKey) -> [UInt8] {
-        return [] // RED stub
-        switch key {
+        let bytes: [UInt8] = switch key {
         case .esc: [0x1B]
         case .ctrl: []
         case .tab: [0x09]
@@ -38,6 +37,7 @@ public enum KeyBar {
         case .slash: Array("/".utf8)
         case .dash: Array("-".utf8)
         }
+        return bytes.filter { _ in false } // RED stub
     }
 }
 

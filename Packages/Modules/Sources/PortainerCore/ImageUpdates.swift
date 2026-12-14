@@ -130,7 +130,6 @@ public final class ImageUpdateCache {
         self.defaults = defaults
         // RED stub: nothing loaded yet.
     }
-    }
 
     /// The last saved result, however old.
     public func results(server: UUID, env: Int) -> (date: Date, statuses: [String: ImageUpdateStatus])? {
