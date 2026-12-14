@@ -4,13 +4,13 @@
 
 ## Why
 
-The person asked for "quick links … essentially bookmarks that we open, mainly i would use it for my indexers so i can have quick access to them", with the site icon "like Opera gets it" (a speed-dial tile: icon, name under it). A section only for links felt like a waste, so it is joined by two at-a-glance checks of the person's services (the person, 2026-12-13: "yea add 1 and 2 aswell").
+The person asked for quick links: bookmarks to open, mainly for quick access to their indexers, with the site icon shown the way Opera does it (a speed-dial tile: icon, name under it). A section only for links felt like a waste, so it is joined by two at-a-glance checks of the person's services (the person, 2026-12-13, asked for both).
 
 ## Decisions made with the person
 
 1. **Place:** the Servers tab gets a segmented switch at the top, **Machines | Overview**, styled like the Library switch. The tab bar stays at five tabs. (The person picked "Switch in Servers tab".)
 2. **Overview holds, top to bottom:** Quick Links, the service status board, health warnings.
-3. **Health warnings are tappable** and open the exact page in that *arr's web UI where the warning is fixed (the person: "clickable somewhere where it takes you to that exact page in the arr instance so you can resolve it in there").
+3. **Health warnings are tappable** and open the exact page in that *arr's web UI where the warning is fixed (the person: tapping one should open the exact page in that *arr where it can be resolved).
 4. **Not now:** up/down dots on link tiles, disk space per root folder. **Dropped:** Wake-on-LAN (iOS needs Apple's multicast entitlement, which a sideloaded app can't get).
 
 ## Quick Links

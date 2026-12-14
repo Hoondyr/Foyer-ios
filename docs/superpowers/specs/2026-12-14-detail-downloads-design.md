@@ -1,6 +1,6 @@
 # Downloads on detail screens — design
 
-**Status:** approved by the person 2026-12-14 ("Yea sounds good"). Short design (a small change).
+**Status:** approved by the person 2026-12-14. Short design (a small change).
 
 ## Why
 A show's detail screen said "Missing" for episodes that Activity showed downloading or queued (screenshots, 2026-12-14). The detail screens only look at files on disk and never ask the server's queue. The person wants the detail screen to tell the truth about what is on its way.

@@ -9,7 +9,7 @@ Device testing showed two gaps:
 
 ## Goals
 - Interactive search from an episode, a season, and a movie. It lists every release the server finds, and you can grab one.
-- Every field the web UI shows sits on the card itself. The person said "all info would be shown as it's all important". Nothing is hidden behind a tap.
+- Every field the web UI shows sits on the card itself. The person wants all of it shown, since all of it matters. Nothing is hidden behind a tap.
 - Clear feedback for Search, Grab and every other command: what started, when it finished, and whether it failed.
 
 ## Non-goals
