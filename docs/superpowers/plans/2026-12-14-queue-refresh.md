@@ -1,6 +1,6 @@
 # Pull to refresh asks the download client (plan)
 
-**Status:** asked for by the person 2026-12-14, built on `feat/queue-refresh`.
+**Status:** done, merged into main 2026-12-14 after the person tested it.
 
 **Ask (the person, 2026-12-14):** pulling to refresh showed the server's stale queue. In the web UI the Queue's Refresh button makes Sonarr/Radarr check the download client at once. Foyer's pull to refresh should do the same, on Activity and on the series, movie, artist and album screens ("downloads in details … would also get fixed in there?").
 
