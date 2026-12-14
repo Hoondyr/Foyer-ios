@@ -138,3 +138,83 @@ private func freshDefaults() -> UserDefaults {
         #expect(list.sessions.map(\.state) == [.disconnected(nil), .disconnected("Host closed the connection")])
     }
 }
+
+@Suite struct OpenSSHKeyFormatTests {
+    static let seed = (0..<32).map { UInt8($0) }
+    static let publicKey: [UInt8] = Array(hexBytes: "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8")
+    /// Written by Python's `cryptography` for the same key (checkint 0x19c7827d, no comment).
+    static let reference = """
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtz
+    c2gtZWQyNTUxOQAAACADoQe/884Qvh1w3RjnS8CZZ+TWMJulDV8d3IZkElUxuAAA
+    AIgZx4J9GceCfQAAAAtzc2gtZWQyNTUxOQAAACADoQe/884Qvh1w3RjnS8CZZ+TW
+    MJulDV8d3IZkElUxuAAAAEAAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0e
+    HwOhB7/zzhC+HXDdGOdLwJln5NYwm6UNXx3chmQSVTG4AAAAAAECAwQF
+    -----END OPENSSH PRIVATE KEY-----
+    """
+
+    static func key(comment: String) -> String {
+        OpenSSHKeyFormat.ed25519(privateKey: seed, publicKey: publicKey, comment: comment, checkInt: 0x19c7_827d)
+    }
+
+    /// The private section's bytes, read the way OpenSSH reads them.
+    static func section(of pem: String) -> [UInt8]? {
+        guard let payload = OpenSSHKeyFormat.payload(of: pem) else { return nil }
+        var offset = OpenSSHKeyFormat.magic.count
+        for _ in 0..<3 { _ = OpenSSHKeyFormat.readString(payload, &offset) }
+        _ = OpenSSHKeyFormat.readInt(payload, &offset)
+        _ = OpenSSHKeyFormat.readString(payload, &offset)
+        return OpenSSHKeyFormat.readString(payload, &offset)
+    }
+
+    /// A key with the fault Citadel's writer has: a whole block of padding added to a full section.
+    static func faulty(comment: String) -> String {
+        var payload = OpenSSHKeyFormat.payload(of: key(comment: comment))!
+        let length = UInt32(section(of: key(comment: comment))!.count + 8)
+        payload += (1...8).map { UInt8($0) }
+        payload.replaceSubrange(payload.count - Int(length) - 4..<payload.count - Int(length), with: OpenSSHKeyFormat.bigEndian(length))
+        return OpenSSHKeyFormat.armor(payload)
+    }
+
+    @Test func matchesOpenSSHLayout() {
+        #expect(OpenSSHKeyFormat.payload(of: Self.key(comment: "")) == OpenSSHKeyFormat.payload(of: Self.reference))
+    }
+
+    @Test func fullSectionGetsNoPadding() throws {
+        let section = try #require(Self.section(of: Self.key(comment: "foyer")))
+        #expect(section.count == 136)
+        #expect(section.count % 8 == 0)
+    }
+
+    @Test func wrapsLikeOpenSSH() {
+        let lines = Self.key(comment: "foyer").split(separator: "\n")
+        #expect(lines.first == "-----BEGIN OPENSSH PRIVATE KEY-----")
+        #expect(lines.last == "-----END OPENSSH PRIVATE KEY-----")
+        #expect(lines.dropFirst().dropLast().allSatisfy { $0.count <= 70 })
+    }
+
+    @Test func repairsAFullBlockOfPadding() {
+        let broken = Self.faulty(comment: "foyer")
+        #expect(Self.section(of: broken)?.count == 144)
+        #expect(OpenSSHKeyFormat.repairingPadding(broken) == Self.key(comment: "foyer"))
+    }
+
+    @Test func leavesGoodKeysAlone() {
+        #expect(OpenSSHKeyFormat.repairingPadding(Self.key(comment: "foyer")) == nil)
+        #expect(OpenSSHKeyFormat.repairingPadding(Self.reference) == nil)
+        #expect(OpenSSHKeyFormat.repairingPadding("not a key") == nil)
+    }
+}
+
+private extension Array where Element == UInt8 {
+    init(hexBytes hex: String) {
+        var bytes: [UInt8] = []
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            bytes.append(UInt8(hex[index..<next], radix: 16)!)
+            index = next
+        }
+        self = bytes
+    }
+}

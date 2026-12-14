@@ -120,13 +120,14 @@ struct SSHTransport: TerminalTransport {
     /// The sign-in for a saved key; a wrong passphrase says so.
     static func authentication(username: String, key: SSHPrivateKey) throws(SSHKeyCrypto.KeyError) -> Unchecked<SSHAuthenticationMethod> {
         let decryptionKey = key.passphrase.flatMap { $0.isEmpty ? nil : Data($0.utf8) }
-        let kind = try SSHKeyCrypto.privateKey(pem: key.pem, passphrase: key.passphrase).kind
+        let pem = SSHKeyCrypto.readable(key.pem)
+        let kind = try SSHKeyCrypto.privateKey(pem: pem, passphrase: key.passphrase).kind
         do {
             switch kind {
             case .ed25519:
-                return Unchecked(.ed25519(username: username, privateKey: try Curve25519.Signing.PrivateKey(sshEd25519: key.pem, decryptionKey: decryptionKey)))
+                return Unchecked(.ed25519(username: username, privateKey: try Curve25519.Signing.PrivateKey(sshEd25519: pem, decryptionKey: decryptionKey)))
             case .rsa:
-                return Unchecked(.rsa(username: username, privateKey: try Insecure.RSA.PrivateKey(sshRsa: key.pem, decryptionKey: decryptionKey)))
+                return Unchecked(.rsa(username: username, privateKey: try Insecure.RSA.PrivateKey(sshRsa: pem, decryptionKey: decryptionKey)))
             }
         } catch {
             throw SSHKeyCrypto.map(error, hadPassphrase: decryptionKey != nil)
