@@ -341,12 +341,12 @@ struct SeriesListScreen: View {
 
     private func row(_ served: Served<Series>) -> some View {
         SeriesRow(series: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil,
-                  isDownloading: model.downloading.contains(served.id))
+                  downloads: model.downloading[served.id])
     }
 
     private func card(_ served: Served<Series>, isSelected: Bool?) -> some View {
         SeriesCard(series: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil,
-                   isDownloading: model.downloading.contains(served.id))
+                   downloads: model.downloading[served.id])
     }
 
     /// The long-press menu, the same in the list and the grid.
@@ -446,8 +446,9 @@ struct SeriesCard: View {
     let isSelected: Bool?
     /// Shown when several servers are ticked.
     var serverName: String?
-    /// Something of this series is in the queue: the bar turns purple, as in Sonarr.
-    var isDownloading = false
+    /// New episodes of this series in the queue, if any of it is: the bar turns purple and fills
+    /// with them too, so a show with no files yet still shows its downloads.
+    var downloads: Int?
 
     var body: some View {
         PosterCard(
@@ -460,8 +461,8 @@ struct SeriesCard: View {
                 ServerNameLabel(name: serverName)
             }
             if let stats = series.statistics, stats.episodeCount > 0 {
-                ProgressView(value: Double(stats.episodeFileCount), total: Double(stats.episodeCount))
-                    .tint(isDownloading ? ActivityStatus.downloading.color : SeriesProgressKind(files: stats.episodeFileCount, total: stats.episodeCount, status: series.status, monitored: series.monitored).color)
+                ProgressView(value: Double(min(stats.episodeFileCount + (downloads ?? 0), stats.episodeCount)), total: Double(stats.episodeCount))
+                    .tint(downloads != nil ? ActivityStatus.downloading.color : SeriesProgressKind(files: stats.episodeFileCount, total: stats.episodeCount, status: series.status, monitored: series.monitored).color)
                     .accessibilityLabel("\(stats.episodeFileCount) of \(stats.episodeCount) episodes")
             } else {
                 // Keeps every card the same height.
@@ -476,8 +477,9 @@ struct SeriesRow: View {
     let connection: Connection?
     /// Shown when several servers are ticked.
     var serverName: String?
-    /// Something of this series is in the queue: the bar turns purple, as in Sonarr.
-    var isDownloading = false
+    /// New episodes of this series in the queue, if any of it is: the bar turns purple and fills
+    /// with them too, so a show with no files yet still shows its downloads.
+    var downloads: Int?
 
     private var progress: (files: Int, total: Int)? {
         guard let stats = series.statistics, stats.episodeCount > 0 else { return nil }
@@ -500,10 +502,11 @@ struct SeriesRow: View {
                 }
                 if let progress {
                     HStack(spacing: 8) {
-                        ProgressView(value: Double(progress.files), total: Double(progress.total))
-                            .tint(isDownloading ? ActivityStatus.downloading.color : SeriesProgressKind(files: progress.files, total: progress.total, status: series.status, monitored: series.monitored).color)
+                        ProgressView(value: Double(min(progress.files + (downloads ?? 0), progress.total)), total: Double(progress.total))
+                            .tint(downloads != nil ? ActivityStatus.downloading.color : SeriesProgressKind(files: progress.files, total: progress.total, status: series.status, monitored: series.monitored).color)
                             .frame(maxWidth: 120)
-                        Text("\(progress.files)/\(progress.total)")
+                        // Like Sonarr's "1/12 (+2 downloading)", shortened.
+                        Text("\(progress.files)/\(progress.total)" + (downloads.map { $0 > 0 ? " +\($0)" : "" } ?? ""))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()

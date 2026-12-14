@@ -283,12 +283,12 @@ struct ArtistListScreen: View {
 
     private func row(_ served: Served<Artist>) -> some View {
         ArtistRow(artist: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil,
-                  isDownloading: model.downloading.contains(served.id))
+                  isDownloading: model.downloading[served.id] != nil)
     }
 
     private func card(_ served: Served<Artist>, isSelected: Bool?) -> some View {
         ArtistCard(artist: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected,
-                   serverName: showsServer ? served.server.name : nil, isDownloading: model.downloading.contains(served.id))
+                   serverName: showsServer ? served.server.name : nil, isDownloading: model.downloading[served.id] != nil)
     }
 
     @ViewBuilder

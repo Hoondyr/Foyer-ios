@@ -332,12 +332,12 @@ struct MovieListScreen: View {
 
     private func row(_ served: Served<Movie>) -> some View {
         MovieRow(movie: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil,
-                 isDownloading: model.downloading.contains(served.id))
+                 isDownloading: model.downloading[served.id] != nil)
     }
 
     private func card(_ served: Served<Movie>, isSelected: Bool?) -> some View {
         MovieCard(movie: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil,
-                  isDownloading: model.downloading.contains(served.id))
+                  isDownloading: model.downloading[served.id] != nil)
     }
 
     /// The long-press menu, the same in the list and the grid.

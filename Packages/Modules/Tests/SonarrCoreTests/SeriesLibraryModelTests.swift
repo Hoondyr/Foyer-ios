@@ -73,9 +73,17 @@ import Testing
 
     /// The Library tints a series purple while anything of it is in the queue, as Sonarr does.
     @Test func loadMarksSeriesInTheQueue() async throws {
-        let json = #"[{"id": 1, "seriesId": 2, "status": "queued", "size": 0, "sizeleft": 0, "statusMessages": []}, {"id": 2, "status": "warning", "size": 0, "sizeleft": 0, "statusMessages": []}]"#
+        // Episode 21 twice (a season pack and a retry), an upgrade of 22 which has a file, and an unmatched download.
+        let json = #"""
+        [{"id": 1, "seriesId": 2, "episodeId": 21, "status": "queued", "size": 0, "sizeleft": 0, "statusMessages": []},
+         {"id": 2, "seriesId": 2, "episodeId": 21, "status": "downloading", "size": 0, "sizeleft": 0, "statusMessages": []},
+         {"id": 3, "seriesId": 2, "episodeId": 22, "status": "downloading", "size": 0, "sizeleft": 0, "statusMessages": [],
+          "episode": {"id": 22, "seriesId": 2, "seasonNumber": 1, "episodeNumber": 2, "hasFile": true, "monitored": true}},
+         {"id": 4, "status": "warning", "size": 0, "sizeleft": 0, "statusMessages": []}]
+        """#
         await fake.set(queue: try JSONDecoder().decode([SonarrQueueRecord].self, from: Data(json.utf8)))
         let model = await loadedModel()
-        #expect(model.downloading == [sid(2)])
+        // Only episode 21 is new; the bar fills with it on top of the files.
+        #expect(model.downloading == [sid(2): 1])
     }
 }

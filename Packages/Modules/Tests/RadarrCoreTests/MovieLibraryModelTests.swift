@@ -52,6 +52,6 @@ import Testing
         await fake.set(movies: [Movie(id: 7, title: "A"), Movie(id: 8, title: "B")])
         let model = MovieLibraryModel(client: fake)
         await model.load()
-        #expect(model.downloading == [sid(8)])
+        #expect(model.downloading == [sid(8): 0])
     }
 }

@@ -9,8 +9,9 @@ public final class MovieLibraryModel {
     public private(set) var state: Loadable<[Served<Movie>]> = .idle
     /// Ticked servers that didn't answer on the last load, while others did.
     public private(set) var failures: [ServerFailure] = []
-    /// Items with anything in the download queue, shown in purple like the web UI. Read on each load.
-    public private(set) var downloading: Set<ServedID> = []
+    /// Items with anything in the download queue, shown in purple like the web UI, with how many new
+    /// pieces each is getting (Sonarr: episodes without a file yet; 0 elsewhere). Read on each load.
+    public private(set) var downloading: [ServedID: Int] = [:]
     public var query = ""
     public var filter: MovieFilterOption = .all
     public var sort: MovieSortOption = .title

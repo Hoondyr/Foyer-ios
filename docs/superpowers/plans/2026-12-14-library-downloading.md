@@ -9,3 +9,6 @@
 **How:** each library model reads every ticked server's queue on each load (`queuedItems(on:queue:item:)` in LibraryManagerCore) and keeps `downloading: Set<ServedID>`. A server whose queue fails adds nothing. The Library doesn't poll; pull to refresh or coming back reloads it. Queue records now also decode top-level `seriesId` (Sonarr) and `artistId` (Lidarr).
 
 **Tests:** Sonarr and Radarr library models mark exactly the queued items; unmatched records are ignored.
+
+## Round 2 (the person, 2026-12-14)
+"It doesn't show … the bar may be purple but it's empty": a show with no files had a purple but empty bar. Sonarr's web UI fills its bar with files only too, but writes "(+N downloading)" next to it. Foyer now fills the bar with files plus the episodes in the queue that have no file yet (an upgrade of an episode that has a file doesn't add), so it shows, and the list row reads "0/12 +2". `downloading` is now `[ServedID: Int]`: the count of new episodes for Sonarr, 0 for movies and artists.
