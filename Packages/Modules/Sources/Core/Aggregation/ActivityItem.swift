@@ -4,7 +4,7 @@ public enum ActivityStatus: String, Sendable, CaseIterable {
     case downloading, queued, paused, importing, completed, warning, failed, unknown
 
     /// Display order: active and attention-needing items first.
-    var sortRank: Int {
+    public var sortRank: Int {
         switch self {
         case .downloading: 0
         case .importing: 1
