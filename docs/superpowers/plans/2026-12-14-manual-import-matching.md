@@ -1,6 +1,6 @@
 # Manual Import matching, search and order, plus the Missing reload loop (plan)
 
-**Status:** built on `fix/manual-import-matching`. The person tested the Manual Import changes and was happy with them; the season monitor follow-up below is waiting for a test.
+**Status:** done, merged into main 2026-12-14 after the person tested it.
 
 **Asks (the person, 2026-12-14):**
 1. A screen recording: Missing, opened from the Library's Lists menu, kept flashing (title without its count, empty toolbar pill, rows blanking and posters falling back to placeholders) and was slow to open a series.
