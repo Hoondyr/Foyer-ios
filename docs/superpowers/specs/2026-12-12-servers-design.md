@@ -2,13 +2,13 @@
 
 Roadmap step 14 (tail): "Then the Servers tab (Beszel, Portainer, SSH)". Follows `docs/superpowers/specs/2026-12-11-navigation-design.md` (decisions 5 and 6, "How each later service slots in") and `docs/modules/adding-a-service.md`.
 
-**Status:** **approved by the person on 2026-12-12** ("all except files sound good"). Their additions: Portainer is a full manager, Beszel has detail screens, and SSH follows YOMO (server tools, snippets, easy key setup). S1 (Servers tab and Beszel) is next.
+**Status:** **approved by the person on 2026-12-12**, all except files. Their additions: Portainer is a full manager, Beszel has detail screens, and SSH follows YOMO (server tools, snippets, easy key setup). S1 (Servers tab and Beszel) is next.
 
 ## Why
 
 The person runs their media stack on their own machines. Today, checking whether a machine is healthy means opening Beszel's web UI; managing Docker means Portainer's web UI; fixing something by hand means an SSH app. They want those in Foyer, in one place, and native:
 - **Beszel** is for **glancing**: is every machine up, and how loaded is it.
-- **Portainer** is for **doing** (the person, 2026-12-12: "it is gonna be a much more doing"): stacks and containers managed as in Portainer's web UI, including editing a stack's compose file, redeploying it and recreating one container.
+- **Portainer** is for **doing** (the person, 2026-12-12: mostly for taking actions): stacks and containers managed as in Portainer's web UI, including editing a stack's compose file, redeploying it and recreating one container.
 - **SSH** is for **doing**: a real terminal on the server.
 
 ## Decisions made with the person
@@ -68,7 +68,7 @@ Servers                                   ⟳
 Top to bottom:
 1. **Header:** status, uptime, OS and kernel, CPU model and core count (Beszel's system info).
 2. **Charts** (Beszel's history, drawn with Swift Charts): CPU, memory, disk use, disk I/O, network, temperatures, plus GPU when present. A range picker: 1 hour, 12 hours, 24 hours, 1 week (mapped to Beszel's stored record types). *(Builder's call: these four ranges.)*
-3. **Details** (the person, 2026-12-12: "some way to go into the details to see more detailed info it exposes, i.e. read/write of all drives"). Each chart opens a detail screen with everything Beszel stores for that part, current values plus charts over the same ranges. Rows appear only when the machine reports them:
+3. **Details** (the person, 2026-12-12: a way into the fuller details Beszel exposes, such as read and write for every drive). Each chart opens a detail screen with everything Beszel stores for that part, current values plus charts over the same ranges. Rows appear only when the machine reports them:
    - **CPU:** total, each core, the split (user, system, I/O wait, steal, IRQ, nice), load average (1, 5 and 15 minutes).
    - **Memory:** used, buffers and cache, ZFS ARC, swap.
    - **Disks:** the root disk and **each extra disk or filesystem** on its own row: size, used, read and write speed, total read and written, utilisation and wait times. Tap a disk for its charts.
@@ -123,7 +123,7 @@ Kubernetes and Swarm environments, Edge agents, app templates, registries, users
 - **Terminal screen:** full screen, SwiftTerm, with a key bar above the keyboard (Esc, Ctrl, Tab, arrows, `|`, `~`, `/`, `-`), pinch to change the font size, copy and paste, and the screen sized to the phone and redrawn on rotation.
 - **Sessions:** several sessions can be open at once (any hosts). A **floating terminal button** with the number of open sessions sits above the tab bar on every screen while any are open; it opens the session list. iOS closes connections soon after the app goes to the background; coming back shows "Disconnected" with **Reconnect**. *(From YOMO, the person, 2026-12-12.)*
 
-### Easy key setup (the person, 2026-12-12: "it just works")
+### Easy key setup (the person, 2026-12-12: it should just work)
 - The SSH Keys screen and a host's form offer **Copy Install Command**: one line to paste into the server once, which adds Foyer's public key to `~/.ssh/authorized_keys` with the right permissions. After that, connecting just works.
 
 ### Server tools over SSH (from the person's YOMO screenshots, 2026-12-12)
@@ -217,7 +217,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **Container screen actions reload after failing**, so a container removed elsewhere shows as gone.
 - **Recreate** uses Portainer's own route with a Pull Latest Image switch. **Remove** has a Remove Volumes switch. **Kill** asks first.
 - **Containers is a long-press shortcut** on a card, and a row in the machine screen's Docker card.
-- **After the S2 test (the person, 2026-12-13: "navigation is quite broken and all logs are coloured red"):**
+- **After the S2 test (the person, 2026-12-13: navigation was broken and every log line was red):**
   - Container rows push with view links: value links registered on a screen inside the Servers tab's path pushed twice.
   - Log lines aren't coloured by stream: many apps log everything to stderr.
   - With Portainer joined, the machine screen drops Beszel's own Containers row, since the Docker card has one.
@@ -238,7 +238,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **The editor shows its own banner** (the full-screen editor hides the app's), and Deploy, Update the Stack and Cancel are locked while a deploy runs.
 - **Search fields stay shown** on Containers, Stacks and Logs (the person, 2026-12-13: a search bar flashed over the list while the screen slid in, then hid itself).
 - **One machine, no card** (the person, 2026-12-13): when every source answers and the merged list has exactly one machine, the Servers (Machines) view shows that machine's screen directly, titled with its name. The card and its long-press menu aren't shown then; with two or more machines, or when a source fails, the cards come back.
-- **One machine, one screen** (the person, 2026-12-13: "that looks good"): with exactly one machine (every source answering), the Servers tab drops the Machines | Overview switch and shows one scrolling screen titled with the machine's name: the machine header and tiles first, then Overview's Quick Links, Services board and Warnings. Pull to refresh reloads all of it; the toolbar keeps Open in Beszel and adds + for a quick link. With two or more machines, or a source failing, the switch and the cards come back. Built on top of Overview once it is on main.
+- **One machine, one screen** (the person, 2026-12-13, approved): with exactly one machine (every source answering), the Servers tab drops the Machines | Overview switch and shows one scrolling screen titled with the machine's name: the machine header and tiles first, then Overview's Quick Links, Services board and Warnings. Pull to refresh reloads all of it; the toolbar keeps Open in Beszel and adds + for a quick link. With two or more machines, or a source failing, the switch and the cards come back. Built on top of Overview once it is on main.
 - **Create Stack** checks the name first (lowercase letters, numbers, `-` and `_`, starting with a letter or number) and opens the new stack after deploying. Delete keeps volumes and asks first.
 
 ## Left to the builder

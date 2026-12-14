@@ -10,3 +10,4 @@
 - One branch per piece of work (a feature, or a round of fixes such as all the Library flicker fixes). Send test builds from that branch and keep fixing on it. Merge into main only when the person says they're happy with it, not after every small fix (the person, 2026-12-11).
 - Branches get meaningful names, such as `feat/history` or `fix/polish-1`, never an auto-generated `claude/project-…` name. Rename a generated branch before pushing work.
 - Adding a new service: follow `docs/modules/adding-a-service.md`, plus `docs/modules/arr-shaped-services.md` for services shaped like Sonarr and Radarr (Prowlarr, Lidarr, Readarr).
+- No verbatim quotes from the person in anything committed to this public repo (CLAUDE.md, specs, plans, docs, code comments, commit messages, PR text). Paraphrase what they asked for or decided instead (the person, 2026-12-14).

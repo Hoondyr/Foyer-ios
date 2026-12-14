@@ -1,6 +1,6 @@
 # Servers S3: Portainer stacks and the tile grid — Implementation Plan
 
-**Status:** plan written 2026-12-13; built 2026-12-13 (Tasks 1 to 4, tests RED then GREEN on CI); reviewed (3 Important fixed, 11 minors deferred as #86 to #96). **Done**, merged into main 2026-12-13 after the person's feedback (search fields always shown; one machine, one screen with Overview) ("looks great"). Branch `feat/servers` (S2 merged into main 2026-12-13).
+**Status:** plan written 2026-12-13; built 2026-12-13 (Tasks 1 to 4, tests RED then GREEN on CI); reviewed (3 Important fixed, 11 minors deferred as #86 to #96). **Done**, merged into main 2026-12-13 after the person's feedback (search fields always shown; one machine, one screen with Overview). Branch `feat/servers` (S2 merged into main 2026-12-13).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

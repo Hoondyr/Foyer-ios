@@ -1,6 +1,6 @@
 # Servers S1: Servers tab and Beszel — Implementation Plan
 
-**Status:** plan written 2026-12-12; **done**: approved by the person 2026-12-13 ("Looks good go ahead") after the feedback fixes (disks on cards, no Details card, S.M.A.R.T. lines) and merged into main. Branch `feat/servers`.
+**Status:** plan written 2026-12-12; **done**: approved by the person 2026-12-13 after the feedback fixes (disks on cards, no Details card, S.M.A.R.T. lines) and merged into main. Branch `feat/servers`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
