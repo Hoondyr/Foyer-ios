@@ -1,5 +1,7 @@
 # Downloads on detail screens Implementation Plan
 
+**Status:** done, merged into main 2026-12-14 after the person tested it.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Episode, movie and album detail screens show live queue state (Downloading with progress, Queued, …) instead of "Missing".
