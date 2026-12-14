@@ -212,8 +212,10 @@ public struct PortainerClient: PortainerServicing {
 
     public func pullImage(env: Int, reference: String) async throws(APIError) {
         let (name, tag) = ImageReference.split(reference)
+        // A pinned reference ("x@sha256:…") pulls that digest; Docker takes it in `tag`.
+        let digest = reference.firstIndex(of: "@").map { String(reference[reference.index(after: $0)...]) }
         var endpoint = Endpoint<String?>(method: .post, path: Self.docker(env, "images/create"),
-                                         query: [.init(name: "fromImage", value: name), .init(name: "tag", value: tag.isEmpty ? "latest" : tag)]) { data in
+                                         query: [.init(name: "fromImage", value: name), .init(name: "tag", value: digest ?? (tag.isEmpty ? "latest" : tag))]) { data in
             DockerStream.error(in: data)
         }
         endpoint.timeout = 900

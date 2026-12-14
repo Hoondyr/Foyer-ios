@@ -11,6 +11,8 @@ public enum ImageUpdateStatus: Hashable, Sendable {
 /// current digest for the container's image tag against the digests of the local image.
 public enum ImageUpdates {
     /// Statuses by container id. Each image reference is asked about once, at most 4 at a time.
+    /// `configured` has the image name each container was created with (from inspecting it), for
+    /// containers Docker lists by image id: that happens once a newer image took over the tag.
     public static func check(
         containers: [DockerContainer], images: [DockerImage], configured: [String: String] = [:],
         digest: @escaping @Sendable (String) async throws(APIError) -> String
@@ -19,7 +21,18 @@ public enum ImageUpdates {
         var statuses: [String: ImageUpdateStatus] = [:]
         var toAsk: [String: [DockerContainer]] = [:]
         for container in containers {
-            let (name, tag) = ImageReference.split(container.image)
+            var reference = container.image
+            if reference.hasPrefix("sha256:"), let name = configured[container.id], !name.hasPrefix("sha256:") {
+                let (configuredName, configuredTag) = ImageReference.split(name)
+                let tagged = "\(configuredName):\(configuredTag)"
+                // The tag already points at another local image: recreating picks it up.
+                if !configuredTag.isEmpty, images.contains(where: { $0.id != container.imageID && $0.tags.contains(tagged) }) {
+                    statuses[container.id] = .updateAvailable
+                    continue
+                }
+                reference = name
+            }
+            let (name, tag) = ImageReference.split(reference)
             guard !tag.isEmpty, !name.hasPrefix("sha256"), let image = imagesByID[container.imageID] else {
                 statuses[container.id] = .couldNotCheck
                 continue
@@ -69,6 +82,7 @@ public enum UpdateLink {
             return url.host() == "github.com" ? url.appending(path: "releases") : url
         }
         let name = ImageReference.split(image).name
+        guard !name.hasPrefix("sha256") else { return nil }
         var parts = name.split(separator: "/").map(String.init)
         guard !parts.isEmpty else { return nil }
         let first = parts[0]
@@ -146,12 +160,22 @@ public final class UpdatesModel {
         self.cache = cache
     }
 
+    /// The name each id-listed container was created with, for `ImageUpdates.check`.
+    private func configuredNames(_ containers: [DockerContainer]) async -> [String: String] {
+        var names: [String: String] = [:]
+        for container in containers where container.image.hasPrefix("sha256:") {
+            if let details = try? await client.inspect(env: env, id: container.id) { names[container.id] = details.image }
+        }
+        return names
+    }
+
     /// Uses the last results while they're fresh, unless `force`.
     public func check(force: Bool = false) async {
         let previous = state.value
         state = .loading(previous: previous)
         do throws(APIError) {
             let containers = try await client.containers(env: env)
+            let configured = await configuredNames(containers)
             let statuses: [String: ImageUpdateStatus]
             if !force, let cached = cache.results(server: server, env: env),
                containers.allSatisfy({ cached.statuses[$0.id] != nil }) {
@@ -161,20 +185,20 @@ public final class UpdatesModel {
                 let images = try await client.images(env: env)
                 let client = client
                 let env = env
-                statuses = await ImageUpdates.check(containers: containers, images: images) { reference async throws(APIError) in
+                statuses = await ImageUpdates.check(containers: containers, images: images, configured: configured) { reference async throws(APIError) in
                     try await client.registryDigest(env: env, reference: reference)
                 }
                 cache.store(statuses, server: server, env: env)
                 checked = .now
             }
-            state = .loaded(Self.rows(containers, statuses))
+            state = .loaded(Self.rows(containers, statuses, configured: configured))
         } catch {
             state = error == .cancelled ? .restoring(previous) : .failed(error, previous: previous)
         }
     }
 
     /// Updates first, then the ones that couldn't be checked, then the rest; by name inside each.
-    static func rows(_ containers: [DockerContainer], _ statuses: [String: ImageUpdateStatus]) -> [UpdateRow] {
+    static func rows(_ containers: [DockerContainer], _ statuses: [String: ImageUpdateStatus], configured: [String: String] = [:]) -> [UpdateRow] {
         func rank(_ status: ImageUpdateStatus) -> Int {
             switch status {
             case .updateAvailable: 0
@@ -184,7 +208,7 @@ public final class UpdatesModel {
             }
         }
         return containers
-            .map { UpdateRow(container: $0, status: statuses[$0.id] ?? .couldNotCheck, link: UpdateLink.url(image: $0.image, labels: $0.labels)) }
+            .map { UpdateRow(container: $0, status: statuses[$0.id] ?? .couldNotCheck, link: UpdateLink.url(image: configured[$0.id] ?? $0.image, labels: $0.labels)) }
             .sorted { a, b in
                 rank(a.status) != rank(b.status) ? rank(a.status) < rank(b.status)
                     : a.container.name.localizedCaseInsensitiveCompare(b.container.name) == .orderedAscending
