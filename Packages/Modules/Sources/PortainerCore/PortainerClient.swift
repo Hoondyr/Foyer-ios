@@ -238,7 +238,10 @@ public struct PortainerClient: PortainerServicing {
     }
 
     public func imagesDiskUsage(env: Int) async throws(APIError) -> Int64 {
-        0
+        struct Reply: Decodable { let LayersSize: Int64? }
+        var endpoint = Self.json(.get, Self.docker(env, "system/df"), query: [.init(name: "type", value: "image")], as: Reply.self)
+        endpoint.timeout = 60
+        return try await http.send(endpoint, on: connection).LayersSize ?? 0
     }
 
     public func pruneImages(env: Int) async throws(APIError) -> PruneResult {

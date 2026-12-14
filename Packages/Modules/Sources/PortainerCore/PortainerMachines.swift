@@ -15,17 +15,20 @@ public struct PortainerMachines: MachineSource {
         let environments = try await client.environments()
         let client = client
         // Each child returns its own environment with its answer: never match back by order.
-        let found = await withTaskGroup(of: (Int, [DockerContainer]?, String?).self) { group in
+        let found = await withTaskGroup(of: (Int, [DockerContainer]?, String?, [PortainerStack]?, Int64?).self) { group in
             for environment in environments where environment.status == .up {
                 group.addTask {
                     async let containers = try? client.containers(env: environment.id)
                     async let name = try? client.dockerInfoName(env: environment.id)
+                    // Stopped stacks have no containers, so only Portainer's list knows them.
+                    async let stacks = try? client.stacks(env: environment.id)
+                    async let imagesBytes = try? client.imagesDiskUsage(env: environment.id)
                     let dockerName = await name
-                    return (environment.id, await containers, dockerName ?? nil)
+                    return (environment.id, await containers, dockerName ?? nil, await stacks, await imagesBytes)
                 }
             }
-            var answers: [Int: (containers: [DockerContainer]?, name: String?)] = [:]
-            for await (id, containers, name) in group { answers[id] = (containers, name) }
+            var answers: [Int: (containers: [DockerContainer]?, name: String?, stacks: [PortainerStack]?, imagesBytes: Int64?)] = [:]
+            for await (id, containers, name, stacks, imagesBytes) in group { answers[id] = (containers, name, stacks, imagesBytes) }
             return answers
         }
         if Task.isCancelled { throw .cancelled }
@@ -41,21 +44,30 @@ public struct PortainerMachines: MachineSource {
                 kindID: "portainer",
                 serverName: server.name,
                 role: .docker,
-                docker: answer?.containers.map(Self.summary),
+                docker: answer?.containers.map { containers in
+                    var summary = Self.summary(containers, stacks: answer?.stacks ?? [])
+                    summary.imagesBytes = answer?.imagesBytes
+                    return summary
+                },
                 dockerName: answer?.name
             )
         }
     }
 
-    static func summary(_ containers: [DockerContainer]) -> DockerSummary {
-        let stacks = Dictionary(grouping: containers.filter { $0.stack != nil }, by: { $0.stack ?? "" })
+    /// Stacks are Portainer's stacks plus compose projects it doesn't manage; one runs when
+    /// Portainer calls it active or any of its containers runs.
+    static func summary(_ containers: [DockerContainer], stacks portainerStacks: [PortainerStack] = []) -> DockerSummary {
+        let byProject = Dictionary(grouping: containers.filter { $0.stack != nil }, by: { $0.stack ?? "" })
+        let active = Set(portainerStacks.filter { $0.status == .active }.map(\.name))
+        let names = Set(byProject.keys).union(portainerStacks.map(\.name))
+        let running = names.filter { name in active.contains(name) || byProject[name]?.contains { $0.state.isRunning } == true }
         return DockerSummary(
             running: containers.filter { $0.state.isRunning }.count,
             stopped: containers.filter { !$0.state.isRunning }.count,
             unhealthy: containers.filter { $0.health == .unhealthy }.count,
             failed: containers.filter(\.failed).count,
-            stacks: stacks.count,
-            runningStacks: stacks.values.filter { $0.contains { $0.state.isRunning } }.count
+            stacks: names.count,
+            runningStacks: running.count
         )
     }
 }
