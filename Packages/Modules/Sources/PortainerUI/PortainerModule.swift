@@ -54,7 +54,7 @@ public struct PortainerModule: ServiceModule {
         let containers = PortainerScreens.containers(machine: machine, instance: instance, client: client, webBase: instance.baseURL)
         return [
             MachineShortcut(title: "Containers", systemImage: "shippingbox", destination: AnyView(containers)),
-            MachineShortcut(title: "Stacks", systemImage: "square.stack.3d.up", destination: AnyView(PortainerScreens.stacks(machine: machine, client: client, webBase: instance.baseURL))),
+            MachineShortcut(title: "Stacks", systemImage: "square.stack.3d.up", destination: AnyView(PortainerScreens.stacks(machine: machine, instance: instance, client: client, webBase: instance.baseURL))),
         ]
     }
 }

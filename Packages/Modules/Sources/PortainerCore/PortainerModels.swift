@@ -143,9 +143,11 @@ public struct DockerContainer: Decodable, Hashable, Sendable, Identifiable {
         created = c.lenient(Double.self, AnyKey("Created")).map { Date(timeIntervalSince1970: $0) }
         labels = c.lenient([String: String].self, AnyKey("Labels")) ?? [:]
         stack = labels["com.docker.compose.project"]
-        imageID = ""
-        volumes = []
-        networks = []
+        imageID = c.lenient(String.self, AnyKey("ImageID")) ?? ""
+        struct Mount: Decodable { let `Type`: String?; let Name: String? }
+        volumes = (c.lenient([Mount].self, AnyKey("Mounts")) ?? []).compactMap { $0.`Type` == "volume" ? $0.Name : nil }
+        struct Settings: Decodable { let Networks: [String: JSONValue]? }
+        networks = (c.lenient(Settings.self, AnyKey("NetworkSettings"))?.Networks?.keys).map { $0.sorted() } ?? []
         struct Port: Decodable {
             let PrivatePort: Int?
             let PublicPort: Int?

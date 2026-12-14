@@ -10,6 +10,8 @@ struct ContainerScreen: View {
     let host: String?
     let client: any PortainerServicing
     let webBase: URL?
+    /// The Portainer server, for the last update check's result.
+    let server: UUID?
     /// Called after an action so the list behind is fresh.
     let onChange: @MainActor () async -> Void
 
@@ -19,12 +21,13 @@ struct ContainerScreen: View {
     @State private var model: ContainerModel
     @State private var pending: PendingAction?
 
-    init(env: Int, id: String, name: String, host: String?, client: any PortainerServicing, webBase: URL?, onChange: @escaping @MainActor () async -> Void) {
+    init(env: Int, id: String, name: String, host: String?, client: any PortainerServicing, webBase: URL?, server: UUID? = nil, onChange: @escaping @MainActor () async -> Void) {
         self.env = env
         self.name = name
         self.host = host
         self.client = client
         self.webBase = webBase
+        self.server = server
         self.onChange = onChange
         _model = State(initialValue: ContainerModel(env: env, id: id, client: client))
     }
@@ -175,6 +178,9 @@ struct ContainerScreen: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if ImageUpdateCache.shared.hasUpdate(server: server, env: env, container: model.id) {
+                updateRow(details)
+            }
             if let stack = details.stack { LabeledContent("Stack", value: stack) }
             if let started = details.startedAt, details.state.isRunning {
                 LabeledContent("Started") { Text(started, format: .relative(presentation: .named)) }
@@ -189,6 +195,22 @@ struct ContainerScreen: View {
             if let command = details.command, !command.isEmpty {
                 LabeledContent("Command") { Text(command).font(.footnote.monospaced()).textSelection(.enabled) }
             }
+        }
+    }
+
+    /// "Update available", opening where to see what changed when there's a link.
+    @ViewBuilder private func updateRow(_ details: ContainerDetails) -> some View {
+        let labels = Dictionary(details.labels.map { ($0.name, $0.value) }, uniquingKeysWith: { a, _ in a })
+        if let link = UpdateLink.url(image: details.image, labels: labels) {
+            Button { openURL(link) } label: {
+                HStack {
+                    Label("Update available", systemImage: "arrow.up.circle.fill")
+                    Spacer()
+                    Text("See What's New").foregroundStyle(.secondary)
+                }
+            }
+        } else {
+            Label("Update available", systemImage: "arrow.up.circle.fill").foregroundStyle(.blue)
         }
     }
 

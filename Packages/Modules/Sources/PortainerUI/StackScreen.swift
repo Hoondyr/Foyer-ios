@@ -14,6 +14,7 @@ struct StackScreen: View {
     let host: String?
     let client: any PortainerServicing
     let webBase: URL?
+    let server: UUID?
     let onChange: @MainActor () async -> Void
 
     @Environment(FeedbackCenter.self) private var feedback
@@ -25,10 +26,11 @@ struct StackScreen: View {
     @State private var confirmDelete = false
     @State private var editing: StackEditorModel?
 
-    init(env: Int, name: String, host: String?, client: any PortainerServicing, webBase: URL?, onChange: @escaping @MainActor () async -> Void) {
+    init(env: Int, name: String, host: String?, client: any PortainerServicing, webBase: URL?, server: UUID? = nil, onChange: @escaping @MainActor () async -> Void) {
         self.host = host
         self.client = client
         self.webBase = webBase
+        self.server = server
         self.onChange = onChange
         _model = State(initialValue: StackModel(env: env, name: name, client: client))
     }
@@ -188,11 +190,11 @@ struct StackScreen: View {
             Section("Containers") {
                 ForEach(row.containers) { container in
                     NavigationLink {
-                        ContainerScreen(env: model.env, id: container.id, name: container.name, host: host, client: client, webBase: webBase) {
+                        ContainerScreen(env: model.env, id: container.id, name: container.name, host: host, client: client, webBase: webBase, server: server) {
                             await model.load()
                         }
                     } label: {
-                        ContainerRow(container: container)
+                        ContainerRow(container: container, hasUpdate: ImageUpdateCache.shared.hasUpdate(server: server, env: model.env, container: container.id))
                     }
                     .contextMenu {
                         ContainerActionButtons(container: container) { action in

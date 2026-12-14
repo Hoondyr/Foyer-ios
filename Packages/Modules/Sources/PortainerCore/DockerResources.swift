@@ -107,11 +107,25 @@ public enum ImageReference {
     /// Splits "name:tag" the way Docker does: a colon after the last "/" starts the tag,
     /// so a registry port ("host:5000/x") isn't one. No tag means "latest"; a digest
     /// reference ("x@sha256:…") has no tag.
-    public static func split(_ reference: String) -> (name: String, tag: String) { (reference, "") }
+    public static func split(_ reference: String) -> (name: String, tag: String) {
+        if let at = reference.firstIndex(of: "@") { return (String(reference[..<at]), "") }
+        let slash = reference.lastIndex(of: "/")
+        if let colon = reference.lastIndex(of: ":"), slash.map({ colon > $0 }) ?? true {
+            return (String(reference[..<colon]), String(reference[reference.index(after: colon)...]))
+        }
+        return (reference, "latest")
+    }
 }
 
 /// Docker's progress streams (image pulls): one JSON object per line.
 public enum DockerStream {
     /// The first error Docker put in the stream, if any.
-    public static func error(in data: Data) -> String? { nil }
+    public static func error(in data: Data) -> String? {
+        for line in data.split(separator: UInt8(ascii: "\n")) {
+            guard let object = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any] else { continue }
+            if let detail = object["errorDetail"] as? [String: Any], let message = detail["message"] as? String { return message }
+            if let message = object["error"] as? String { return message }
+        }
+        return nil
+    }
 }
