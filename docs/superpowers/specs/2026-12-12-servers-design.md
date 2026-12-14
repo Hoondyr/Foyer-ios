@@ -245,6 +245,12 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **Portainer CE has no image status.** The `image_status` route used for "update available" is Business Edition only (CE's web UI hides it behind `isBE`; checked in Portainer's source). So Foyer works out updates itself: Docker's `distribution/{image}/json` gives the registry's current digest for the tag, compared with the local image's `RepoDigests`. Images built locally show "Built locally"; private registries without saved credentials show "Couldn't check". Results are kept for 15 minutes per environment. Plan: `docs/superpowers/plans/2026-12-13-servers-s4-images-volumes-networks-updates.md`.
 - **Volumes and Networks get tiles too**, next to Images.
 
+### S4 building, 2026-12-14
+- The Images, Volumes and Networks tiles carry no count: tiles are drawn without fetching, and a count would mean three calls every time the machine screen draws. The Updates tile shows "N updates" or "Up to date" from the last check (kept 15 minutes), and "Check" when there is none.
+- "Open in Portainer" sits on each of the Images, Volumes and Networks screens (it needs the environment), instead of in Portainer's server-wide web links.
+- Container rows and the container screen show "Update available" from the last check; on the container screen it opens the "what's new" page.
+- Images: long-press a row for Remove (asks first) and Copy Name; the toolbar has Pull Image (a sheet with the name, then the pull runs in the banner) and Remove Unused (asks; reports "Removed N images, freed X"). Volumes and Networks remove the same way; built-in networks (bridge, host, none) have no Remove.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.
