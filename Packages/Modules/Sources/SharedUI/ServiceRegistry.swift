@@ -1,4 +1,5 @@
 import Core
+import SwiftUI
 
 /// The modules the app was built with, in registration order.
 @MainActor
