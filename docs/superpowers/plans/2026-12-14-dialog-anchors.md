@@ -1,6 +1,6 @@
 # Confirmation popups point at what was tapped (plan)
 
-**Status:** asked for by the person 2026-12-14, built on `fix/dialog-anchors`.
+**Status:** done, merged into main 2026-12-14 after the person tested it.
 
 **Ask (the person, 2026-12-14, with a screenshot of "Delete Attack on Titan?" floating at the top of the Library grid and pointing at another show):** "small ui issue with the popup, I've seen this in many places now, can you scan the whole UI for this and fix it anywhere it appears."
 
