@@ -242,7 +242,7 @@ struct LanguagePickerList: View {
         PickerContent(items: data.languages.map { filesOnly ? LanguageOption.forFiles($0) : $0 }, error: data.error) { languages in
             List(languages) { language in
                 Button {
-                    if selection.contains(language.id) { selection.remove(language.id) } else { selection.insert(language.id) }
+                    selection = LanguageOption.toggling(language.id, in: selection)
                 } label: {
                     HStack {
                         Text(language.name).foregroundStyle(.primary)

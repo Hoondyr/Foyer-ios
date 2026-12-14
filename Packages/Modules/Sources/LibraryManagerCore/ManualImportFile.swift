@@ -121,6 +121,16 @@ public struct LanguageOption: Decodable, Identifiable, Hashable, Sendable {
     public static func forFiles(_ all: [LanguageOption]) -> [LanguageOption] {
         all.filter { $0.id >= 0 }
     }
+
+    /// "Unknown" (id 0) means no language, so it can't sit next to a real one: ticking a
+    /// language drops Unknown, and ticking Unknown drops the rest.
+    public static let unknownID = 0
+
+    public static func toggling(_ id: Int, in selection: Set<Int>) -> Set<Int> {
+        if selection.contains(id) { return selection.subtracting([id]) }
+        if id == unknownID { return [id] }
+        return selection.subtracting([unknownID]).union([id])
+    }
 }
 
 /// A file the server found for a download, with its current match. Quality and languages stay
