@@ -35,3 +35,24 @@ public struct ServerClient<Client: Sendable>: Sendable {
         self.client = client
     }
 }
+
+/// Which items on the ticked servers have anything in the download queue, for the Library's purple
+/// "downloading" look. Servers are asked together; one that doesn't answer adds nothing.
+public func queuedItems<Client: Sendable, Record>(
+    on servers: [ServerClient<Client>],
+    queue: @escaping @Sendable (Client) async throws(APIError) -> [Record],
+    item: @escaping @Sendable (Record) -> Int?
+) async -> Set<ServedID> {
+    await withTaskGroup(of: [ServedID].self) { group in
+        for server in servers {
+            group.addTask {
+                let records: [Record]
+                do { records = try await queue(server.client) } catch { return [] }
+                return records.compactMap(item).map { ServedID(server: server.tag.id, item: $0) }
+            }
+        }
+        var all = Set<ServedID>()
+        for await batch in group { all.formUnion(batch) }
+        return all
+    }
+}

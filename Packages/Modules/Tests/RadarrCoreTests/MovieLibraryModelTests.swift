@@ -44,4 +44,14 @@ import Testing
         await detail.search()
         #expect(await fake.calls.contains("search/7"))
     }
+
+    /// The Library shows a movie as Downloading while it is in the queue, as Radarr does.
+    @Test func loadMarksMoviesInTheQueue() async throws {
+        let json = #"[{"id": 1, "movieId": 8, "status": "downloading", "size": 0, "sizeleft": 0, "statusMessages": []}]"#
+        await fake.set(queue: try JSONDecoder().decode([RadarrQueueRecord].self, from: Data(json.utf8)))
+        await fake.set(movies: [Movie(id: 7, title: "A"), Movie(id: 8, title: "B")])
+        let model = MovieLibraryModel(client: fake)
+        await model.load()
+        #expect(model.downloading == [sid(8)])
+    }
 }

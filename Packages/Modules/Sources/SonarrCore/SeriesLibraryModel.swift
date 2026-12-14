@@ -11,6 +11,8 @@ public final class SeriesLibraryModel {
     public private(set) var state: Loadable<[Served<Series>]> = .idle
     /// Ticked servers that didn't answer on the last load, while others did.
     public private(set) var failures: [ServerFailure] = []
+    /// Items with anything in the download queue, shown in purple like the web UI. Read on each load.
+    public private(set) var downloading: Set<ServedID> = []
     public var query = ""
     public var filter: SeriesFilterOption = .all
     public var sort: SeriesSortOption = .title
@@ -52,6 +54,7 @@ public final class SeriesLibraryModel {
             // Picks on a server that didn't answer stay: their items weren't reloaded, not deleted.
             let unanswered = Set(result.failures.map(\.server.id))
             selection.prune(to: Set(result.items.map(\.id)).union(selection.ids.filter { unanswered.contains($0.server) }))
+            downloading = await queuedItems(on: servers, queue: { (client: any SonarrServicing) async throws(APIError) -> [SonarrQueueRecord] in try await client.queue() }, item: { $0.seriesId ?? $0.series?.id })
         } catch {
             state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }

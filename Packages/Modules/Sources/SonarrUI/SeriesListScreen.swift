@@ -340,11 +340,13 @@ struct SeriesListScreen: View {
     }
 
     private func row(_ served: Served<Series>) -> some View {
-        SeriesRow(series: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil)
+        SeriesRow(series: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil,
+                  isDownloading: model.downloading.contains(served.id))
     }
 
     private func card(_ served: Served<Series>, isSelected: Bool?) -> some View {
-        SeriesCard(series: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil)
+        SeriesCard(series: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil,
+                   isDownloading: model.downloading.contains(served.id))
     }
 
     /// The long-press menu, the same in the list and the grid.
@@ -444,6 +446,8 @@ struct SeriesCard: View {
     let isSelected: Bool?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// Something of this series is in the queue: the bar turns purple, as in Sonarr.
+    var isDownloading = false
 
     var body: some View {
         PosterCard(
@@ -457,7 +461,7 @@ struct SeriesCard: View {
             }
             if let stats = series.statistics, stats.episodeCount > 0 {
                 ProgressView(value: Double(stats.episodeFileCount), total: Double(stats.episodeCount))
-                    .tint(SeriesProgressKind(files: stats.episodeFileCount, total: stats.episodeCount, status: series.status, monitored: series.monitored).color)
+                    .tint(isDownloading ? ActivityStatus.downloading.color : SeriesProgressKind(files: stats.episodeFileCount, total: stats.episodeCount, status: series.status, monitored: series.monitored).color)
                     .accessibilityLabel("\(stats.episodeFileCount) of \(stats.episodeCount) episodes")
             } else {
                 // Keeps every card the same height.
@@ -472,6 +476,8 @@ struct SeriesRow: View {
     let connection: Connection?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// Something of this series is in the queue: the bar turns purple, as in Sonarr.
+    var isDownloading = false
 
     private var progress: (files: Int, total: Int)? {
         guard let stats = series.statistics, stats.episodeCount > 0 else { return nil }
@@ -495,7 +501,7 @@ struct SeriesRow: View {
                 if let progress {
                     HStack(spacing: 8) {
                         ProgressView(value: Double(progress.files), total: Double(progress.total))
-                            .tint(SeriesProgressKind(files: progress.files, total: progress.total, status: series.status, monitored: series.monitored).color)
+                            .tint(isDownloading ? ActivityStatus.downloading.color : SeriesProgressKind(files: progress.files, total: progress.total, status: series.status, monitored: series.monitored).color)
                             .frame(maxWidth: 120)
                         Text("\(progress.files)/\(progress.total)")
                             .font(.caption)

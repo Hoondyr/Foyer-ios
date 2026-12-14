@@ -70,4 +70,12 @@ import Testing
         model.query = "b"
         #expect(model.visible.map(\.item.id) == [2])
     }
+
+    /// The Library tints a series purple while anything of it is in the queue, as Sonarr does.
+    @Test func loadMarksSeriesInTheQueue() async throws {
+        let json = #"[{"id": 1, "seriesId": 2, "status": "queued", "size": 0, "sizeleft": 0, "statusMessages": []}, {"id": 2, "status": "warning", "size": 0, "sizeleft": 0, "statusMessages": []}]"#
+        await fake.set(queue: try JSONDecoder().decode([SonarrQueueRecord].self, from: Data(json.utf8)))
+        let model = await loadedModel()
+        #expect(model.downloading == [sid(2)])
+    }
 }

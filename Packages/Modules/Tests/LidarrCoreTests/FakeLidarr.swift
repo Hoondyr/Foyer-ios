@@ -108,7 +108,9 @@ actor FakeLidarr: LidarrServicing {
         if let queueDetailsFailure { throw queueDetailsFailure }
         return queueDetailsReply
     }
-    func queue() async throws(APIError) -> [LidarrQueueRecord] { try record("queue"); return [] }
+    var queueReply: [LidarrQueueRecord] = []
+    func set(queue: [LidarrQueueRecord]) { queueReply = queue }
+    func queue() async throws(APIError) -> [LidarrQueueRecord] { try record("queue"); return queueReply }
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) { try await write("remove-queue/\(id)") }
     func history(page: Int, pageSize: Int, eventTypes: [Int]) async throws(APIError) -> PagedRecords<LidarrHistoryRecord> {
         try record("history/\(page)")

@@ -331,11 +331,13 @@ struct MovieListScreen: View {
     }
 
     private func row(_ served: Served<Movie>) -> some View {
-        MovieRow(movie: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil)
+        MovieRow(movie: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil,
+                 isDownloading: model.downloading.contains(served.id))
     }
 
     private func card(_ served: Served<Movie>, isSelected: Bool?) -> some View {
-        MovieCard(movie: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil)
+        MovieCard(movie: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil,
+                  isDownloading: model.downloading.contains(served.id))
     }
 
     /// The long-press menu, the same in the list and the grid.
@@ -434,6 +436,8 @@ struct MovieRow: View {
     let connection: Connection?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// The movie is in the queue: its status reads Downloading in purple, as in Radarr.
+    var isDownloading = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -443,7 +447,7 @@ struct MovieRow: View {
                 Text([movie.year.map(String.init), movie.runtime.flatMap { $0 > 0 ? "\($0) min" : nil }].compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                MovieFileStatus(movie: movie)
+                MovieFileStatus(movie: movie, isDownloading: isDownloading)
                     .font(.caption)
                 if let serverName {
                     ServerNameLabel(name: serverName)
@@ -461,9 +465,19 @@ struct MovieRow: View {
 /// "1080p · 8.4 GB", "Missing", "Not downloaded" or "Not released".
 struct MovieFileStatus: View {
     let movie: Movie
+    var isDownloading = false
 
     var body: some View {
         let state = MovieFileState(movie)
+        if isDownloading {
+            Text(ActivityStatus.downloading.label).foregroundStyle(ActivityStatus.downloading.color)
+        } else {
+            fileStatus(state)
+        }
+    }
+
+    @ViewBuilder
+    private func fileStatus(_ state: MovieFileState) -> some View {
         switch state {
         case .downloaded:
             let size = movie.movieFile?.size ?? movie.sizeOnDisk ?? 0
@@ -482,6 +496,8 @@ struct MovieCard: View {
     let isSelected: Bool?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// The movie is in the queue: its status reads Downloading in purple, as in Radarr.
+    var isDownloading = false
 
     var body: some View {
         let state = MovieFileState(movie)
@@ -494,7 +510,11 @@ struct MovieCard: View {
             if let serverName {
                 ServerNameLabel(name: serverName)
             }
-            Text(state.cardText).foregroundStyle(state.color)
+            if isDownloading {
+                Text(ActivityStatus.downloading.label).foregroundStyle(ActivityStatus.downloading.color)
+            } else {
+                Text(state.cardText).foregroundStyle(state.color)
+            }
         }
     }
 }

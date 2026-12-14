@@ -282,12 +282,13 @@ struct ArtistListScreen: View {
     }
 
     private func row(_ served: Served<Artist>) -> some View {
-        ArtistRow(artist: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil)
+        ArtistRow(artist: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil,
+                  isDownloading: model.downloading.contains(served.id))
     }
 
     private func card(_ served: Served<Artist>, isSelected: Bool?) -> some View {
         ArtistCard(artist: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected,
-                   serverName: showsServer ? served.server.name : nil)
+                   serverName: showsServer ? served.server.name : nil, isDownloading: model.downloading.contains(served.id))
     }
 
     @ViewBuilder
@@ -394,6 +395,8 @@ struct ArtistCard: View {
     var isSelected: Bool?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// Something of this artist is in the queue: the bar turns purple.
+    var isDownloading = false
 
     var body: some View {
         PosterCard(
@@ -406,7 +409,7 @@ struct ArtistCard: View {
                 ServerNameLabel(name: serverName)
             }
             if let stats = artist.statistics, stats.trackCount > 0 {
-                ArtistProgressBar(artist: artist, stats: stats)
+                ArtistProgressBar(artist: artist, stats: stats, isDownloading: isDownloading)
             } else {
                 // Keeps every card the same height.
                 ProgressView(value: 0).hidden()
@@ -420,6 +423,8 @@ struct ArtistRow: View {
     let connection: Connection?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// Something of this artist is in the queue: the bar turns purple.
+    var isDownloading = false
 
     private var facts: String {
         var parts: [String] = []
@@ -446,7 +451,7 @@ struct ArtistRow: View {
                 }
                 if let stats = artist.statistics, stats.trackCount > 0 {
                     HStack(spacing: 8) {
-                        ArtistProgressBar(artist: artist, stats: stats)
+                        ArtistProgressBar(artist: artist, stats: stats, isDownloading: isDownloading)
                             .frame(maxWidth: 120)
                         Text("\(stats.trackFileCount)/\(stats.trackCount)")
                             .font(.caption)
@@ -467,10 +472,11 @@ struct ArtistRow: View {
 struct ArtistProgressBar: View {
     let artist: Artist
     let stats: ArtistStatistics
+    var isDownloading = false
 
     var body: some View {
         ProgressView(value: Double(min(stats.trackFileCount, stats.trackCount)), total: Double(stats.trackCount))
-            .tint(ArtistProgressKind(files: stats.trackFileCount, total: stats.trackCount, status: artist.status, monitored: artist.monitored).color)
+            .tint(isDownloading ? ActivityStatus.downloading.color : ArtistProgressKind(files: stats.trackFileCount, total: stats.trackCount, status: artist.status, monitored: artist.monitored).color)
             .accessibilityLabel("\(stats.trackFileCount) of \(stats.trackCount) tracks")
     }
 }

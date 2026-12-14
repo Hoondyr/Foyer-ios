@@ -11,6 +11,8 @@ public final class ArtistLibraryModel {
     public private(set) var state: Loadable<[Served<Artist>]> = .idle
     /// Ticked servers that didn't answer on the last load, while others did.
     public private(set) var failures: [ServerFailure] = []
+    /// Items with anything in the download queue, shown in purple like the web UI. Read on each load.
+    public private(set) var downloading: Set<ServedID> = []
     public var query = ""
     public var filter: ArtistFilterOption = .all
     public var sort: ArtistSortOption = .name
@@ -50,6 +52,7 @@ public final class ArtistLibraryModel {
             state = .loaded(result.items)
             let unanswered = Set(result.failures.map(\.server.id))
             selection.prune(to: Set(result.items.map(\.id)).union(selection.ids.filter { unanswered.contains($0.server) }))
+            downloading = await queuedItems(on: servers, queue: { (client: any LidarrServicing) async throws(APIError) -> [LidarrQueueRecord] in try await client.queue() }, item: { $0.artistId ?? $0.artist?.id })
         } catch {
             state = error == .cancelled || Task.isCancelled ? .restoring(previous) : .failed(error, previous: previous)
         }

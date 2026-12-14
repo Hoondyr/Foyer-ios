@@ -327,6 +327,7 @@ public struct LidarrQueueRecord: Decodable, Identifiable, Sendable {
     public let errorMessage: String?
     public let statusMessages: [QueueStatusMessage]
     public let downloadId: String?
+    public let artistId: Int?
     /// What the download is for; missing when the server couldn't match it.
     public let albumId: Int?
     public let artist: Artist?
@@ -344,13 +345,14 @@ public struct LidarrQueueRecord: Decodable, Identifiable, Sendable {
         errorMessage = try c.decodeIfPresent(String.self, forKey: .errorMessage)
         statusMessages = try c.decodeArray(QueueStatusMessage.self, forKey: .statusMessages)
         downloadId = try c.decodeIfPresent(String.self, forKey: .downloadId)
+        artistId = try c.decodeIfPresent(Int.self, forKey: .artistId)
         albumId = try c.decodeIfPresent(Int.self, forKey: .albumId)
         artist = try? c.decodeIfPresent(Artist.self, forKey: .artist)
         album = try? c.decodeIfPresent(Album.self, forKey: .album)
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, status, trackedDownloadState, size, sizeleft, timeleft, errorMessage, statusMessages, downloadId, albumId, artist, album
+        case id, title, status, trackedDownloadState, size, sizeleft, timeleft, errorMessage, statusMessages, downloadId, artistId, albumId, artist, album
     }
 }
 
