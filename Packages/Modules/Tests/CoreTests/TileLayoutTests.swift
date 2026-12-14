@@ -40,6 +40,14 @@ import Testing
         #expect(layout.arrange(keys: ["a", "b", "c", "d"]).shown == ["a", "b", "c", "d"])
     }
 
+    /// A machine without Fans or Alerts must not lose where the person put them.
+    @Test func moveKeepsKeysFromOtherMachines() {
+        var layout = TileLayout(order: ["charts", "fans", "alerts", "containers"])
+        layout.move(keys: ["charts", "containers"], from: IndexSet(integer: 1), to: 0)
+        #expect(layout.arrange(keys: ["charts", "containers"]).shown == ["containers", "charts"])
+        #expect(layout.arrange(keys: ["charts", "fans", "alerts", "containers"]).shown == ["containers", "fans", "alerts", "charts"])
+    }
+
     @Test func codableRoundTrip() throws {
         var layout = TileLayout(order: ["b", "a"])
         layout.hide("c")

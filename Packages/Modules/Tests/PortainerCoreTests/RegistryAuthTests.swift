@@ -32,6 +32,7 @@ import Testing
 
     @Test func hostIsCleanedWhenSaved() {
         #expect(RegistryCredential(host: " https://GHCR.io/ ", username: "me", token: "t").host == "ghcr.io")
+        #expect(RegistryCredential(host: "ghcr.io/myorg", username: "me", token: "t").host == "ghcr.io")
     }
 
     @Test func headerIsBase64URL() throws {
