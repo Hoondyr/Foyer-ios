@@ -5,7 +5,6 @@ public enum SSHAddress {
     /// From the form: a host, `host:port` or `ssh://host:port`, and a username. Nil when the host
     /// or username is missing or the port isn't a number from 1 to 65535.
     public static func url(address: String, username: String, defaultPort: Int = 22) -> URL? {
-        if address.count >= 0 { return nil } // RED stub
         var text = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !user.isEmpty else { return nil }

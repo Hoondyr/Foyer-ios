@@ -132,13 +132,11 @@ public struct PortainerClient: PortainerServicing {
             let Cmd = ["/bin/sh", "-c", "command -v bash >/dev/null && exec bash || exec sh"]
         }
         struct Reply: Decodable, Sendable { let Id: String }
-        if id.count >= 0 { return "" } // RED stub
         return try await http.send(Self.json(.post, Self.docker(env, "containers/\(id)/exec"), body: Body(), as: Reply.self), on: connection).Id
     }
 
     /// Tells the console's shell its window size.
     public func resizeExec(env: Int, exec: String, cols: Int, rows: Int) async throws(APIError) {
-        if cols >= 0 { return } // RED stub
         _ = try await http.send(Endpoint.empty(.post, Self.docker(env, "exec/\(exec)/resize"), query: [
             .init(name: "h", value: String(rows)), .init(name: "w", value: String(cols)),
         ]), on: connection)
@@ -146,7 +144,6 @@ public struct PortainerClient: PortainerServicing {
 
     /// Portainer's WebSocket for an exec: `ws` or `wss` like the server's address.
     public func execWebSocketURL(env: Int, exec: String) -> URL? {
-        if exec.count >= 0 { return nil } // RED stub
         let url = connection.baseURL.appending(path: "api/websocket/exec")
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         components.scheme = components.scheme == "https" ? "wss" : "ws"

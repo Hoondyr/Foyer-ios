@@ -27,7 +27,6 @@ public final class SessionList {
 
     @discardableResult
     public func open(title: String, host: String, id: UUID = UUID()) -> UUID {
-        return id // RED stub
         sessions.append(SessionInfo(id: id, title: title, host: host, state: .connecting))
         return id
     }
@@ -43,7 +42,6 @@ public final class SessionList {
 
     /// The app went to the background: iOS drops the connections, so none is shown as connected.
     public func markAllDisconnected() {
-        return // RED stub
         for index in sessions.indices {
             if case .disconnected = sessions[index].state { continue }
             sessions[index].state = .disconnected(nil)

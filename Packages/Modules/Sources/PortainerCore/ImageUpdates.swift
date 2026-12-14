@@ -128,7 +128,9 @@ public final class ImageUpdateCache {
     /// With no `defaults`, results stay in memory only.
     public init(defaults: UserDefaults? = nil) {
         self.defaults = defaults
-        // RED stub: nothing loaded yet.
+        if let data = defaults?.data(forKey: Self.defaultsKey), let saved = try? JSONDecoder().decode([Saved].self, from: data) {
+            for entry in saved { entries[Key(server: entry.server, env: entry.env)] = (entry.date, entry.statuses) }
+        }
     }
 
     /// The last saved result, however old.
@@ -139,7 +141,7 @@ public final class ImageUpdateCache {
     /// Whether the saved result is younger than `maxAge`.
     public func isFresh(server: UUID, env: Int, maxAge: TimeInterval = lifetime, now: Date = .now) -> Bool {
         guard let entry = entries[Key(server: server, env: env)] else { return false }
-        return now.timeIntervalSince(entry.date) < Self.lifetime // RED stub
+        return now.timeIntervalSince(entry.date) < maxAge
     }
 
     /// Whether the last check found an update for this container.
@@ -159,7 +161,13 @@ public final class ImageUpdateCache {
     /// time per environment, and not again within 15 minutes of a try that failed.
     public func refreshIfDue(server: UUID, env: Int, client: any PortainerServicing,
                              credentials: @escaping @MainActor () -> [RegistryCredential]) async {
-        // RED stub
+        let key = Key(server: server, env: env)
+        guard !isFresh(server: server, env: env, maxAge: Self.backgroundAge), !running.contains(key) else { return }
+        if let last = attempted[key], Date.now.timeIntervalSince(last) < Self.lifetime { return }
+        running.insert(key)
+        attempted[key] = .now
+        defer { running.remove(key) }
+        await UpdatesModel(server: server, env: env, client: client, cache: self, credentials: credentials).check(force: true)
     }
 }
 

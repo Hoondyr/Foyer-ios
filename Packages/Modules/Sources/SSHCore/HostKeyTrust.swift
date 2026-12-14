@@ -20,7 +20,6 @@ public struct HostKeyTrust {
     private var known: [String: String] { defaults.dictionary(forKey: Self.defaultsKey) as? [String: String] ?? [:] }
 
     public func check(host: String, port: Int, fingerprint: String) -> Verdict {
-        return .unknown // RED stub
         guard let saved = known[Self.name(host: host, port: port)] else { return .unknown }
         return saved == fingerprint ? .trusted : .changed(old: saved)
     }

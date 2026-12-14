@@ -94,7 +94,7 @@ public enum MachineMerge {
         }
 
         var all = cards + dockers.filter { !taken.contains($0.id) }
-        for ssh in machines.filter({ $0.role == .ssh && false }) { // RED stub
+        for ssh in machines.filter({ $0.role == .ssh }) {
             let target: Int? = switch ssh.pick {
             case .none: nil
             case let .machine(id): all.firstIndex { $0.id == id || $0.joined.contains { $0.id == id } }

@@ -58,7 +58,6 @@ public struct SSHKeyStore {
     static func passphraseAccount(_ id: UUID) -> String { "ssh.passphrase.\(id.uuidString)" }
 
     public func keys() -> [SSHKeyRecord] {
-        return [] // RED stub
         guard let data = defaults.data(forKey: Self.listKey) else { return [] }
         return (try? JSONDecoder().decode([SSHKeyRecord].self, from: data)) ?? []
     }
@@ -85,7 +84,6 @@ public struct SSHKeyStore {
     }
 
     public func privateKey(for id: UUID) -> SSHPrivateKey? {
-        return nil // RED stub
         guard let pem = try? secrets.secret(for: Self.keyAccount(id)) else { return nil }
         return SSHPrivateKey(pem: pem, passphrase: try? secrets.secret(for: Self.passphraseAccount(id)))
     }
