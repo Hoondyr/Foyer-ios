@@ -52,14 +52,17 @@ public struct MachineSummary: Identifiable, Hashable, Sendable {
     public var docker: DockerSummary?
     /// The Docker host's own name (`docker info`), for matching with Beszel.
     public var dockerName: String?
-    /// Machines from other sources shown on this card (a Portainer environment).
+    /// Machines from other sources shown on this card (a Portainer environment, an SSH host).
     public var joined: [MachineSummary]
+    /// For an SSH host: the card it joins.
+    public var pick: MachinePick
 
     public init(
         id: MachineID, name: String, host: String? = nil, status: MachineStatus,
         cpu: Double? = nil, memory: Double? = nil, disk: Double? = nil, disks: [DiskUsage] = [], temperature: Double? = nil,
         uptime: TimeInterval? = nil, lastSeen: Date? = nil, kindID: String, serverName: String,
-        role: MachineRole = .metrics, docker: DockerSummary? = nil, dockerName: String? = nil, joined: [MachineSummary] = []
+        role: MachineRole = .metrics, docker: DockerSummary? = nil, dockerName: String? = nil, joined: [MachineSummary] = [],
+        pick: MachinePick = .automatic
     ) {
         self.id = id
         self.name = name
@@ -78,12 +81,38 @@ public struct MachineSummary: Identifiable, Hashable, Sendable {
         self.docker = docker
         self.dockerName = dockerName
         self.joined = joined
+        self.pick = pick
     }
 }
 
 /// What a machine source knows about a machine.
 public enum MachineRole: String, Hashable, Sendable {
-    case metrics, docker
+    case metrics, docker, ssh
+}
+
+/// Which card an SSH host joins, picked in its server form.
+public enum MachinePick: Hashable, Sendable {
+    /// The machine whose host is the SSH address's host.
+    case automatic
+    /// Its own card.
+    case none
+    case machine(MachineID)
+
+    /// As saved on the server (`ServiceInstance.machine`): nil is automatic, "" is none,
+    /// otherwise "<server uuid>/<machine key>".
+    public init(saved: String?) {
+        guard let saved else { self = .automatic; return }
+        guard let id = MachineLinks.id(saved) else { self = .none; return }
+        self = .machine(id)
+    }
+
+    public var saved: String? {
+        switch self {
+        case .automatic: nil
+        case .none: ""
+        case let .machine(id): MachineLinks.key(id)
+        }
+    }
 }
 
 /// Container counts for a card's Docker line.

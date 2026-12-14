@@ -49,6 +49,7 @@ products += [
     .library(name: "BazarrUI", targets: ["BazarrUI"]),
     .library(name: "BeszelUI", targets: ["BeszelUI"]),
     .library(name: "PortainerUI", targets: ["PortainerUI"]),
+    .library(name: "SSHUI", targets: ["SSHUI"]),
 ]
 targets += [
     .target(name: "SharedUI", dependencies: ["Core"]),
@@ -59,6 +60,7 @@ targets += [
     .target(name: "BazarrUI", dependencies: ["BazarrCore", "SharedUI"]),
     .target(name: "BeszelUI", dependencies: ["BeszelCore", "SharedUI"]),
     .target(name: "PortainerUI", dependencies: ["PortainerCore", "SharedUI"]),
+    .target(name: "SSHUI", dependencies: ["SSHCore", "SharedUI"]),
     .testTarget(name: "SharedUITests", dependencies: ["SharedUI", "TestSupport"]),
 ]
 #endif

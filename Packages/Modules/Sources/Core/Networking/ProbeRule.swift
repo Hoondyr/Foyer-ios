@@ -9,6 +9,8 @@ public struct ProbeRule: Sendable, Hashable {
         case healthCode200
         /// `{"Version": "2.x", …}` (Portainer `api/system/status`).
         case version
+        /// Anything that accepts a TCP connection on the address's port (SSH).
+        case tcpConnect
     }
 
     /// Relative to the base URL, for example "ping" or "api/health".
@@ -24,6 +26,9 @@ public struct ProbeRule: Sendable, Hashable {
     public static func arrPing(prefix: String = "") -> ProbeRule {
         ProbeRule(path: prefix.isEmpty ? "ping" : prefix + "/ping", expect: .statusOK)
     }
+
+    /// A TCP connect to the address's host and port.
+    public static let tcpConnect = ProbeRule(path: "", expect: .tcpConnect)
 
     /// The folder the probed file sits in ("" for "ping", "api" for "api/health").
     var directory: String {

@@ -57,19 +57,33 @@ public struct InstanceEditor: View {
     @State private var password = ""
     /// The password saved for this server, kept when the field is left empty.
     @State private var savedLogin: (email: String, password: String)?
+    /// For an `.sshKey` kind (SSH): the username, and the card the host joins.
+    @State private var username: String
+    @State private var machinePick: MachinePick
+    @State private var knownMachines: [MachineSummary] = []
 
     public init(mode: Mode) {
         self.mode = mode
         _name = State(initialValue: mode.existing?.name ?? mode.kind.displayName)
         let defaults = DefaultAddresses.load(from: .standard)
-        _address = State(initialValue: mode.existing?.baseURL.absoluteString
-            ?? DefaultAddresses.prefill(defaults.main, port: mode.kind.defaultPort))
-        _fallbackAddress = State(initialValue: mode.existing.map { $0.fallbackURL?.absoluteString ?? "" }
-            ?? DefaultAddresses.prefill(defaults.fallback, port: mode.kind.defaultPort))
+        let ssh = mode.kind.signIn == .sshKey
+        let port = mode.kind.defaultPort ?? 22
+        _address = State(initialValue: mode.existing.map { ssh ? SSHAddress.formAddress($0.baseURL, defaultPort: port) : $0.baseURL.absoluteString }
+            ?? (ssh ? "" : DefaultAddresses.prefill(defaults.main, port: mode.kind.defaultPort)))
+        _fallbackAddress = State(initialValue: mode.existing.map { existing in
+            existing.fallbackURL.map { ssh ? SSHAddress.formAddress($0, defaultPort: port) : $0.absoluteString } ?? ""
+        } ?? (ssh ? "" : DefaultAddresses.prefill(defaults.fallback, port: mode.kind.defaultPort)))
+        _username = State(initialValue: mode.existing.flatMap { SSHAddress.parts(of: $0.baseURL)?.username } ?? "")
+        _machinePick = State(initialValue: MachinePick(saved: mode.existing?.machine))
         _isEnabled = State(initialValue: mode.existing?.isEnabled ?? true)
     }
 
-    private var normalizedURL: URL? { try? ServerURL.normalize(address) }
+    private var isSSH: Bool { mode.kind.signIn == .sshKey }
+
+    private var normalizedURL: URL? {
+        isSSH ? SSHAddress.url(address: address, username: username, defaultPort: mode.kind.defaultPort ?? 22)
+            : try? ServerURL.normalize(address)
+    }
     private var isEditing: Bool { mode.existing != nil }
     private var trimmedKey: String { apiKey.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -87,13 +101,20 @@ public struct InstanceEditor: View {
         return ""
     }
 
-    private var fallback: ServerURL.OptionalAddress { ServerURL.optional(fallbackAddress) }
+    private var fallback: ServerURL.OptionalAddress {
+        guard isSSH else { return ServerURL.optional(fallbackAddress) }
+        guard !fallbackAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .none }
+        // A missing username is the main address's problem, not the fallback's.
+        return SSHAddress.url(address: fallbackAddress, username: username.isEmpty ? "-" : username, defaultPort: mode.kind.defaultPort ?? 22)
+            .map { .valid($0) } ?? .invalid
+    }
 
     private var canSave: Bool {
         normalizedURL != nil && fallback != .invalid && !name.trimmingCharacters(in: .whitespaces).isEmpty && (isEditing || !enteredSecret.isEmpty)
     }
 
     private var addressPrompt: String {
+        if isSSH { return "192.168.1.10" }
         if let port = mode.kind.defaultPort { "http://192.168.1.10:\(port)" } else { "https://example.com" }
     }
 
@@ -108,15 +129,17 @@ public struct InstanceEditor: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 } footer: {
-                    if !address.isEmpty, normalizedURL == nil {
+                    if !address.isEmpty, normalizedURL == nil, !(isSSH && username.trimmingCharacters(in: .whitespaces).isEmpty) {
                         Text("That doesn't look like a valid address.").foregroundStyle(.red)
+                    } else if isSSH {
+                        Text("A host name or IP address, with :port when it isn't \(mode.kind.defaultPort ?? 22).")
                     } else {
                         Text("A LAN address like \(addressPrompt) or an HTTPS address with a path both work.")
                     }
                 }
 
                 Section {
-                    TextField("Fallback Address (optional)", text: $fallbackAddress, prompt: Text("https://sonarr.example.com"))
+                    TextField("Fallback Address (optional)", text: $fallbackAddress, prompt: Text(isSSH ? "nas.example.com" : "https://sonarr.example.com"))
                         .keyboardType(.URL)
                         .textContentType(.URL)
                         .textInputAutocapitalization(.never)
@@ -131,6 +154,9 @@ public struct InstanceEditor: View {
 
                 if mode.kind.signIn == .emailPassword {
                     signInSection
+                }
+                if isSSH {
+                    sshSections
                 }
                 if mode.kind.signIn == .apiKey || !usesPassword {
                     apiKeySection
@@ -199,6 +225,7 @@ public struct InstanceEditor: View {
                 Text(saveError ?? "")
             }
             .onChange(of: address) { test = .idle }
+            .onChange(of: username) { test = .idle; fallbackTest = .idle }
             .onChange(of: fallbackAddress) { fallbackTest = .idle; switchCheck = [] }
             .onChange(of: apiKey) { test = .idle; fallbackTest = .idle }
             .onChange(of: email) { test = .idle; fallbackTest = .idle }
@@ -218,10 +245,58 @@ public struct InstanceEditor: View {
                         usesPassword = false
                     }
                 }
+                if isSSH, let existing = mode.existing, let saved = try? environment.instances.apiKey(for: existing.id) {
+                    apiKey = saved
+                }
                 links = mode.existing.map { $0.links ?? [:] }
                     ?? InstanceLinks.defaults(for: mode.kind, among: environment.instances.instances)
             }
         }
+    }
+
+    /// Username, the key (from the SSH module) and the Machine picker.
+    @ViewBuilder private var sshSections: some View {
+        Section {
+            TextField("Username", text: $username, prompt: Text("root"))
+                .textContentType(.username)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+        }
+        if let keySection = environment.registry.module(for: mode.kind.id)?.signInSection(secret: $apiKey) {
+            keySection
+        }
+        Section {
+            Picker("Machine", selection: $machinePick) {
+                Text(automaticMachineName.map { "Automatic (\($0))" } ?? "Automatic").tag(MachinePick.automatic)
+                Text("None").tag(MachinePick.none)
+                ForEach(knownMachines) { machine in
+                    Text(knownMachines.count(where: { $0.name == machine.name }) > 1 ? "\(machine.name) (\(machine.serverName))" : machine.name)
+                        .tag(MachinePick.machine(machine.id))
+                }
+            }
+        } footer: {
+            Text("The machine card in Servers that gets this host's Terminal. Automatic picks the machine with the same address.")
+        }
+        .task { await loadMachines() }
+    }
+
+    /// The machine Automatic would pick now: the first with this address's host.
+    private var automaticMachineName: String? {
+        guard let host = normalizedURL.flatMap({ SSHAddress.parts(of: $0)?.host }) else { return nil }
+        let match = MachineMerge.merge(knownMachines + [MachineSummary(
+            id: MachineID(server: UUID(), key: "ssh"), name: "", host: host, status: .unknown, kindID: mode.kind.id, serverName: "", role: .ssh
+        )], links: MachineLinks())
+        return match.first { $0.joined.contains { $0.role == .ssh } }?.name
+    }
+
+    /// Machines from the other machine servers (Beszel, Portainer), for the Machine picker.
+    private func loadMachines() async {
+        let sources = environment.machineSources().filter { $0.instance.kindID != mode.kind.id }
+        var found: [MachineSummary] = []
+        for (_, source) in sources {
+            if let machines = try? await source.machines() { found += machines }
+        }
+        knownMachines = found.filter { $0.role != .ssh }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     @ViewBuilder private var apiKeySection: some View {
@@ -447,11 +522,12 @@ public struct InstanceEditor: View {
                 instance.fallbackURL = fallbackURL
                 instance.isEnabled = isEnabled
                 if !mode.kind.links.isEmpty { instance.links = links }
+                if isSSH { instance.machine = machinePick.saved }
                 try environment.instances.update(instance, apiKey: enteredSecret.isEmpty ? nil : enteredSecret)
             } else {
                 let instance = ServiceInstance(
                     kindID: mode.kind.id, name: trimmedName, baseURL: url, fallbackURL: fallbackURL,
-                    links: mode.kind.links.isEmpty ? nil : links
+                    links: mode.kind.links.isEmpty ? nil : links, machine: isSSH ? machinePick.saved : nil
                 )
                 try environment.instances.add(instance, apiKey: enteredSecret)
             }
@@ -459,7 +535,7 @@ public struct InstanceEditor: View {
         } catch {
             saveError = mode.kind.signIn == .emailPassword && usesPassword
                 ? "The login couldn't be saved to the Keychain."
-                : "The API key couldn't be saved to the Keychain."
+                : isSSH ? "The server couldn't be saved." : "The API key couldn't be saved to the Keychain."
         }
     }
 }

@@ -6,6 +6,9 @@ public enum SignIn: Sendable, Hashable {
     case apiKey
     /// Email and password, or a pasted API key instead (Beszel).
     case emailPassword
+    /// A username and a key from the SSH Keys list (SSH). The key's id is the server's saved
+    /// secret; the private key has its own Keychain item.
+    case sshKey
 }
 
 /// What an `.emailPassword` server keeps in the Keychain under its id: a login, or a pasted

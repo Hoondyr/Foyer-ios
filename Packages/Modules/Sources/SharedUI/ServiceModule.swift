@@ -62,6 +62,8 @@ public protocol ServiceModule {
 
     /// Extra sections for this kind's server editor (Lidarr: the Deezer art switch).
     @MainActor func serverSettings() -> AnyView?
+    /// For an `.sshKey` kind: the form's key section, bound to the saved secret (the key's id).
+    @MainActor func signInSection(secret: Binding<String>) -> AnyView?
 
     // Servers tab hooks (Beszel, later Portainer and SSH).
     /// The server's machines for the Servers tab, or nil when the kind has none.
@@ -100,6 +102,8 @@ extension ServiceModule {
     ) -> [ExtraList] { [] }
 
     @MainActor public func serverSettings() -> AnyView? { nil }
+
+    @MainActor public func signInSection(secret: Binding<String>) -> AnyView? { nil }
 
     public func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)? { nil }
 
