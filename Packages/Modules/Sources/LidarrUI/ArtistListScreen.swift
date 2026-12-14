@@ -163,6 +163,12 @@ struct ArtistListScreen: View {
                     }
                     Button("Monitor New Albums", systemImage: "calendar.badge.plus") { bulkSheet = .newAlbums }
                 }
+                // Hung on the buttons, so the question points at them rather than the top of the screen.
+                .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+                    Button("Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
+                    Button("Don't Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
+                    Button("Cancel", role: .cancel) { pendingRoot = nil }
+                }
             }
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
@@ -179,20 +185,6 @@ struct ArtistListScreen: View {
         }
         .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
             bulkSheetView(sheet)
-        }
-        .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-            Button("Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
-            Button("Don't Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
-            Button("Cancel", role: .cancel) { pendingRoot = nil }
-        }
-        .confirmationDialog(
-            "Delete \(pendingDelete?.item.artistName ?? "artist")?",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { served in
-            Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .onAppear {
@@ -232,6 +224,7 @@ struct ArtistListScreen: View {
                         row(served)
                     }
                     .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                    .confirmation("Delete \(served.item.artistName)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                 }
             }
         }
@@ -261,6 +254,7 @@ struct ArtistListScreen: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                        .confirmation("Delete \(served.item.artistName)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                     }
                 }
             }
@@ -340,6 +334,12 @@ struct ArtistListScreen: View {
             model.lastActionError = nil
             feedback.report(outcome, verb: "Updated", singular: "artist", plural: "artists")
         }
+    }
+
+    @ViewBuilder
+    private func deleteActions(_ served: Served<Artist>) -> some View {
+        Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
+        Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
     }
 
     /// The long-press menu, the same in the list and the grid.

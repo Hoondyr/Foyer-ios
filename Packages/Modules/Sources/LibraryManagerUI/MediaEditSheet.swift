@@ -45,13 +45,14 @@ public struct MediaEditSheet<Content: View>: View {
                                 }
                             }
                             .disabled(!hasChanges || askMove)
+                            // Hung on Save, so the question points at it.
+                            .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+                                Button("Move") { isSaving = true; Task { await submit(moveFiles: true) } }
+                                Button("Don't Move") { isSaving = true; Task { await submit(moveFiles: false) } }
+                                Button("Cancel", role: .cancel) {}
+                            }
                         }
                     }
-                }
-                .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-                    Button("Move") { isSaving = true; Task { await submit(moveFiles: true) } }
-                    Button("Don't Move") { isSaving = true; Task { await submit(moveFiles: false) } }
-                    Button("Cancel", role: .cancel) {}
                 }
                 .feedbackBanner()
         }

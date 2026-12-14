@@ -94,11 +94,6 @@ public struct ImportFolderSheet: View {
                 onStarted: { importStarted = true }, onImported: onImported, makeImporter: makeImporter
             )
         }
-        .confirmationDialog("Import everything in this folder?", isPresented: $confirmAutomatic, titleVisibility: .visible) {
-            Button("Import Automatically") { startAutomaticImport() }
-        } message: {
-            Text("\(trimmedPath)\n\n\(serviceName) imports every file it can match, hardlinking or copying it into your library.")
-        }
     }
 
     // MARK: Browse
@@ -203,6 +198,12 @@ public struct ImportFolderSheet: View {
                 Text("Import Automatically").bottomButtonLabel()
             }
             .buttonStyle(.glassProminent)
+            // Hung on the button, so the question points at it rather than the top of the sheet.
+            .confirmationDialog("Import everything in this folder?", isPresented: $confirmAutomatic, titleVisibility: .visible) {
+                Button("Import Automatically") { startAutomaticImport() }
+            } message: {
+                Text("\(trimmedPath)\n\n\(serviceName) imports every file it can match, hardlinking or copying it into your library.")
+            }
         }
         .controlSize(.large)
         .disabled(trimmedPath.isEmpty)

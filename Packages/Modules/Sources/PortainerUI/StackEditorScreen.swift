@@ -53,6 +53,11 @@ struct StackEditorScreen: View {
                         if model.isDirty { confirmCancel = true } else { dismiss() }
                     }
                     .disabled(saving)
+                    // Hung on Cancel, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Discard your changes?", isPresented: $confirmCancel, titleVisibility: .visible) {
+                        Button("Discard Changes", role: .destructive) { dismiss() }
+                        Button("Keep Editing", role: .cancel) {}
+                    }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     if saving {
@@ -74,10 +79,6 @@ struct StackEditorScreen: View {
             }
             .navigationDestination(isPresented: $showVariables) {
                 VariablesScreen(variables: $model.variables, problem: model.variablesProblem)
-            }
-            .confirmationDialog("Discard your changes?", isPresented: $confirmCancel, titleVisibility: .visible) {
-                Button("Discard Changes", role: .destructive) { dismiss() }
-                Button("Keep Editing", role: .cancel) {}
             }
             .sheet(isPresented: $deploying) {
                 StackDeploySheet(title: "Update \(model.stack?.name ?? "Stack")", actionTitle: "Update the Stack", options: model.defaultOptions) { options in

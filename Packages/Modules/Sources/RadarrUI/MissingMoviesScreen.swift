@@ -82,14 +82,15 @@ struct MissingMoviesScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Search All", systemImage: "magnifyingglass") { confirmSearchAll = true }
                     .disabled(list.totalRecords == 0)
+                    // Hung on the button, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Search for all missing movies?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
+                        Button("Search All") { searchAll() }
+                    } message: {
+                        Text(showsServer
+                            ? "Each Radarr server searches its indexers for every monitored movie without a file (\(list.totalRecords) in all). This can take a while."
+                            : "Radarr searches your indexers for every monitored movie without a file (\(list.totalRecords)). This can take a while.")
+                    }
             }
-        }
-        .confirmationDialog("Search for all missing movies?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
-            Button("Search All") { searchAll() }
-        } message: {
-            Text(showsServer
-                ? "Each Radarr server searches its indexers for every monitored movie without a file (\(list.totalRecords) in all). This can take a while."
-                : "Radarr searches your indexers for every monitored movie without a file (\(list.totalRecords)). This can take a while.")
         }
         .navigationDestination(for: MissingMovieRoute.self) { movieScreen($0) }
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }

@@ -71,14 +71,15 @@ struct MissingAlbumsScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Search All", systemImage: "magnifyingglass") { confirmSearchAll = true }
                     .disabled(list.totalRecords == 0)
+                    // Hung on the button, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Search for all missing albums?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
+                        Button("Search All") { searchAll() }
+                    } message: {
+                        Text(showsServer
+                            ? "Each Lidarr server searches its indexers for every monitored album without files (\(list.totalRecords) in all). This can take a while."
+                            : "Lidarr searches your indexers for every monitored album without files (\(list.totalRecords)). This can take a while.")
+                    }
             }
-        }
-        .confirmationDialog("Search for all missing albums?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
-            Button("Search All") { searchAll() }
-        } message: {
-            Text(showsServer
-                ? "Each Lidarr server searches its indexers for every monitored album without files (\(list.totalRecords) in all). This can take a while."
-                : "Lidarr searches your indexers for every monitored album without files (\(list.totalRecords)). This can take a while.")
         }
         .navigationDestination(for: MissingAlbumRoute.self) { albumScreen($0) }
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }

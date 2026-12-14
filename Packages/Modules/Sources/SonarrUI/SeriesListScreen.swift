@@ -203,6 +203,12 @@ struct SeriesListScreen: View {
                         Button("Off") { applyEdit(SeriesBulkEdit(seasonFolder: false)) }
                     }
                 }
+                // Hung on the buttons, so the question points at them rather than the top of the screen.
+                .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+                    Button("Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
+                    Button("Don't Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
+                    Button("Cancel", role: .cancel) { pendingRoot = nil }
+                }
             }
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
@@ -219,20 +225,6 @@ struct SeriesListScreen: View {
         }
         .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
             bulkSheetView(sheet)
-        }
-        .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-            Button("Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
-            Button("Don't Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
-            Button("Cancel", role: .cancel) { pendingRoot = nil }
-        }
-        .confirmationDialog(
-            "Delete \(pendingDelete?.item.title ?? "series")?",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { served in
-            Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .onAppear {
@@ -264,6 +256,7 @@ struct SeriesListScreen: View {
                         row(served)
                     }
                     .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                    .confirmation("Delete \(served.item.title)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                 }
             }
         }
@@ -293,6 +286,7 @@ struct SeriesListScreen: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                        .confirmation("Delete \(served.item.title)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                     }
                 }
             }
@@ -342,6 +336,12 @@ struct SeriesListScreen: View {
     private func card(_ served: Served<Series>, isSelected: Bool?) -> some View {
         SeriesCard(series: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil,
                    downloads: model.downloading[served.id])
+    }
+
+    @ViewBuilder
+    private func deleteActions(_ served: Served<Series>) -> some View {
+        Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
+        Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
     }
 
     /// The long-press menu, the same in the list and the grid.
