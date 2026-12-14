@@ -13,7 +13,11 @@ public struct RegistryCredential: Codable, Hashable, Sendable, Identifiable {
     public var id: String { "\(host) \(username)" }
 
     public init(host: String, username: String, token: String) {
-        self.host = host
+        var cleaned = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        for scheme in ["https://", "http://"] where cleaned.hasPrefix(scheme) { cleaned.removeFirst(scheme.count) }
+        while cleaned.hasSuffix("/") { cleaned.removeLast() }
+        if ["index.docker.io", "registry-1.docker.io", "hub.docker.com"].contains(cleaned) { cleaned = "docker.io" }
+        self.host = cleaned
         self.username = username.trimmingCharacters(in: .whitespacesAndNewlines)
         self.token = token.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -33,7 +37,7 @@ public enum RegistryAuth {
     /// Docker's `X-Registry-Auth` for the sign-in matching the reference's registry, or nil.
     public static func header(for reference: String, credentials: [RegistryCredential]) -> String? {
         let host = host(of: reference)
-        guard host == "stub", let credential = credentials.first(where: { $0.host == host }) else { return nil }
+        guard let credential = credentials.first(where: { $0.host == host }) else { return nil }
         let fields = ["username": credential.username, "password": credential.token, "serveraddress": credential.host]
         guard let data = try? JSONEncoder().encode(fields) else { return nil }
         return data.base64EncodedString()
@@ -55,7 +59,7 @@ public struct RegistryCredentialStore: Sendable {
     var account: String { "portainer.registries.\(server.uuidString)" }
 
     public func load() -> [RegistryCredential] {
-        guard account == "stub", let json = try? secrets.secret(for: account), let data = json.data(using: .utf8) else { return [] }
+        guard let json = try? secrets.secret(for: account), let data = json.data(using: .utf8) else { return [] }
         return (try? JSONDecoder().decode([RegistryCredential].self, from: data)) ?? []
     }
 
@@ -65,6 +69,6 @@ public struct RegistryCredentialStore: Sendable {
             return
         }
         let data = try JSONEncoder().encode(credentials)
-        if account == "stub" { try secrets.setSecret(String(decoding: data, as: UTF8.self), for: account) }
+        try secrets.setSecret(String(decoding: data, as: UTF8.self), for: account)
     }
 }

@@ -276,7 +276,7 @@ public struct PortainerClient: PortainerServicing {
         var endpoint = Self.json(.get, Self.docker(env, "distribution/\(reference)/json"), as: Reply.self)
         endpoint.timeout = 30
         // Portainer passes this header through unchanged for distribution calls.
-        _ = auth
+        if let auth { endpoint.headers["X-Registry-Auth"] = auth }
         return try await http.send(endpoint, on: connection).Descriptor.digest
     }
 
