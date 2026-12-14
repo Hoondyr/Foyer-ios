@@ -27,6 +27,17 @@ import Testing
         #expect(local.docker?.isTroubled == true)
     }
 
+    @Test func stacksAreCountedFromContainers() {
+        let summary = PortainerMachines.summary([
+            DockerContainer(id: "a", name: "a", state: .running, stack: "media"),
+            DockerContainer(id: "b", name: "b", state: .exited, stack: "media"),
+            DockerContainer(id: "c", name: "c", state: .exited, stack: "backup"),
+            DockerContainer(id: "d", name: "d", state: .running),
+        ])
+        #expect(summary.stacks == 2)
+        #expect(summary.runningStacks == 1)
+    }
+
     @Test func downEnvironmentHasNoCounts() async throws {
         let fake = FakePortainer()
         await fake.set(environments: [PortainerEnvironment(id: 3, name: "pi", url: "tcp://192.168.0.50:9001", status: .down)])

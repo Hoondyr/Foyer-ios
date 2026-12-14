@@ -159,6 +159,18 @@ private actor Asked {
         #expect(model.state.value?.first?.link == URL(string: "https://hub.docker.com/r/a/x/tags"))
     }
 
+    @Test func privateImageUsesItsSignIn() async {
+        let fake = await fake()
+        let credentials = [RegistryCredential(host: "ghcr.io", username: "me", token: "t")]
+        await fake.set(containers: [container("mine", image: "ghcr.io/me/app:1", imageID: "i1")], env: 3)
+        await fake.set(digest: "sha256:old", for: "ghcr.io/me/app:1")
+        let model = UpdatesModel(server: server, env: 3, client: fake, cache: ImageUpdateCache(), credentials: { credentials })
+        await model.check()
+        #expect(model.state.value?.first?.status == .upToDate)
+        #expect(await fake.registryAuths["ghcr.io/me/app:1"] == RegistryAuth.header(for: "ghcr.io/me/app:1", credentials: credentials))
+        #expect(await fake.registryAuths["ghcr.io/me/app:1"] != nil)
+    }
+
     @Test func recreatePullsAndChecksAgain() async throws {
         let fake = await fake()
         let model = UpdatesModel(server: server, env: 3, client: fake, cache: ImageUpdateCache())

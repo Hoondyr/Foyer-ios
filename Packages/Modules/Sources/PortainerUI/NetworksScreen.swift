@@ -42,6 +42,22 @@ struct NetworksScreen: View {
                             Button("Remove", systemImage: "trash", role: .destructive) { removing = row }
                         }
                     }
+                .confirmationDialog(
+                    "Remove \(removing?.network.name ?? "network")?", isPresented: Binding(get: { removing?.id == row.id }, set: { if !$0, removing?.id == row.id { removing = nil } }),
+                    titleVisibility: .visible, presenting: removing
+                ) { row in
+                    Button("Remove", role: .destructive) {
+                        Task {
+                            await feedback.run("Removing \(row.network.name)", success: "Removed \(row.network.name)") { () async throws(APIError) in
+                                try await model.remove(row)
+                            }
+                        }
+                    }
+                } message: { row in
+                    Text(row.containers.isEmpty
+                        ? "The network is deleted."
+                        : "Used by \(row.containers.formatted()). Docker refuses to remove a network with containers on it.")
+                }
                 }
             }
         }
@@ -52,22 +68,6 @@ struct NetworksScreen: View {
                     Button("Open in Portainer", systemImage: "safari") { openURL(page) }
                 }
             }
-        }
-        .confirmationDialog(
-            "Remove \(removing?.network.name ?? "network")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            titleVisibility: .visible, presenting: removing
-        ) { row in
-            Button("Remove", role: .destructive) {
-                Task {
-                    await feedback.run("Removing \(row.network.name)", success: "Removed \(row.network.name)") { () async throws(APIError) in
-                        try await model.remove(row)
-                    }
-                }
-            }
-        } message: { row in
-            Text(row.containers.isEmpty
-                ? "The network is deleted."
-                : "Used by \(row.containers.formatted()). Docker refuses to remove a network with containers on it.")
         }
         .task { await model.load() }
         .refreshable { await model.load() }

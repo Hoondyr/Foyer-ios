@@ -99,6 +99,18 @@ import FoundationNetworking
         #expect(networks.map(\.isBuiltIn) == [true, false, true])
     }
 
+    @Test func digestSendsRegistryAuth() async throws {
+        StubURLProtocol.route(host: host, ["GET \(docker)/distribution/ghcr.io/me/private:latest/json": .json(try data("distribution"))])
+        _ = try await client.registryDigest(env: 3, reference: "ghcr.io/me/private:latest", auth: "eyJ1c2VybmFtZSI6Im1lIn0=")
+        #expect(StubURLProtocol.requests(for: host).last?.value(forHTTPHeaderField: "X-Registry-Auth") == "eyJ1c2VybmFtZSI6Im1lIn0=")
+    }
+
+    @Test func digestWithoutSignInSendsNoAuth() async throws {
+        StubURLProtocol.route(host: host, ["GET \(docker)/distribution/ghcr.io/a/b:latest/json": .json(try data("distribution"))])
+        _ = try await client.registryDigest(env: 3, reference: "ghcr.io/a/b:latest", auth: nil)
+        #expect(StubURLProtocol.requests(for: host).last?.value(forHTTPHeaderField: "X-Registry-Auth") == nil)
+    }
+
     @Test func registryDigestReadsDescriptor() async throws {
         StubURLProtocol.route(host: host, ["GET \(docker)/distribution/ghcr.io/a/b:latest/json": .json(try data("distribution"))])
         #expect(try await client.registryDigest(env: 3, reference: "ghcr.io/a/b:latest") == "sha256:new999")

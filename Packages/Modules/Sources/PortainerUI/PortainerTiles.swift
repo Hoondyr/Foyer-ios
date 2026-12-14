@@ -25,11 +25,12 @@ enum PortainerTiles {
             ),
             MachineTile(
                 id: "portainer.stacks.\(machine.id.server).\(machine.id.key)", title: "Stacks", systemImage: "square.stack.3d.up",
+                badge: docker.flatMap { $0.stacks > 0 ? "\($0.runningStacks) of \($0.stacks) running" : nil },
                 order: .stacks,
                 destination: AnyView(PortainerScreens.stacks(machine: machine, instance: instance, client: client, webBase: webBase))
             ),
             MachineTile(
-                id: "\(prefix).images", title: "Images", systemImage: "photo.stack", order: .images,
+                id: "\(prefix).images", title: "Images", systemImage: "opticaldisc", order: .images,
                 destination: AnyView(ImagesScreen(env: env, client: client, webBase: webBase))
             ),
             MachineTile(

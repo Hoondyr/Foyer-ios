@@ -102,5 +102,7 @@ struct LazyPortainerClient: PortainerServicing {
     func pruneVolumes(env: Int) async throws(APIError) -> PruneResult { try await client().pruneVolumes(env: env) }
     func networks(env: Int) async throws(APIError) -> [DockerNetwork] { try await client().networks(env: env) }
     func removeNetwork(env: Int, id: String) async throws(APIError) { try await client().removeNetwork(env: env, id: id) }
-    func registryDigest(env: Int, reference: String) async throws(APIError) -> String { try await client().registryDigest(env: env, reference: reference) }
+    func registryDigest(env: Int, reference: String, auth: String?) async throws(APIError) -> String {
+        try await client().registryDigest(env: env, reference: reference, auth: auth)
+    }
 }

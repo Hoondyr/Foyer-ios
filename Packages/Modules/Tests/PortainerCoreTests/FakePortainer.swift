@@ -115,6 +115,8 @@ actor FakePortainer: PortainerServicing {
     var volumesByEnv: [Int: [DockerVolume]] = [:]
     var networksByEnv: [Int: [DockerNetwork]] = [:]
     var registryDigests: [String: String] = [:]
+    /// The X-Registry-Auth sent with each digest question, by reference.
+    var registryAuths: [String: String] = [:]
     var resourceError: APIError?
     var pruneResult = PruneResult(count: 0, reclaimed: 0)
 
@@ -163,8 +165,9 @@ actor FakePortainer: PortainerServicing {
         calls.append("remove network \(id)")
         if let resourceError { throw resourceError }
     }
-    func registryDigest(env: Int, reference: String) async throws(APIError) -> String {
+    func registryDigest(env: Int, reference: String, auth: String?) async throws(APIError) -> String {
         calls.append("digest \(reference)")
+        if let auth { registryAuths[reference] = auth }
         guard let digest = registryDigests[reference] else { throw .notFound }
         return digest
     }

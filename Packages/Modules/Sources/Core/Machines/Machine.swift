@@ -94,12 +94,17 @@ public struct DockerSummary: Hashable, Sendable {
     public var unhealthy: Int
     /// Exited with a non-zero code.
     public var failed: Int
+    /// Compose projects among the containers, and how many have a running container.
+    public var stacks: Int
+    public var runningStacks: Int
 
-    public init(running: Int, stopped: Int, unhealthy: Int = 0, failed: Int = 0) {
+    public init(running: Int, stopped: Int, unhealthy: Int = 0, failed: Int = 0, stacks: Int = 0, runningStacks: Int = 0) {
         self.running = running
         self.stopped = stopped
         self.unhealthy = unhealthy
         self.failed = failed
+        self.stacks = stacks
+        self.runningStacks = runningStacks
     }
 
     /// Shown in red with an X.

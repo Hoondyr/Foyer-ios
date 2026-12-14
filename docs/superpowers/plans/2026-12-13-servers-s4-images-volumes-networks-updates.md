@@ -95,3 +95,21 @@
 - [ ] Whole-branch review (superpowers:requesting-code-review, opus) with this Review Focus; fix Critical and Important test-first; minors to `deferred-issues.md`.
 - [ ] Send the test build: the new tiles; pull an image; remove one; Remove Unused for images and volumes; networks; Updates with a link and a recreate.
 - [ ] After approval: fast-forward main, mark S4 done.
+
+
+---
+
+## Round 2: the person's feedback on the first S4 build (2026-12-14)
+
+The person: "Looks good", then six asks. Decisions (also in the spec's "S4 round 2"):
+
+1. **Confirmations open from what was tapped.** On iOS 26+ a confirmation shows as a popover pointing at the view it is attached to; ours were attached to the whole screen, so they pointed at the top. Each confirmation moves onto its row (per-row `isPresented`, as in Activity) or onto its toolbar button. Applies to Images, Volumes, Networks, Updates and the container actions on Containers, Stack and Container screens.
+2. **Hide and reorder tiles.** `TileLayout` (Core, Codable): `order: [String]`, `hidden: Set<String>`; `arrange(keys:) -> (shown: [String], hidden: [String])` keeps saved order, puts tiles it hasn't seen after the saved ones in their default order; `hide`, `show`, `move(_:to:)`. Saved once for all machines in UserDefaults (`servers.tileLayout`) by tile key. `MachineTile.key` (default: the title, lowercased). Long-press a tile: **Hide** and **Edit Tiles**; Edit Tiles is a sheet with every tile, a switch each and drag handles. Volumes and Networks stay visible until hidden.
+3. **Web button** on the machine screen is a menu: Open in Portainer first (when Portainer is joined), then Open in Beszel. `@Entry machineWebPages: [MachineWebPage]` from ServersScreen.
+4. **Images icon:** `opticaldisc` (a disk image).
+5. **Stacks tile badge** "x of y running": `DockerSummary.stacks` and `.runningStacks`, counted from containers' compose project labels (a stack runs when any of its containers runs). Stacks with no containers at all aren't counted (cost: a stopped-and-removed stack is missing from the count).
+6. **Private registries.** Portainer's Docker proxy passes `X-Registry-Auth` through unchanged for `distribution/…` (only `images/create` and push swap in Portainer's saved registries, by `registryId`; checked in `api/http/proxy/factory/docker/transport.go`), and Portainer never returns saved registry passwords. So Foyer keeps its own: `RegistryCredential {host, username, token}`, stored as JSON in the Keychain per Portainer server (`portainer.registries.<server id>`). `RegistryAuth.header(for reference:, credentials:) -> String?` matches the reference's registry host (`docker.io` when none) and builds base64url JSON `{username, password, serveraddress}`. `registryDigest(env:reference:auth:)` sends it. Updates gets a **Registry Sign-ins** screen (toolbar) to add and remove them.
+
+7. **Quieter Updates rows** (the person, 2026-12-14: too much text on the buttons): name, image on one line, status label; for an update, two round icon-only buttons (safari: See What's New; arrow.down.circle: Recreate with Latest Image) with their names kept for VoiceOver and in the long-press menu.
+
+Tests (RED first): `TileLayoutTests` (savedOrder, unseenTilesGoLast, hiddenAreSeparate, moveReorders, codableRoundTrip), `PortainerMachinesTests.stacksAreCountedFromContainers`, `RegistryAuthTests` (matchesHost, dockerHubWhenNoHost, noMatchIsNil, headerIsBase64URLJSON), `ImageClientTests.digestSendsRegistryAuth`, `UpdatesModelTests.privateImageUsesItsSignIn`, `RegistryCredentialStoreTests.savesAndLoads`.

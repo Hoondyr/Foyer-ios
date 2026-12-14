@@ -103,6 +103,7 @@ struct ContainerScreen: View {
                         Button("Open in Portainer", systemImage: "safari") { openURL(page) }
                     }
                 }
+                .modifier(KillConfirmation(pending: $pending, container: nil) { _ in await run(.kill) })
             }
         }
         .modifier(ContainerActionDialogs(pending: $pending) { container, pull in
@@ -121,8 +122,6 @@ struct ContainerScreen: View {
             }
             await onChange()
             if removed { dismiss() }
-        } kill: { _ in
-            await run(.kill)
         })
         .task { await model.load() }
         .task {

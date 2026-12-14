@@ -45,8 +45,15 @@ public protocol PortainerServicing: Sendable {
     func pruneVolumes(env: Int) async throws(APIError) -> PruneResult
     func networks(env: Int) async throws(APIError) -> [DockerNetwork]
     func removeNetwork(env: Int, id: String) async throws(APIError)
-    /// The registry's current digest for "name:tag", asked through the Docker host.
-    func registryDigest(env: Int, reference: String) async throws(APIError) -> String
+    /// The registry's current digest for "name:tag", asked through the Docker host, signed in
+    /// with `auth` (Docker's `X-Registry-Auth`) for a private registry.
+    func registryDigest(env: Int, reference: String, auth: String?) async throws(APIError) -> String
+}
+
+extension PortainerServicing {
+    public func registryDigest(env: Int, reference: String) async throws(APIError) -> String {
+        try await registryDigest(env: env, reference: reference, auth: nil)
+    }
 }
 
 /// Talks to Portainer with an access token (`X-API-Key`), and to Docker through Portainer's
@@ -261,13 +268,15 @@ public struct PortainerClient: PortainerServicing {
         _ = try await http.send(Endpoint.empty(.delete, Self.docker(env, "networks/\(id)")), on: connection)
     }
 
-    public func registryDigest(env: Int, reference: String) async throws(APIError) -> String {
+    public func registryDigest(env: Int, reference: String, auth: String?) async throws(APIError) -> String {
         struct Reply: Decodable {
             struct Descriptor: Decodable { let digest: String }
             let Descriptor: Descriptor
         }
         var endpoint = Self.json(.get, Self.docker(env, "distribution/\(reference)/json"), as: Reply.self)
         endpoint.timeout = 30
+        // Portainer passes this header through unchanged for distribution calls.
+        _ = auth
         return try await http.send(endpoint, on: connection).Descriptor.digest
     }
 

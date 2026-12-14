@@ -251,6 +251,15 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - Container rows and the container screen show "Update available" from the last check; on the container screen it opens the "what's new" page.
 - Images: long-press a row for Remove (asks first) and Copy Name; the toolbar has Pull Image (a sheet with the name, then the pull runs in the banner) and Remove Unused (asks; reports "Removed N images, freed X"). Volumes and Networks remove the same way; built-in networks (bridge, host, none) have no Remove.
 
+### S4 round 2, 2026-12-14 (the person tested S4: "Looks good", with six asks)
+- Confirmations open from the row or button tapped, not the top of the screen.
+- Tiles can be hidden and reordered: long-press a tile for Hide and Edit Tiles (switches and drag handles). One layout for all machines. Volumes and Networks stay until hidden.
+- The machine screen's web button is a menu: Open in Portainer first, then Open in Beszel.
+- Images uses a disc icon.
+- The Stacks tile shows "x of y running", counted from the containers.
+- Updates rows are quieter (the person: the buttons had too much text): name, image (one line) and status, with two round icon buttons on the right for an update (see what's new; recreate with the latest image). Long-press shows both with their full names.
+- Private registries: Registry Sign-ins (host, username, token) on the Updates screen, kept in the phone's Keychain per Portainer server and sent with the update check. Portainer's own saved registries can't be used: its proxy only fills them in for pulls, and it never hands their passwords out.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.

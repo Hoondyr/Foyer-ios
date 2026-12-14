@@ -152,12 +152,16 @@ public final class UpdatesModel {
     public let env: Int
     @ObservationIgnored private let client: any PortainerServicing
     @ObservationIgnored private let cache: ImageUpdateCache
+    /// Registry sign-ins for private images, read at each check so new ones apply at once.
+    @ObservationIgnored private let credentials: @MainActor () -> [RegistryCredential]
 
-    public init(server: UUID, env: Int, client: any PortainerServicing, cache: ImageUpdateCache = .shared) {
+    public init(server: UUID, env: Int, client: any PortainerServicing, cache: ImageUpdateCache = .shared,
+                credentials: @escaping @MainActor () -> [RegistryCredential] = { [] }) {
         self.server = server
         self.env = env
         self.client = client
         self.cache = cache
+        self.credentials = credentials
     }
 
     /// The name each id-listed container was created with, for `ImageUpdates.check`.
@@ -185,8 +189,9 @@ public final class UpdatesModel {
                 let images = try await client.images(env: env)
                 let client = client
                 let env = env
+                let credentials = credentials()
                 statuses = await ImageUpdates.check(containers: containers, images: images, configured: configured) { reference async throws(APIError) in
-                    try await client.registryDigest(env: env, reference: reference)
+                    try await client.registryDigest(env: env, reference: reference, auth: RegistryAuth.header(for: reference, credentials: credentials))
                 }
                 cache.store(statuses, server: server, env: env)
                 checked = .now

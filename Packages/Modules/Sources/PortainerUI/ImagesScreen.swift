@@ -23,7 +23,7 @@ struct ImagesScreen: View {
     }
 
     var body: some View {
-        LoadableView(model.state, isEmpty: { $0.isEmpty }, emptyTitle: "No Images", emptySystemImage: "photo.stack") {
+        LoadableView(model.state, isEmpty: { $0.isEmpty }, emptyTitle: "No Images", emptySystemImage: "opticaldisc") {
             await model.load()
         } content: { rows in
             List {
@@ -41,6 +41,20 @@ struct ImagesScreen: View {
                             }
                             Button("Remove", systemImage: "trash", role: .destructive) { removing = row }
                         }
+                    .confirmationDialog(
+                        "Remove \(row.image.tags.first ?? row.image.shortID)?", isPresented: Binding(get: { removing?.id == row.id }, set: { if !$0, removing?.id == row.id { removing = nil } }),
+                        titleVisibility: .visible, presenting: removing
+                    ) { row in
+                        Button("Remove", role: .destructive) {
+                            Task {
+                                await feedback.run("Removing \(row.title)", success: "Removed \(row.title)") { () async throws(APIError) in
+                                    try await model.remove(row)
+                                }
+                            }
+                        }
+                    } message: { row in
+                        Text(row.isUnused ? "The image will be deleted from this machine." : "Used by \(row.usedBy.formatted()). Docker refuses to remove an image a container uses.")
+                    }
                 }
             }
         }
@@ -50,12 +64,27 @@ struct ImagesScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Pull Image", systemImage: "arrow.down.circle") { pulling = true }
             }
-            ToolbarItem(placement: .secondaryAction) {
-                Button("Remove Unused", systemImage: "trash", role: .destructive) { confirmPrune = true }
-            }
-            if let page = PortainerPages.url(webBase, env: env, page: "images") {
-                ToolbarItem(placement: .secondaryAction) {
-                    Button("Open in Portainer", systemImage: "safari") { openURL(page) }
+            ToolbarItem(placement: .primaryAction) {
+                Menu("More", systemImage: "ellipsis") {
+                    Button("Remove Unused", systemImage: "trash", role: .destructive) { confirmPrune = true }
+                    if let page = PortainerPages.url(webBase, env: env, page: "images") {
+                        Button("Open in Portainer", systemImage: "safari") { openURL(page) }
+                    }
+                }
+                .confirmationDialog("Remove unused images?", isPresented: $confirmPrune, titleVisibility: .visible) {
+                    Button("Remove Unused", role: .destructive) {
+                        Task {
+                            feedback.begin("Removing unused images")
+                            do throws(APIError) {
+                                let result = try await model.pruneUnused()
+                                feedback.succeed(PortainerPages.pruned(result, noun: "image"))
+                            } catch {
+                                if error != .cancelled { feedback.fail(error) } else { feedback.dismiss() }
+                            }
+                        }
+                    }
+                } message: {
+                    Text("Deletes every image no container uses, including tagged ones.")
                 }
             }
         }
@@ -67,35 +96,6 @@ struct ImagesScreen: View {
                     }
                 }
             }
-        }
-        .confirmationDialog(
-            "Remove \(removing?.title ?? "image")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            titleVisibility: .visible, presenting: removing
-        ) { row in
-            Button("Remove", role: .destructive) {
-                Task {
-                    await feedback.run("Removing \(row.title)", success: "Removed \(row.title)") { () async throws(APIError) in
-                        try await model.remove(row)
-                    }
-                }
-            }
-        } message: { row in
-            Text(row.isUnused ? "The image will be deleted from this machine." : "Used by \(row.usedBy.formatted()). Docker refuses to remove an image a container uses.")
-        }
-        .confirmationDialog("Remove unused images?", isPresented: $confirmPrune, titleVisibility: .visible) {
-            Button("Remove Unused", role: .destructive) {
-                Task {
-                    feedback.begin("Removing unused images")
-                    do throws(APIError) {
-                        let result = try await model.pruneUnused()
-                        feedback.succeed(PortainerPages.pruned(result, noun: "image"))
-                    } catch {
-                        if error != .cancelled { feedback.fail(error) } else { feedback.dismiss() }
-                    }
-                }
-            }
-        } message: {
-            Text("Deletes every image no container uses, including tagged ones.")
         }
         .task { await model.load() }
         .refreshable { await model.load() }

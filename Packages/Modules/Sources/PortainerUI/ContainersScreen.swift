@@ -61,6 +61,9 @@ struct ContainersScreen: View {
                                     Task { await run(action, on: container) }
                                 } ask: { pending = $0 }
                             }
+                            .modifier(KillConfirmation(pending: $pending, container: container) { container in
+                                await run(.kill, on: container)
+                            })
                         }
                     }
                 }
@@ -80,8 +83,6 @@ struct ContainersScreen: View {
             await feedback.run("Removing \(container.name)", success: "Removed \(container.name)") { () async throws(APIError) in
                 try await model.remove(container, volumes: volumes)
             }
-        } kill: { container in
-            await run(.kill, on: container)
         })
         .task { await model.load() }
         .refreshable { await model.load() }

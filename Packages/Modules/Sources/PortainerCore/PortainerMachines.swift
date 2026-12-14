@@ -48,11 +48,14 @@ public struct PortainerMachines: MachineSource {
     }
 
     static func summary(_ containers: [DockerContainer]) -> DockerSummary {
-        DockerSummary(
+        let stacks = Dictionary(grouping: containers.filter { $0.stack != nil }, by: { $0.stack ?? "" })
+        return DockerSummary(
             running: containers.filter { $0.state.isRunning }.count,
             stopped: containers.filter { !$0.state.isRunning }.count,
             unhealthy: containers.filter { $0.health == .unhealthy }.count,
-            failed: containers.filter(\.failed).count
+            failed: containers.filter(\.failed).count,
+            stacks: 0 * stacks.count,
+            runningStacks: 0
         )
     }
 }

@@ -64,28 +64,21 @@ struct StackScreen: View {
                     Menu("More", systemImage: "ellipsis") {
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
-                }
-            }
-        }
-        .confirmationDialog("Stop \(model.name)?", isPresented: $confirmStop, titleVisibility: .visible) {
-            Button("Stop", role: .destructive) {
-                Task { await act("Stopping", "Stopped") { () async throws(APIError) in try await model.stop() } }
-            }
-        } message: {
-            Text("Every container in the stack stops.")
-        }
-        .confirmationDialog("Delete \(model.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                Task {
-                    let deleted = await feedback.run("Deleting \(model.name)", success: "Deleted \(model.name)") { () async throws(APIError) in
-                        try await model.delete()
+                    .confirmationDialog("Delete \(model.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) {
+                            Task {
+                                let deleted = await feedback.run("Deleting \(model.name)", success: "Deleted \(model.name)") { () async throws(APIError) in
+                                    try await model.delete()
+                                }
+                                await onChange()
+                                if deleted { dismiss() }
+                            }
+                        }
+                    } message: {
+                        Text("Its containers are removed. Volumes are kept.")
                     }
-                    await onChange()
-                    if deleted { dismiss() }
                 }
             }
-        } message: {
-            Text("Its containers are removed. Volumes are kept.")
         }
         .sheet(item: $deploy) { kind in
             if let stack = model.stack {
@@ -122,8 +115,6 @@ struct StackScreen: View {
             await feedback.run("Removing \(container.name)", success: "Removed \(container.name)") { () async throws(APIError) in
                 try await model.containers.remove(container, volumes: volumes)
             }
-        } kill: { container in
-            await run(.kill, on: container)
         })
         .task { await model.load() }
         .refreshable { await model.load() }
@@ -168,6 +159,13 @@ struct StackScreen: View {
         Section {
             if stack.status == .active {
                 Button("Stop", systemImage: "stop.fill") { confirmStop = true }
+                .confirmationDialog("Stop \(model.name)?", isPresented: $confirmStop, titleVisibility: .visible) {
+                    Button("Stop", role: .destructive) {
+                        Task { await act("Stopping", "Stopped") { () async throws(APIError) in try await model.stop() } }
+                    }
+                } message: {
+                    Text("Every container in the stack stops.")
+                }
             } else {
                 Button("Start", systemImage: "play.fill") {
                     Task { await act("Starting", "Started") { () async throws(APIError) in try await model.start() } }
@@ -201,6 +199,9 @@ struct StackScreen: View {
                             Task { await run(action, on: container) }
                         } ask: { pending = $0 }
                     }
+                    .modifier(KillConfirmation(pending: $pending, container: container) { container in
+                        await run(.kill, on: container)
+                    })
                 }
             }
         }

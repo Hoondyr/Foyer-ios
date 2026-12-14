@@ -46,26 +46,52 @@ struct ContainerActionButtons: View {
     }
 }
 
-/// The questions before Recreate, Rename, Remove and Kill.
+/// The question before Kill, attached to the row or button it was asked from so it opens there.
+struct KillConfirmation: ViewModifier {
+    @Binding var pending: PendingAction?
+    /// The container this view shows; `nil` answers for any container.
+    let container: DockerContainer?
+    let kill: @MainActor (DockerContainer) async -> Void
+
+    private var asked: DockerContainer? {
+        guard case let .kill(asked) = pending, container == nil || asked.id == container?.id else { return nil }
+        return asked
+    }
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "Kill this container?",
+            isPresented: Binding(get: { asked != nil }, set: { if !$0, asked != nil { pending = nil } }),
+            titleVisibility: .visible,
+            presenting: asked
+        ) { container in
+            Button("Kill", role: .destructive) {
+                pending = nil
+                Task { await kill(container) }
+            }
+        } message: { _ in
+            Text("It stops at once, without a clean shutdown.")
+        }
+    }
+}
+
+/// The questions before Recreate, Rename and Remove.
 struct ContainerActionDialogs: ViewModifier {
     @Binding var pending: PendingAction?
     let recreate: @MainActor (DockerContainer, Bool) async -> Void
     let rename: @MainActor (DockerContainer, String) async -> Void
     let remove: @MainActor (DockerContainer, Bool) async -> Void
-    let kill: @MainActor (DockerContainer) async -> Void
 
     init(
         pending: Binding<PendingAction?>,
         recreate: @escaping @MainActor (DockerContainer, Bool) async -> Void,
         rename: @escaping @MainActor (DockerContainer, String) async -> Void,
-        remove: @escaping @MainActor (DockerContainer, Bool) async -> Void,
-        kill: @escaping @MainActor (DockerContainer) async -> Void
+        remove: @escaping @MainActor (DockerContainer, Bool) async -> Void
     ) {
         _pending = pending
         self.recreate = recreate
         self.rename = rename
         self.remove = remove
-        self.kill = kill
     }
 
     @State private var newName = ""
@@ -112,21 +138,6 @@ struct ContainerActionDialogs: ViewModifier {
                     pending = nil
                 }
                 .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-            .confirmationDialog(
-                "Kill this container?",
-                isPresented: Binding(
-                    get: { if case .kill = pending { true } else { false } },
-                    set: { if !$0 { pending = nil } }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("Kill", role: .destructive) {
-                    if case let .kill(container) = pending { Task { await kill(container) } }
-                    pending = nil
-                }
-            } message: {
-                Text("It stops at once, without a clean shutdown.")
             }
             .onChange(of: pending) {
                 if case let .rename(container) = pending { newName = container.name }

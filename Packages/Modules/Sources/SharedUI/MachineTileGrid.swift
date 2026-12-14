@@ -1,21 +1,87 @@
 import Core
 import SwiftUI
 
-/// The machine screen's tiles, three to a row, each opening its own screen.
+/// The machine screen's tiles, three to a row, each opening its own screen. Long-press a
+/// tile to hide it or to edit the layout (shown tiles and their order, for every machine).
 public struct MachineTileGrid: View {
     let tiles: [MachineTile]
+    @State private var store = TileLayoutStore.shared
+    @State private var editing = false
 
     public init(tiles: [MachineTile]) {
-        self.tiles = MachineTile.arranged(tiles)
+        self.tiles = tiles
     }
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
 
     public var body: some View {
-        LazyVGrid(columns: columns, spacing: 12) {
-            ForEach(tiles) { tile in
-                NavigationLink { tile.destination } label: { MachineTileView(tile: tile) }
-                    .buttonStyle(.plain)
+        let arranged = store.arrange(tiles)
+        Group {
+            if arranged.shown.isEmpty {
+                Button("Show Tiles", systemImage: "square.grid.2x2") { editing = true }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                LazyVGrid(columns: columns, spacing: 12) {
+                    ForEach(arranged.shown) { tile in
+                        NavigationLink { tile.destination } label: { MachineTileView(tile: tile) }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("Hide \(tile.title)", systemImage: "eye.slash") {
+                                    store.update { $0.hide(tile.key) }
+                                }
+                                Button("Edit Tiles", systemImage: "square.grid.2x2") { editing = true }
+                            }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $editing) {
+            EditTilesSheet(tiles: tiles, store: store)
+        }
+    }
+}
+
+/// Every tile with a switch to show it and a handle to drag it into place.
+struct EditTilesSheet: View {
+    let tiles: [MachineTile]
+    let store: TileLayoutStore
+    @Environment(\.dismiss) private var dismiss
+
+    /// All tiles in the person's order, hidden ones included.
+    private var ordered: [MachineTile] {
+        let arranged = MachineTile.arranged(tiles)
+        let byKey = Dictionary(arranged.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let keys = arranged.map(\.key).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        return TileLayout(order: store.layout.order).arrange(keys: keys).shown.compactMap { byKey[$0] }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(ordered, id: \.key) { tile in
+                        Toggle(isOn: Binding(
+                            get: { !store.layout.hidden.contains(tile.key) },
+                            set: { shown in store.update { shown ? $0.show(tile.key) : $0.hide(tile.key) } }
+                        )) {
+                            Label(tile.title, systemImage: tile.systemImage)
+                        }
+                    }
+                    .onMove { source, destination in
+                        let keys = ordered.map(\.key)
+                        store.update { $0.move(keys: keys, from: source, to: destination) }
+                    }
+                } footer: {
+                    Text("Turn tiles on or off and drag them into order. The same layout is used on every machine.")
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Edit Tiles")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
             }
         }
     }
