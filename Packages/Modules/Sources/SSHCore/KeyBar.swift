@@ -25,7 +25,7 @@ public enum KeyBar {
     /// What a key sends to the host. Ctrl sends nothing: it changes the next key. Arrows send
     /// `ESC O x` while a program has turned on application cursor mode (htop, nano, vim).
     public static func bytes(for key: KeyBarKey, applicationCursor: Bool = false) -> [UInt8] {
-        if applicationCursor, let arrow = arrowLetter(key), arrow == 0 { return [0x1B, 0x4F, arrow] } // RED stub
+        if applicationCursor, let arrow = arrowLetter(key) { return [0x1B, 0x4F, arrow] }
         return switch key {
         case .esc: [0x1B]
         case .ctrl: []

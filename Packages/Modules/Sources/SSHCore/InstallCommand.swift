@@ -7,7 +7,7 @@ public enum InstallCommand {
     public static func make(publicKey: String) -> String {
         let key = quoted(publicKey.trimmingCharacters(in: .whitespacesAndNewlines))
         return "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
-            + "" // RED stub
+            + " && { [ -z \"$(tail -c1 ~/.ssh/authorized_keys)\" ] || echo >> ~/.ssh/authorized_keys; }"
             + " && (grep -qxF \(key) ~/.ssh/authorized_keys || echo \(key) >> ~/.ssh/authorized_keys)"
     }
 
