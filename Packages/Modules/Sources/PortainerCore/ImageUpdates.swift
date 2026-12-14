@@ -12,7 +12,7 @@ public enum ImageUpdateStatus: Hashable, Sendable {
 public enum ImageUpdates {
     /// Statuses by container id. Each image reference is asked about once, at most 4 at a time.
     public static func check(
-        containers: [DockerContainer], images: [DockerImage],
+        containers: [DockerContainer], images: [DockerImage], configured: [String: String] = [:],
         digest: @escaping @Sendable (String) async throws(APIError) -> String
     ) async -> [String: ImageUpdateStatus] {
         let imagesByID = Dictionary(images.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })

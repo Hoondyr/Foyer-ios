@@ -47,6 +47,14 @@ import FoundationNetworking
         #expect(q["tag"] == ["1.2"])
     }
 
+    @Test func pullByDigestSendsTheDigest() async throws {
+        StubURLProtocol.route(host: host, ["POST \(docker)/images/create": .json(try data("pull-ok"))])
+        try await client.pullImage(env: 3, reference: "x/y@sha256:abc")
+        let q = query(StubURLProtocol.requests(for: host).last)
+        #expect(q["fromImage"] == ["x/y"])
+        #expect(q["tag"] == ["sha256:abc"])
+    }
+
     @Test func pullStreamErrorThrows() async throws {
         StubURLProtocol.route(host: host, ["POST \(docker)/images/create": .json(try data("pull-error"))])
         await #expect(throws: APIError.server(status: 200, message: "manifest unknown")) {

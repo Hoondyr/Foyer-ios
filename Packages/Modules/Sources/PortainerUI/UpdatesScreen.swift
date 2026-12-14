@@ -116,7 +116,7 @@ struct UpdateStatusLabel: View {
         switch status {
         case .updateAvailable: "Update"
         case .upToDate: "Up to date"
-        case .builtLocally: "Built here"
+        case .builtLocally: "Built locally"
         case .couldNotCheck: "Couldn't check"
         }
     }

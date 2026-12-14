@@ -56,6 +56,30 @@ private actor Asked {
         #expect(result["c2"] == .upToDate)
     }
 
+    /// After a newer image is pulled for the tag, Docker names the container's image by its id.
+    @Test func movedTagIsAnUpdate() async {
+        let images = [DockerImage(id: "old", digests: ["sha256:o"]), DockerImage(id: "new", tags: ["nginx:latest"], digests: ["sha256:n"])]
+        let asked = Asked()
+        let result = await ImageUpdates.check(
+            containers: [container("c1", image: "sha256:old", imageID: "old")], images: images, configured: ["c1": "nginx"]
+        ) { reference in
+            await asked.add(reference)
+            return "sha256:n"
+        }
+        #expect(result["c1"] == .updateAvailable)
+        #expect(await asked.references.isEmpty)
+    }
+
+    @Test func idNamedContainerIsCheckedByItsConfiguredName() async {
+        let images = [DockerImage(id: "i1", digests: ["sha256:old"])]
+        let result = await ImageUpdates.check(
+            containers: [container("c1", image: "sha256:i1", imageID: "i1")], images: images, configured: ["c1": "ghcr.io/a/b:latest"]
+        ) { reference in
+            reference == "ghcr.io/a/b:latest" ? "sha256:old" : "sha256:x"
+        }
+        #expect(result["c1"] == .upToDate)
+    }
+
     @Test func failedCheckIsCouldNotCheck() async {
         let result = await ImageUpdates.check(containers: [container("c1", image: "ghcr.io/a/b:latest", imageID: "i1")], images: images) { _ async throws(APIError) -> String in
             throw .unauthorized
@@ -121,6 +145,18 @@ private actor Asked {
         #expect(await fake.count("digest") == 2)
         await model.check(force: true)
         #expect(await fake.count("digest") == 4)
+    }
+
+    @Test func movedTagIsInspectedForItsName() async throws {
+        let fake = FakePortainer()
+        await fake.set(images: [DockerImage(id: "old", digests: ["sha256:o"]), DockerImage(id: "new", tags: ["a/x:1"], digests: ["sha256:n"])], env: 3)
+        await fake.set(containers: [container("moved", image: "sha256:old", imageID: "old")], env: 3)
+        let details = try JSONDecoder().decode(ContainerDetails.self, from: Data(#"{"Id":"moved","Config":{"Image":"a/x:1"}}"#.utf8))
+        await fake.set(details: details, id: "moved")
+        let model = UpdatesModel(server: server, env: 3, client: fake, cache: ImageUpdateCache())
+        await model.check()
+        #expect(model.state.value?.first?.status == .updateAvailable)
+        #expect(model.state.value?.first?.link == URL(string: "https://hub.docker.com/r/a/x/tags"))
     }
 
     @Test func recreatePullsAndChecksAgain() async throws {
