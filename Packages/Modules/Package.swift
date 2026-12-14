@@ -13,6 +13,7 @@ var products: [Product] = [
     .library(name: "BazarrCore", targets: ["BazarrCore"]),
     .library(name: "BeszelCore", targets: ["BeszelCore"]),
     .library(name: "PortainerCore", targets: ["PortainerCore"]),
+    .library(name: "SSHCore", targets: ["SSHCore"]),
 ]
 
 var targets: [Target] = [
@@ -24,6 +25,7 @@ var targets: [Target] = [
     .target(name: "BazarrCore", dependencies: ["Core"]),
     .target(name: "BeszelCore", dependencies: ["Core"]),
     .target(name: "PortainerCore", dependencies: ["Core"]),
+    .target(name: "SSHCore", dependencies: ["Core"]),
     // Shared test helpers (URL stubbing, fixtures). Not a product; only test targets use it.
     .target(name: "TestSupport", path: "Tests/TestSupport"),
     .testTarget(name: "CoreTests", dependencies: ["Core", "TestSupport"]),
@@ -34,6 +36,7 @@ var targets: [Target] = [
     .testTarget(name: "BazarrCoreTests", dependencies: ["BazarrCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "BeszelCoreTests", dependencies: ["BeszelCore", "TestSupport"], resources: [.copy("Fixtures")]),
     .testTarget(name: "PortainerCoreTests", dependencies: ["PortainerCore", "TestSupport"], resources: [.copy("Fixtures")]),
+    .testTarget(name: "SSHCoreTests", dependencies: ["SSHCore", "Core"]),
 ]
 
 #if !os(Linux)
