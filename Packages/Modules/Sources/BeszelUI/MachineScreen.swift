@@ -13,6 +13,7 @@ struct MachineScreen: View {
     @Environment(AppEnvironment.self) private var environment
     @Environment(\.machineTiles) private var joinedTiles
     @Environment(\.machineFooter) private var footer
+    @Environment(\.machineWebPages) private var webPages
     @Environment(\.openURL) private var openURL
 
     init(machine: MachineSummary, instance: ServiceInstance, client: any BeszelServicing) {
@@ -35,9 +36,16 @@ struct MachineScreen: View {
         .navigationTitle(machine.name)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Open in Beszel", systemImage: "safari") {
-                    let base = environment.activeRoutes[instance.id] ?? instance.baseURL
-                    openURL(base.appending(path: "system/\(machine.id.key)"))
+                if webPages.isEmpty {
+                    Button("Open in Beszel", systemImage: "safari") { openBeszel() }
+                } else {
+                    // Portainer first (the person, 2026-12-14), then Beszel.
+                    Menu("Open", systemImage: "safari") {
+                        ForEach(webPages, id: \.self) { page in
+                            Button(page.title, systemImage: "safari") { openURL(page.url) }
+                        }
+                        Button("Open in Beszel", systemImage: "safari") { openBeszel() }
+                    }
                 }
             }
         }
@@ -46,6 +54,11 @@ struct MachineScreen: View {
             await model.load()
             await footer?.refresh()
         }
+    }
+
+    private func openBeszel() {
+        let base = environment.activeRoutes[instance.id] ?? instance.baseURL
+        openURL(base.appending(path: "system/\(machine.id.key)"))
     }
 
     private var tiles: [MachineTile] {

@@ -27,6 +27,38 @@ import Testing
         #expect(local.docker?.isTroubled == true)
     }
 
+    @Test func stacksAreCountedFromContainers() {
+        let summary = PortainerMachines.summary([
+            DockerContainer(id: "a", name: "a", state: .running, stack: "media"),
+            DockerContainer(id: "b", name: "b", state: .exited, stack: "media"),
+            DockerContainer(id: "c", name: "c", state: .exited, stack: "backup"),
+            DockerContainer(id: "d", name: "d", state: .running),
+        ])
+        #expect(summary.stacks == 2)
+        #expect(summary.runningStacks == 1)
+    }
+
+    /// Stopping a stack in Portainer removes its containers, so stopped stacks only show up
+    /// in Portainer's stack list.
+    @Test func stoppedStacksComeFromPortainer() async throws {
+        let fake = FakePortainer()
+        await fake.set(environments: [PortainerEnvironment(id: 1, name: "local", url: "unix:///var/run/docker.sock")])
+        await fake.set(containers: [
+            DockerContainer(id: "a", name: "a", state: .running, stack: "media"),
+            DockerContainer(id: "b", name: "b", state: .running, stack: "outside"),
+        ], env: 1)
+        await fake.set(stacks: [
+            PortainerStack(id: 1, name: "media", endpointID: 1),
+            PortainerStack(id: 2, name: "backup", endpointID: 1, status: .inactive),
+            PortainerStack(id: 3, name: "old", endpointID: 1, status: .inactive),
+        ], env: 1)
+        await fake.set(imagesDiskUsage: 12_400_000_000, env: 1)
+        let local = try #require(try await PortainerMachines(server: server, client: fake).machines().first)
+        #expect(local.docker?.imagesBytes == 12_400_000_000)
+        #expect(local.docker?.stacks == 4)
+        #expect(local.docker?.runningStacks == 2)
+    }
+
     @Test func downEnvironmentHasNoCounts() async throws {
         let fake = FakePortainer()
         await fake.set(environments: [PortainerEnvironment(id: 3, name: "pi", url: "tcp://192.168.0.50:9001", status: .down)])

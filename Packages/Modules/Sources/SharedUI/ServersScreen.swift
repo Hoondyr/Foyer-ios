@@ -190,7 +190,9 @@ public struct ServersScreen: View {
     @ViewBuilder private func machineScreen(_ machine: MachineSummary) -> some View {
         if let instance = instance(for: machine),
            let screen = environment.registry.module(for: instance.kindID)?.machineScreen(for: machine, instance: instance, context: environment.context) {
-            screen.environment(\.machineTiles, tiles(for: machine))
+            screen
+                .environment(\.machineTiles, tiles(for: machine))
+                .environment(\.machineWebPages, webPages(for: machine))
         } else {
             ContentUnavailableView("Server Removed", systemImage: "server.rack")
         }
@@ -201,6 +203,17 @@ public struct ServersScreen: View {
         card.joined.flatMap { part -> [MachineTile] in
             guard let instance = instance(for: part), let module = environment.registry.module(for: instance.kindID) else { return [] }
             return module.machineTiles(for: part, instance: instance, context: environment.context)
+        }
+    }
+
+    /// Pages for the services joined to this card (Portainer's containers page), for the web menu.
+    private func webPages(for card: MachineSummary) -> [MachineWebPage] {
+        card.joined.compactMap { part -> MachineWebPage? in
+            guard let instance = instance(for: part), let kind = environment.registry.module(for: instance.kindID)?.kind,
+                  let link = kind.machineLink else { return nil }
+            let base = environment.activeRoutes[instance.id] ?? instance.baseURL
+            let page = WebLink(title: kind.displayName, path: link.replacingOccurrences(of: "{id}", with: part.id.key), systemImage: "safari")
+            return MachineWebPage(title: "Open in \(kind.displayName)", url: page.url(base: base))
         }
     }
 

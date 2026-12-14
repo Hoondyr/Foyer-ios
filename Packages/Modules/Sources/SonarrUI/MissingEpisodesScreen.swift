@@ -23,8 +23,8 @@ struct MissingEpisodesScreen: View {
     @State private var releaseSearch: ReleaseSearchRequest?
     @State private var confirmSearchAll = false
     @State private var importTarget: SonarrSession?
-    /// Set from the long-press menu, where a navigation link can't push.
-    @State private var opened: MissingSeriesRoute?
+    /// Pushes from the long-press menu, where a navigation link can't push.
+    @Environment(\.libraryPush) private var push
 
     /// Passed on from the library list, so a change made from Missing shows there too.
     let onChange: (Series, UUID) -> Void
@@ -93,7 +93,6 @@ struct MissingEpisodesScreen: View {
                 : "Sonarr searches your indexers for every monitored episode without a file (\(list.totalRecords)). This can take a while.")
         }
         .navigationDestination(for: MissingSeriesRoute.self) { seriesScreen($0) }
-        .navigationDestination(item: $opened) { seriesScreen($0) }
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
         .sheet(item: $importTarget) { target in
             let client = target.client
@@ -165,7 +164,7 @@ struct MissingEpisodesScreen: View {
         }
         Button("Unmonitor", systemImage: "bookmark.slash") { unmonitor(served) }
         if episode.series != nil {
-            Button("Open Series", systemImage: "tv") { opened = MissingSeriesRoute(server: served.server.id, id: episode.seriesId) }
+            Button("Open Series", systemImage: "tv") { push(MissingSeriesRoute(server: served.server.id, id: episode.seriesId)) }
         }
     }
 

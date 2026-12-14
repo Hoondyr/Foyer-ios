@@ -241,6 +241,34 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **One machine, one screen** (the person, 2026-12-13: "that looks good"): with exactly one machine (every source answering), the Servers tab drops the Machines | Overview switch and shows one scrolling screen titled with the machine's name: the machine header and tiles first, then Overview's Quick Links, Services board and Warnings. Pull to refresh reloads all of it; the toolbar keeps Open in Beszel and adds + for a quick link. With two or more machines, or a source failing, the switch and the cards come back. Built on top of Overview once it is on main.
 - **Create Stack** checks the name first (lowercase letters, numbers, `-` and `_`, starting with a letter or number) and opens the new stack after deploying. Delete keeps volumes and asks first.
 
+### S4 planning, 2026-12-13
+- **Portainer CE has no image status.** The `image_status` route used for "update available" is Business Edition only (CE's web UI hides it behind `isBE`; checked in Portainer's source). So Foyer works out updates itself: Docker's `distribution/{image}/json` gives the registry's current digest for the tag, compared with the local image's `RepoDigests`. Images built locally show "Built locally"; private registries without saved credentials show "Couldn't check". Results are kept for 15 minutes per environment. Plan: `docs/superpowers/plans/2026-12-13-servers-s4-images-volumes-networks-updates.md`.
+- **Volumes and Networks get tiles too**, next to Images.
+
+### S4 building, 2026-12-14
+- The Images, Volumes and Networks tiles carry no count: tiles are drawn without fetching, and a count would mean three calls every time the machine screen draws. The Updates tile shows "N updates" or "Up to date" from the last check (kept 15 minutes), and "Check" when there is none.
+- "Open in Portainer" sits on each of the Images, Volumes and Networks screens (it needs the environment), instead of in Portainer's server-wide web links.
+- Container rows and the container screen show "Update available" from the last check; on the container screen it opens the "what's new" page.
+- Images: long-press a row for Remove (asks first) and Copy Name; the toolbar has Pull Image (a sheet with the name, then the pull runs in the banner) and Remove Unused (asks; reports "Removed N images, freed X"). Volumes and Networks remove the same way; built-in networks (bridge, host, none) have no Remove.
+
+### S4 round 2, 2026-12-14 (the person tested S4: "Looks good", with six asks)
+- Confirmations open from the row or button tapped, not the top of the screen.
+- Tiles can be hidden and reordered: long-press a tile for Hide and Edit Tiles (switches and drag handles). One layout for all machines. Volumes and Networks stay until hidden.
+- The machine screen's web button is a menu: Open in Portainer first, then Open in Beszel.
+- Images uses a disc icon.
+- The Stacks tile shows "x of y running", counted from the containers.
+- Updates rows are quieter (the person: the buttons had too much text): name, image (one line) and status, with two round icon buttons on the right for an update (see what's new; recreate with the latest image). Long-press shows both with their full names.
+- Private registries: Registry Sign-ins (host, username, token) on the Updates screen, kept in the phone's Keychain per Portainer server and sent with the update check. Portainer's own saved registries can't be used: its proxy only fills them in for pulls, and it never hands their passwords out.
+
+### S4 round 3, 2026-12-14 (the person: "servers looks good")
+- The Stacks tile counts Portainer's stacks too: stopping a stack in Portainer removes its containers, so "2 of 2 running" hid two stopped stacks. Stacks = Portainer's stacks for the environment plus compose projects Portainer doesn't manage; a stack runs when Portainer calls it active or any of its containers runs.
+- The Images tile shows the disk space images take ("12.4 GB"), from Docker's `system/df?type=image` `LayersSize`, which counts shared layers once (adding up each image's size would count them again).
+- The machine header adds the temperature Beszel reports ("· 52°C").
+- CPU and RAM look a little behind because Beszel's agent reports about once a minute (an average over that minute); Foyer already reloads every 30 seconds. Live numbers come with SSH (S6's Processes tool).
+
+### After S4, 2026-12-14 (the person: "server looks good"; S4 merged into main)
+- **The Updates tile always has a count** (the person: remembered or checked before Updates is opened, whichever makes more sense). Both: the last result is saved on the phone (per Portainer server and environment), so the tile shows "N updates" right away, even after the app restarts; and when the machine screen shows a result older than an hour, or none, Foyer checks again in the background (the same check as the Updates screen: one registry question per image, four at a time, using Registry Sign-ins). Built alongside S5.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.

@@ -54,7 +54,7 @@ public struct PortainerModule: ServiceModule {
         let containers = PortainerScreens.containers(machine: machine, instance: instance, client: client, webBase: instance.baseURL)
         return [
             MachineShortcut(title: "Containers", systemImage: "shippingbox", destination: AnyView(containers)),
-            MachineShortcut(title: "Stacks", systemImage: "square.stack.3d.up", destination: AnyView(PortainerScreens.stacks(machine: machine, client: client, webBase: instance.baseURL))),
+            MachineShortcut(title: "Stacks", systemImage: "square.stack.3d.up", destination: AnyView(PortainerScreens.stacks(machine: machine, instance: instance, client: client, webBase: instance.baseURL))),
         ]
     }
 }
@@ -92,5 +92,18 @@ struct LazyPortainerClient: PortainerServicing {
     func deleteStack(id: Int, env: Int) async throws(APIError) { try await client().deleteStack(id: id, env: env) }
     func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack {
         try await client().createStack(env: env, name: name, file: file, variables: variables)
+    }
+    func images(env: Int) async throws(APIError) -> [DockerImage] { try await client().images(env: env) }
+    func pullImage(env: Int, reference: String) async throws(APIError) { try await client().pullImage(env: env, reference: reference) }
+    func removeImage(env: Int, id: String) async throws(APIError) { try await client().removeImage(env: env, id: id) }
+    func pruneImages(env: Int) async throws(APIError) -> PruneResult { try await client().pruneImages(env: env) }
+    func imagesDiskUsage(env: Int) async throws(APIError) -> Int64 { try await client().imagesDiskUsage(env: env) }
+    func volumes(env: Int) async throws(APIError) -> [DockerVolume] { try await client().volumes(env: env) }
+    func removeVolume(env: Int, name: String) async throws(APIError) { try await client().removeVolume(env: env, name: name) }
+    func pruneVolumes(env: Int) async throws(APIError) -> PruneResult { try await client().pruneVolumes(env: env) }
+    func networks(env: Int) async throws(APIError) -> [DockerNetwork] { try await client().networks(env: env) }
+    func removeNetwork(env: Int, id: String) async throws(APIError) { try await client().removeNetwork(env: env, id: id) }
+    func registryDigest(env: Int, reference: String, auth: String?) async throws(APIError) -> String {
+        try await client().registryDigest(env: env, reference: reference, auth: auth)
     }
 }

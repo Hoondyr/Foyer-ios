@@ -19,7 +19,6 @@ struct MovieListScreen: View {
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(AppEnvironment.self) private var environment
-    @State private var listChoice: ListChoice?
     @State private var addTarget: RadarrSession?
     @State private var justAdded: MovieRoute?
     @State private var bulkSheet: MovieBulkSheet?
@@ -28,6 +27,7 @@ struct MovieListScreen: View {
     @Environment(\.librarySwitch) private var librarySwitch
     @Environment(\.isLibrarySectionActive) private var isLibrarySectionActive
     @Environment(\.libraryPopToRoot) private var popToRoot
+    @Environment(\.libraryPush) private var push
     /// Asks the root to try the servers that couldn't be reached again.
     @Environment(\.retryServerConnections) private var retryConnections
     @State private var searchPresented = false
@@ -107,15 +107,10 @@ struct MovieListScreen: View {
             await model.load()
         }
         .navigationTitle("Movies")
-        // The Lists menu uses buttons and this destination: a NavigationLink inside a toolbar
-        // menu doesn't always push.
-        .navigationDestination(item: $listChoice) { choice in
-            switch choice {
-            case .missing:
-                MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
-            case let .extra(id):
-                extraLists.first { $0.id == id }?.content
-            }
+        // The Lists menu uses buttons that push onto the path: a NavigationLink inside a toolbar
+        // menu doesn't always push, and navigationDestination(item:) kept rebuilding Missing.
+        .navigationDestination(for: ExtraListRoute.self) { route in
+            extraLists.first { $0.id == route.id }?.content
         }
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
@@ -153,9 +148,9 @@ struct MovieListScreen: View {
                 } else {
                     // Missing plus lists from add-ons (Bazarr's Missing Subtitles).
                     Menu("Lists", systemImage: "exclamationmark.magnifyingglass") {
-                        Button("Missing", systemImage: "exclamationmark.magnifyingglass") { listChoice = .missing }
+                        Button("Missing", systemImage: "exclamationmark.magnifyingglass") { push(MissingRoute()) }
                         ForEach(lists) { list in
-                            Button(list.title, systemImage: list.systemImage) { listChoice = .extra(list.id) }
+                            Button(list.title, systemImage: list.systemImage) { push(ExtraListRoute(id: list.id)) }
                         }
                     }
                 }
@@ -537,7 +532,7 @@ enum MovieBulkSheet: String, Identifiable {
 }
 
 /// A pick in the Lists menu: Missing, or an add-on's list by id.
-private enum ListChoice: Hashable {
-    case missing
-    case extra(String)
+/// A list an add-on offers next to Missing (Bazarr's Missing Subtitles), by its id.
+private struct ExtraListRoute: Hashable {
+    let id: String
 }

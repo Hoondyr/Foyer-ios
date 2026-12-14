@@ -1,4 +1,5 @@
 import Core
+import Observation
 import SwiftUI
 
 /// A square on the machine screen that opens one of the machine's screens (Charts,
@@ -13,6 +14,8 @@ public struct MachineTile: Identifiable {
     }
 
     public let id: String
+    /// The same on every machine ("containers"), for the person's tile layout.
+    public let key: String
     public let title: String
     public let systemImage: String
     /// A count or short value under the title.
@@ -22,9 +25,10 @@ public struct MachineTile: Identifiable {
     public let order: Order
     public let destination: AnyView
 
-    public init(id: String, title: String, systemImage: String, badge: String? = nil, troubled: Bool = false,
+    public init(id: String, key: String? = nil, title: String, systemImage: String, badge: String? = nil, troubled: Bool = false,
                 order: Order, destination: AnyView) {
         self.id = id
+        self.key = key ?? title.lowercased()
         self.title = title
         self.systemImage = systemImage
         self.badge = badge
@@ -52,6 +56,49 @@ public struct MachineFooter {
     }
 }
 
+/// A web page for the machine, such as its page in Portainer, for the machine screen's web menu.
+public struct MachineWebPage: Hashable, Sendable {
+    public let title: String
+    public let url: URL
+
+    public init(title: String, url: URL) {
+        self.title = title
+        self.url = url
+    }
+}
+
 extension EnvironmentValues {
     @Entry public var machineFooter: MachineFooter?
+    /// Pages for the machine in the other services joined to it, in the order they're offered.
+    @Entry public var machineWebPages: [MachineWebPage] = []
+}
+
+/// The tile layout for every machine screen, saved in UserDefaults.
+@MainActor
+@Observable
+public final class TileLayoutStore {
+    public static let shared = TileLayoutStore()
+
+    public private(set) var layout: TileLayout
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let key = "servers.tileLayout"
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        layout = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(TileLayout.self, from: $0) } ?? TileLayout()
+    }
+
+    public func update(_ change: (inout TileLayout) -> Void) {
+        change(&layout)
+        if let data = try? JSONEncoder().encode(layout) { defaults.set(data, forKey: Self.key) }
+    }
+
+    /// The tiles in the person's order, split into shown and hidden.
+    public func arrange(_ tiles: [MachineTile]) -> (shown: [MachineTile], hidden: [MachineTile]) {
+        let arranged = MachineTile.arranged(tiles)
+        let byKey = Dictionary(arranged.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        let keys = arranged.map(\.key).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        let result = layout.arrange(keys: keys)
+        return (result.shown.compactMap { byKey[$0] }, result.hidden.compactMap { byKey[$0] })
+    }
 }

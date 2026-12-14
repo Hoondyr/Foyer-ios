@@ -3,8 +3,9 @@ import Foundation
 import Testing
 @testable import SonarrCore
 
-/// Matches the Sonarr web UI: under an unmonitored series you can unmonitor a season or
-/// episode but not monitor it, and everything under an unmonitored parent shows as greyed.
+/// Under an unmonitored series a season or episode can't be monitored or unmonitored (the
+/// person, 2026-12-14; Sonarr's web UI still allows unmonitoring), and everything under an
+/// unmonitored parent shows as greyed.
 @MainActor
 @Suite struct MonitorRulesTests {
     let fake = FakeSonarr()
@@ -18,10 +19,19 @@ import Testing
         return model
     }
 
-    @Test func canOnlyUnmonitorUnderUnmonitoredSeries() {
-        #expect(MonitorRules.canToggle(monitored: true, seriesMonitored: false))
+    @Test func noTogglesUnderUnmonitoredSeries() {
+        #expect(!MonitorRules.canToggle(monitored: true, seriesMonitored: false))
         #expect(!MonitorRules.canToggle(monitored: false, seriesMonitored: false))
         #expect(MonitorRules.canToggle(monitored: false, seriesMonitored: true))
+        #expect(MonitorRules.canToggle(monitored: true, seriesMonitored: true))
+    }
+
+    @Test func monitoredSeasonUnderUnmonitoredSeriesIsLocked() async {
+        let model = await model(seriesMonitored: false, seasonMonitored: true, episodeMonitored: true)
+        #expect(!model.canToggleSeason(1))
+        #expect(!model.canToggleEpisode(10))
+        await model.toggleSeason(1)
+        #expect(await fake.calls.filter { $0.hasPrefix("monitor") }.isEmpty)
     }
 
     @Test func effectiveMonitoringNeedsEveryParent() {

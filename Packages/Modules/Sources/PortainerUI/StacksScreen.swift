@@ -10,17 +10,19 @@ struct StacksScreen: View {
     let host: String?
     let client: any PortainerServicing
     let webBase: URL?
+    let server: UUID?
 
     @State private var model: StacksModel
     @State private var creating: StackEditorModel?
     @State private var opened: String?
 
-    init(title: String, env: Int, host: String?, client: any PortainerServicing, webBase: URL?) {
+    init(title: String, env: Int, host: String?, client: any PortainerServicing, webBase: URL?, server: UUID? = nil) {
         self.title = title
         self.env = env
         self.host = host
         self.client = client
         self.webBase = webBase
+        self.server = server
         _model = State(initialValue: StacksModel(env: env, client: client))
     }
 
@@ -65,7 +67,7 @@ struct StacksScreen: View {
     }
 
     private func stackScreen(_ name: String) -> some View {
-        StackScreen(env: env, name: name, host: host, client: client, webBase: webBase) {
+        StackScreen(env: env, name: name, host: host, client: client, webBase: webBase, server: server) {
             await model.load()
         }
     }

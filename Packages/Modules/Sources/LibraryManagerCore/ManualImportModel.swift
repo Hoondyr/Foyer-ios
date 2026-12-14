@@ -20,11 +20,21 @@ public struct ManualImportModel: Sendable {
     public var selection: Set<String>
     public var mode: ImportMode = .copy
 
-    /// Files without problems start selected; files with problems wait for the person.
+    /// Nothing starts selected, as in Sonarr's own Manual Import (the person, 2026-12-14). A file
+    /// becomes selected when a re-check comes back clean.
     public init(kind: ImportKind, files: [ManualImportFile]) {
         self.kind = kind
         self.files = files
-        selection = Set(files.filter(\.rejections.isEmpty).map(\.id))
+        selection = []
+    }
+
+    /// The files to list: A to Z by name (as the web UI sorts them), narrowed to those whose
+    /// name or match contains `query`.
+    public func shownFiles(matching query: String) -> [ManualImportFile] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sorted = files.sorted { $0.relativePath.localizedStandardCompare($1.relativePath) == .orderedAscending }
+        guard !term.isEmpty else { return sorted }
+        return sorted.filter { $0.relativePath.localizedStandardContains(term) || $0.matchLine(kind).localizedStandardContains(term) }
     }
 
     public var selectedFiles: [ManualImportFile] { files.filter { selection.contains($0.id) } }
@@ -69,6 +79,8 @@ public struct ManualImportModel: Sendable {
     }
 
     public mutating func selectAll() { selection = Set(files.map(\.id)) }
+    /// Adds these files to the selection, such as the ones a search shows.
+    public mutating func select(_ some: [ManualImportFile]) { selection.formUnion(some.map(\.id)) }
     public mutating func selectNone() { selection = [] }
 
     /// Applies an edit and returns the changed files, which should be re-checked with the server.
@@ -144,8 +156,10 @@ public struct ManualImportModel: Sendable {
                 if file.seasonNumber == nil, file.mediaID == reply.mediaID { file.seasonNumber = reply.seasonNumber }
                 if file.episodes.isEmpty, file.seasonNumber == reply.seasonNumber { file.episodes = reply.episodes }
             }
-            if file.quality == nil { file.quality = reply.quality }
-            if file.languageNames.isEmpty, !reply.languageNames.isEmpty { file.languages = reply.languages }
+            // "Unknown" is what Sonarr sends for a file it didn't parse (a folder of over 100
+            // files), so the re-check's parse replaces it.
+            if file.quality == nil || file.qualityID == 0 { file.quality = reply.quality ?? file.quality }
+            if file.languageIDs.isSubset(of: [LanguageOption.unknownID]), !reply.languageNames.isEmpty { file.languages = reply.languages }
             if file.releaseGroup == nil { file.releaseGroup = reply.releaseGroup }
             files[index] = file
             if reply.rejections.isEmpty { selection.insert(file.id) }
