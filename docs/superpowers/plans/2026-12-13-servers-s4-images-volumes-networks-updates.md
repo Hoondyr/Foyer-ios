@@ -121,3 +121,5 @@ The person: "servers looks good", with: the Stacks tile said 2 of 2 running with
 - Images tile badge: `imagesDiskUsage(env:) -> Int64` (`GET system/df?type=image`, `LayersSize`), fetched with the machine list into `DockerSummary.imagesBytes`; shown in file-style units. Tests: `ImageClientTests.imagesDiskUsageReadsLayersSize`, and `stoppedStacksComeFromPortainer` checks `imagesBytes`.
 - `MachineHeader` shows `machine.temperature`.
 - Stale CPU and RAM: Beszel's one-minute agent interval, not Foyer (already reloading every 30 s). No change; live numbers with SSH in S6.
+
+Round 3 built test-first (RED run 49276548657, GREEN 8d80d78); test build from run 49280960933 (second attempt: the first hung starting the simulator). Waiting for the person.
