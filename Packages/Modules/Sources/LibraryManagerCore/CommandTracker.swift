@@ -51,7 +51,7 @@ public struct CommandTracker: Sendable {
 /// Runs RefreshMonitoredDownloads (the web UI's Queue refresh) and waits up to 10 seconds for it,
 /// so the queue read after it is fresh from the download client. Failures are quiet.
 public func refreshDownloadClients(
-    start: () async throws(APIError) -> Int?,
+    start: @Sendable () async throws(APIError) -> Int?,
     status: @Sendable (Int) async throws(APIError) -> CommandStatus,
     tracker: CommandTracker = CommandTracker(interval: .milliseconds(500), limit: .seconds(10))
 ) async {
