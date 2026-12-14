@@ -295,7 +295,7 @@ private struct ActivityRow: View {
 }
 
 extension ActivityStatus {
-    var label: String {
+    public var label: String {
         switch self {
         case .downloading: "Downloading"
         case .queued: "Queued"
@@ -308,7 +308,7 @@ extension ActivityStatus {
         }
     }
 
-    var symbol: String {
+    public var symbol: String {
         switch self {
         case .downloading: "arrow.down.circle.fill"
         case .queued: "clock.fill"
@@ -321,7 +321,7 @@ extension ActivityStatus {
         }
     }
 
-    var color: Color {
+    public var color: Color {
         switch self {
         // Sonarr and Radarr show downloads in purple.
         case .downloading: .purple
