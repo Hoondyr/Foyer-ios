@@ -39,7 +39,18 @@ var targets: [Target] = [
     .testTarget(name: "SSHCoreTests", dependencies: ["SSHCore", "Core"]),
 ]
 
+var dependencies: [Package.Dependency] = []
+
 #if !os(Linux)
+// The SSH library and the terminal screen (the person, 2026-12-11 and 2026-12-12), pinned
+// exactly: updating any of them is the person's call after reading the diff (2026-12-14).
+dependencies += [
+    .package(url: "https://github.com/orlandos-nl/Citadel.git", exact: "0.12.1"),
+    .package(url: "https://github.com/Wellz26/swift-nio-ssh.git", exact: "0.3.8"),
+    .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6"),
+    // Already in the graph through Citadel (same range); named so SSHUI can import NIOCore's types.
+    .package(url: "https://github.com/apple/swift-nio.git", from: "2.81.0"),
+]
 products += [
     .library(name: "SharedUI", targets: ["SharedUI"]),
     .library(name: "LibraryManagerUI", targets: ["LibraryManagerUI"]),
@@ -50,6 +61,7 @@ products += [
     .library(name: "BeszelUI", targets: ["BeszelUI"]),
     .library(name: "PortainerUI", targets: ["PortainerUI"]),
     .library(name: "SSHUI", targets: ["SSHUI"]),
+    .library(name: "TerminalUI", targets: ["TerminalUI"]),
 ]
 targets += [
     .target(name: "SharedUI", dependencies: ["Core"]),
@@ -59,8 +71,15 @@ targets += [
     .target(name: "LidarrUI", dependencies: ["LidarrCore", "LibraryManagerUI"]),
     .target(name: "BazarrUI", dependencies: ["BazarrCore", "SharedUI"]),
     .target(name: "BeszelUI", dependencies: ["BeszelCore", "SharedUI"]),
-    .target(name: "PortainerUI", dependencies: ["PortainerCore", "SharedUI"]),
-    .target(name: "SSHUI", dependencies: ["SSHCore", "SharedUI"]),
+    .target(name: "PortainerUI", dependencies: ["PortainerCore", "SharedUI", "TerminalUI"]),
+    // The terminal screen (SwiftTerm), shared by SSH and Portainer's container console.
+    .target(name: "TerminalUI", dependencies: ["SSHCore", "SharedUI", .product(name: "SwiftTerm", package: "SwiftTerm")]),
+    .target(name: "SSHUI", dependencies: [
+        "SSHCore", "SharedUI", "TerminalUI",
+        .product(name: "Citadel", package: "Citadel"),
+        .product(name: "NIOSSH", package: "swift-nio-ssh"),
+        .product(name: "NIOCore", package: "swift-nio"),
+    ]),
     .testTarget(name: "SharedUITests", dependencies: ["SharedUI", "TestSupport"]),
 ]
 #endif
@@ -69,6 +88,7 @@ let package = Package(
     name: "Modules",
     platforms: [.iOS("27.0")],
     products: products,
+    dependencies: dependencies,
     targets: targets,
     swiftLanguageModes: [.v6]
 )

@@ -16,8 +16,11 @@ struct SSHKeyPickerSection: View {
     var body: some View {
         Section {
             if keys.isEmpty {
-                Label("No SSH keys yet", systemImage: "xmark.circle")
-                    .foregroundStyle(.secondary)
+                NavigationLink {
+                    SSHKeysScreen()
+                } label: {
+                    Label("Add a Key", systemImage: "key")
+                }
             } else {
                 Picker("Key", selection: $selection) {
                     if picked == nil { Text("Choose").tag(selection) }
@@ -34,13 +37,13 @@ struct SSHKeyPickerSection: View {
             }
         } footer: {
             if keys.isEmpty {
-                Text("Add a key in Settings → SSH Keys first.")
+                Text("No SSH keys yet. Keys live in Settings → SSH Keys and can be shared by hosts.")
             } else {
                 Text("Paste the install command into the server once, and this key signs in from then on.")
             }
         }
         .onAppear {
-            keys = store.keys()
+            keys = store.keys().sorted { $0.created < $1.created }
             if picked == nil, selection.isEmpty, keys.count == 1 { selection = keys[0].id.uuidString }
         }
     }

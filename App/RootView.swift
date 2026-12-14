@@ -41,6 +41,10 @@ struct RootView: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // Module overlays above the tab bar on every screen (the open terminal sessions).
+        .overlay(alignment: .bottomTrailing) {
+            ForEach(Array(environment.registry.appOverlays.enumerated()), id: \.offset) { $0.element }
+        }
         // Sits above the tab bar; the only place haptics play, so sheets don't double them.
         .feedbackBanner(bottomPadding: 64, haptics: true)
         .onChange(of: scenePhase) { _, phase in

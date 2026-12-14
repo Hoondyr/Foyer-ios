@@ -172,6 +172,15 @@ actor FakePortainer: PortainerServicing {
         calls.append("remove network \(id)")
         if let resourceError { throw resourceError }
     }
+    func openConsole(env: Int, id: String) async throws(APIError) -> ExecConsole {
+        calls.append("console \(id)")
+        return ExecConsole(exec: "exec-\(id)", url: URL(string: "wss://portainer.test/api/websocket/exec?id=exec-\(id)&endpointId=\(env)")!, apiKey: "k")
+    }
+
+    func resizeExec(env: Int, exec: String, cols: Int, rows: Int) async throws(APIError) {
+        calls.append("resize \(exec) \(cols)x\(rows)")
+    }
+
     func registryDigest(env: Int, reference: String, auth: String?) async throws(APIError) -> String {
         calls.append("digest \(reference)")
         if let auth { registryAuths[reference] = auth }

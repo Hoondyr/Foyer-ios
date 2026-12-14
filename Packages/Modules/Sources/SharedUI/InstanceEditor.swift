@@ -115,7 +115,7 @@ public struct InstanceEditor: View {
 
     private var addressPrompt: String {
         if isSSH { return "192.168.1.10" }
-        if let port = mode.kind.defaultPort { "http://192.168.1.10:\(port)" } else { "https://example.com" }
+        return if let port = mode.kind.defaultPort { "http://192.168.1.10:\(port)" } else { "https://example.com" }
     }
 
     public var body: some View {

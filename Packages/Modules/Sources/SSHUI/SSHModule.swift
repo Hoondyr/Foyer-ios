@@ -3,6 +3,7 @@ import Foundation
 import SSHCore
 import SharedUI
 import SwiftUI
+import TerminalUI
 
 /// Registers SSH: one host per server, signed in with a key from the SSH Keys list. The host
 /// joins a machine card (picked in its form) and adds a Terminal there.
@@ -26,6 +27,14 @@ public struct SSHModule: ServiceModule {
         let result = await TCPProbe.check(baseURL, timeout: .seconds(5))
         guard result.answered else { throw .unreachable(result.detail) }
         return result.detail
+    }
+
+    @MainActor public func appOverlay() -> AnyView? {
+        AnyView(SessionsOverlay())
+    }
+
+    @MainActor public func settingsLinks() -> [SettingsLink] {
+        [SettingsLink(id: "ssh.keys", title: "SSH Keys", systemImage: "key", destination: AnyView(SSHKeysScreen()))]
     }
 
     @MainActor public func signInSection(secret: Binding<String>) -> AnyView? {
@@ -101,16 +110,16 @@ struct SSHMachineScreen: View {
 enum SSHScreens {
     @MainActor
     static func terminal(instance: ServiceInstance) -> some View {
-        TerminalPlaceholder(instance: instance)
+        SSHTerminalEntry(instance: instance)
     }
 }
 
-/// Stands in for the terminal until it is built (S5 Task 5).
-struct TerminalPlaceholder: View {
+/// The host's terminal, at the address the app is using for it now (the fallback when away).
+struct SSHTerminalEntry: View {
     let instance: ServiceInstance
+    @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        ContentUnavailableView("Terminal", systemImage: "terminal", description: Text(instance.name))
-            .navigationTitle(instance.name)
+        TerminalLauncher(transport: SSHTransport(instance: instance, address: environment.activeRoutes[instance.id] ?? instance.baseURL))
     }
 }
