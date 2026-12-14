@@ -12,23 +12,25 @@ import TerminalUI
 /// checks the host key against `HostKeyTrust`, then opens a PTY.
 struct SSHTransport: TerminalTransport {
     let instance: ServiceInstance
-    /// The address to use: the active route (the fallback when away).
-    let address: URL
+    /// The address to use, asked at each connect: the active route (the fallback when away),
+    /// so Reconnect after a network change dials the right one.
+    let address: @Sendable @MainActor () -> URL
 
     var key: String { "ssh.\(instance.id.uuidString)" }
     var title: String { instance.name }
-    var host: String { SSHAddress.parts(of: address)?.host ?? instance.name }
+    var host: String { SSHAddress.parts(of: instance.baseURL)?.host ?? instance.name }
 
     enum Failure: Error {
-        case noKey, badAddress, hostKeyRefused
+        case noKey, badAddress, hostKeyRefused, rsaRefused
     }
 
     func run(size: TerminalSize, input: AsyncStream<TerminalInput>, events: TerminalEvents) async throws {
-        guard let parts = SSHAddress.parts(of: address) else { throw Failure.badAddress }
+        guard let parts = SSHAddress.parts(of: await address()) else { throw Failure.badAddress }
         let secrets = KeychainStore()
         guard let saved = try? secrets.secret(for: instance.id.uuidString), let keyID = UUID(uuidString: saved),
               let privateKey = SSHKeyStore(secrets: secrets).privateKey(for: keyID) else { throw Failure.noKey }
         let method = try Self.authentication(username: parts.username, key: privateKey)
+        let isRSA = (try? SSHKeyCrypto.privateKey(pem: privateKey.pem, passphrase: privateKey.passphrase).kind) == .rsa
         let validator = HostKeyValidator(host: parts.host, port: parts.port, ask: events.askHostKey)
         var settings = SSHClientSettings(host: parts.host, port: parts.port, authenticationMethod: { method.value },
                                          hostKeyValidator: .custom(validator))
@@ -39,6 +41,9 @@ struct SSHTransport: TerminalTransport {
             terminalCharacterWidth: max(size.cols, 20), terminalRowHeight: max(size.rows, 5),
             terminalPixelWidth: 0, terminalPixelHeight: 0, terminalModes: SSHTerminalModes([:])
         )
+        // Set once the host closed the shell (exit, Ctrl-D): what Citadel throws after that is
+        // a normal end, not a failure.
+        let shellEnded = Flag()
         do {
             try await client.withPTY(request) { inbound, outbound in
                 await events.ready()
@@ -56,12 +61,17 @@ struct SSHTransport: TerminalTransport {
                         }
                     }
                     group.addTask {
-                        for try await chunk in output.value {
-                            switch chunk {
-                            case let .stdout(buffer), let .stderr(buffer):
-                                await events.output(Array(buffer.readableBytesView))
+                        do {
+                            for try await chunk in output.value {
+                                switch chunk {
+                                case let .stdout(buffer), let .stderr(buffer):
+                                    await events.output(Array(buffer.readableBytesView))
+                                }
                             }
+                        } catch is SSHClient.CommandFailed {
+                            // The shell exited with a non-zero status: still a normal end.
                         }
+                        shellEnded.set()
                     }
                     // Either side ending (the shell exited, or the session closed here) ends both.
                     _ = try await group.next()
@@ -70,9 +80,15 @@ struct SSHTransport: TerminalTransport {
             }
         } catch {
             try? await client.close()
-            throw error
+            if shellEnded.isSet, error is ChannelError || error is SSHClient.CommandFailed { return }
+            throw isRSA && Self.isAuthenticationFailure(error) ? Failure.rsaRefused : error
         }
         try? await client.close()
+    }
+
+    static func isAuthenticationFailure(_ error: any Error) -> Bool {
+        if case SSHClientError.allAuthenticationOptionsFailed = error { return true }
+        return String(describing: error).contains("allAuthenticationOptionsFailed")
     }
 
     func message(for error: any Error) -> String {
@@ -80,6 +96,8 @@ struct SSHTransport: TerminalTransport {
         case Failure.noKey: return "This host has no SSH key. Pick one in its server settings."
         case Failure.badAddress: return "This host's address isn't valid."
         case Failure.hostKeyRefused: return "Host key not accepted"
+        case Failure.rsaRefused:
+            return "The server didn't accept the RSA key. Newer servers refuse RSA sign-ins from Foyer's SSH library. Use an Ed25519 key (Generate Key)."
         case let error as SSHKeyCrypto.KeyError: return error.message
         case SSHClientError.allAuthenticationOptionsFailed:
             return "The server didn't accept the key. Paste the key's install command on the server first."
@@ -114,6 +132,14 @@ struct SSHTransport: TerminalTransport {
             throw SSHKeyCrypto.map(error, hadPassphrase: decryptionKey != nil)
         }
     }
+}
+
+/// A flag set from one task and read after the others finished.
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set() { lock.withLock { value = true } }
+    var isSet: Bool { lock.withLock { value } }
 }
 
 /// Citadel and NIO SSH types that aren't marked Sendable, handed between tasks that use them

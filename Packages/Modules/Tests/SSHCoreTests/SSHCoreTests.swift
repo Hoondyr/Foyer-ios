@@ -62,6 +62,13 @@ private func freshDefaults() -> UserDefaults {
         #expect(command.contains("grep -qxF 'ssh-ed25519 AAAA foyer' ~/.ssh/authorized_keys || echo 'ssh-ed25519 AAAA foyer' >> ~/.ssh/authorized_keys"))
     }
 
+    @Test func addsAMissingNewlineFirst() throws {
+        let command = InstallCommand.make(publicKey: "ssh-ed25519 AAAA foyer")
+        let guardRange = try #require(command.range(of: #"[ -z "$(tail -c1 ~/.ssh/authorized_keys)" ] || echo >> ~/.ssh/authorized_keys"#))
+        let grepRange = try #require(command.range(of: "grep -qxF"))
+        #expect(guardRange.lowerBound < grepRange.lowerBound)
+    }
+
     @Test func quotesTheKey() {
         let command = InstallCommand.make(publicKey: "ssh-ed25519 AAAA it's me")
         #expect(command.contains("'ssh-ed25519 AAAA it'\\''s me'"))
@@ -77,6 +84,15 @@ private func freshDefaults() -> UserDefaults {
         #expect(KeyBar.bytes(for: .left) == [0x1B, 0x5B, 0x44])
         #expect(KeyBar.bytes(for: .esc) == [0x1B])
         #expect(KeyBar.bytes(for: .tab) == [0x09])
+    }
+
+    @Test func arrowsFollowApplicationCursorMode() {
+        #expect(KeyBar.bytes(for: .up, applicationCursor: true) == [0x1B, 0x4F, 0x41])
+        #expect(KeyBar.bytes(for: .left, applicationCursor: true) == [0x1B, 0x4F, 0x44])
+        #expect(KeyBar.bytes(for: .tab, applicationCursor: true) == [0x09])
+        var state = KeyBarState()
+        #expect(state.press(.down, applicationCursor: true) == [0x1B, 0x4F, 0x42])
+        #expect(state.press(.down) == [0x1B, 0x5B, 0x42])
     }
 
     @Test func ctrlAppliesOnce() {

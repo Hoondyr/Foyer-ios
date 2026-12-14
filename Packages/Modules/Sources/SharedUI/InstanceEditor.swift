@@ -131,6 +131,8 @@ public struct InstanceEditor: View {
                 } footer: {
                     if !address.isEmpty, normalizedURL == nil, !(isSSH && username.trimmingCharacters(in: .whitespaces).isEmpty) {
                         Text("That doesn't look like a valid address.").foregroundStyle(.red)
+                    } else if isSSH, !address.isEmpty, username.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Text("Enter a username below.")
                     } else if isSSH {
                         Text("A host name or IP address, with :port when it isn't \(mode.kind.defaultPort ?? 22).")
                     } else {
@@ -269,6 +271,9 @@ public struct InstanceEditor: View {
             Picker("Machine", selection: $machinePick) {
                 Text(automaticMachineName.map { "Automatic (\($0))" } ?? "Automatic").tag(MachinePick.automatic)
                 Text("None").tag(MachinePick.none)
+                if case let .machine(id) = machinePick, !knownMachines.contains(where: { $0.id == id }) {
+                    Text("Saved Machine").tag(machinePick)
+                }
                 ForEach(knownMachines) { machine in
                     Text(knownMachines.count(where: { $0.name == machine.name }) > 1 ? "\(machine.name) (\(machine.serverName))" : machine.name)
                         .tag(MachinePick.machine(machine.id))

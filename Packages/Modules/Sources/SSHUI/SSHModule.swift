@@ -120,6 +120,8 @@ struct SSHTerminalEntry: View {
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
-        TerminalLauncher(transport: SSHTransport(instance: instance, address: environment.activeRoutes[instance.id] ?? instance.baseURL))
+        let environment = environment
+        let instance = instance
+        TerminalLauncher(transport: SSHTransport(instance: instance, address: { environment.activeRoutes[instance.id] ?? instance.baseURL }))
     }
 }

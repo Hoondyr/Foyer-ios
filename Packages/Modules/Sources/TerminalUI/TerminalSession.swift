@@ -78,6 +78,9 @@ public final class TerminalSession: Identifiable {
     @ObservationIgnored private var answer: CheckedContinuation<Bool, Never>?
     private let list: SessionList
     @ObservationIgnored private var delegateProxy: DelegateProxy?
+    /// Bumped by every connect and stop, so a connection that was replaced can't change the
+    /// state, feed the screen or ask about a host key any more.
+    @ObservationIgnored private var generation = 0
 
     static let fontSizeKey = "terminal.fontSize"
     static var savedFontSize: CGFloat {
@@ -105,6 +108,7 @@ public final class TerminalSession: Identifiable {
     /// Connects, or connects again after a disconnect.
     public func connect() {
         stopConnection()
+        let current = generation
         let (stream, continuation) = AsyncStream<TerminalInput>.makeStream()
         input = continuation
         setState(.connecting)
@@ -112,18 +116,18 @@ public final class TerminalSession: Identifiable {
         let size = TerminalSize(cols: dimensions.cols, rows: dimensions.rows)
         let transport = transport
         let events = TerminalEvents(
-            ready: { [weak self] in await self?.setState(.connected) },
-            output: { [weak self] bytes in await self?.feed(bytes) },
-            askHostKey: { [weak self] question in await self?.ask(question) ?? false }
+            ready: { [weak self] in await self?.ready(current) },
+            output: { [weak self] bytes in await self?.feed(bytes, current) },
+            askHostKey: { [weak self] question in await self?.ask(question, current) ?? false }
         )
         task = Task { [weak self] in
             do {
                 try await transport.run(size: size, input: stream, events: events)
-                self?.ended(nil)
+                self?.ended(nil, current)
             } catch is CancellationError {
                 // Closed or suspended here; the state is already set.
             } catch {
-                self?.ended(transport.message(for: error))
+                self?.ended(transport.message(for: error), current)
             }
         }
     }
@@ -154,7 +158,8 @@ public final class TerminalSession: Identifiable {
 
     /// A key on the key bar.
     public func press(_ key: KeyBarKey) {
-        let bytes = keyBar.press(key)
+        let applicationCursor = view.terminalInputStateSnapshot()?.applicationCursor ?? false
+        let bytes = keyBar.press(key, applicationCursor: applicationCursor)
         ctrl = keyBar.ctrl
         if !bytes.isEmpty { write(bytes) }
     }
@@ -188,8 +193,14 @@ public final class TerminalSession: Identifiable {
         input?.yield(.bytes(bytes))
     }
 
-    private func feed(_ bytes: [UInt8]) {
+    private func feed(_ bytes: [UInt8], _ connection: Int) {
+        guard connection == generation else { return }
         view.feed(byteArray: bytes[...])
+    }
+
+    private func ready(_ connection: Int) {
+        guard connection == generation else { return }
+        setState(.connected)
     }
 
     private func setState(_ state: SessionState) {
@@ -197,20 +208,23 @@ public final class TerminalSession: Identifiable {
         list.setState(state, for: id)
     }
 
-    private func ended(_ reason: String?) {
-        guard !isDisconnected else { return }
+    private func ended(_ reason: String?, _ connection: Int) {
+        guard connection == generation, !isDisconnected else { return }
+        answerHostKey(trust: false)
         input?.finish()
         input = nil
         setState(.disconnected(reason))
     }
 
-    private func ask(_ question: HostKeyQuestion) async -> Bool {
+    private func ask(_ question: HostKeyQuestion, _ connection: Int) async -> Bool {
+        guard connection == generation else { return false }
         answer?.resume(returning: false)
         self.question = question
         return await withCheckedContinuation { answer = $0 }
     }
 
     private func stopConnection() {
+        generation += 1
         answerHostKey(trust: false)
         input?.finish()
         input = nil

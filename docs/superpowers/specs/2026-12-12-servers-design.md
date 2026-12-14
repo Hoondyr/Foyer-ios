@@ -273,6 +273,17 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **SSH library: Citadel 0.12.1, pinned** (the person picked it on a card, after first picking 0.11.1). Citadel 0.12 moved from its author's SwiftNIO SSH fork (Joannis, last changed September 2025) to Wellington Mukahiwa's fork (Wellz26) through PR #127, merged by Citadel's author for Mac Catalyst. Read line by line: the fork adds three small changes over the author's (the Catalyst build fix, no window adjust after a local close, and the GHSA-998x-vgvp-xwpc fix that stops a server corrupting memory before sign-in). Pinned exactly: Citadel `0.12.1`, the fork `0.3.8` (a direct dependency so it can't drift), SwiftTerm `1.99.6`. Updating any of them is the person's call after reading the diff.
 - Plan: `docs/superpowers/plans/2026-12-14-servers-s5-ssh-terminal.md`.
 
+### S5 building, 2026-12-14
+- **CI no longer cancels a running build** when a new push arrives (the person: too much CI time was wasted). The workflow's `cancel-in-progress` is false; GitHub keeps one waiting run per branch. Rule in CLAUDE.md: batch commits, don't push while a build runs, never cancel a nearly-done build.
+- **SwiftTerm's build plugin** (build info and a terminfo table, read before allowing it) runs on CI through `-skipPackagePluginValidation` on every `xcodebuild`.
+- **Where things live:** `SSHCore` (Foundation: keys list, host-key trust, install command, key bar, session list), `TerminalUI` (SwiftTerm screen, key bar, sessions button; shared by SSH and the container console), `SSHUI` (Citadel). swift-nio is named directly (the range Citadel already needs) only so SSHUI can use NIOCore's types.
+- **An SSH host's card** is saved on the server (`machine`: Automatic, None, or a machine). Automatic joins the machine with the same host as the SSH address, checked live. The picked key's id is the server's Keychain secret; the private key has its own Keychain item.
+- **Reachability for SSH** is a TCP connect to the port (Overview, address switching and Test Connection). Test Connection checks the port and that the key exists; a full sign-in happens when the terminal opens, where the host-key question can be asked.
+- **Generated keys** (Ed25519) are saved without a passphrase: the Keychain protects them, and Citadel writes only unencrypted keys. Passphrases are for imported keys.
+- **RSA keys** can be imported, but Citadel signs RSA with SHA-1, which OpenSSH 8.8 and later refuse by default. The import screen and the sign-in error say so and suggest an Ed25519 key.
+- **The terminal** opens pushed from the Terminal tile or the long-press shortcut (it reopens that host's last session; New Session adds one), and full screen from the floating button. Arrows on the key bar follow the program's cursor mode (htop, nano). Reconnect uses the address the app uses now (home or fallback). A shell that exits ends the session as Disconnected without an error.
+- **Container console:** Console on a running container's screen. It starts `bash` or `sh` through Portainer's exec, talks over Portainer's exec WebSocket with the access token, and resizes once the shell is running.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.

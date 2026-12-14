@@ -22,9 +22,11 @@ public enum KeyBarKey: String, CaseIterable, Hashable, Sendable {
 }
 
 public enum KeyBar {
-    /// What a key sends to the host. Ctrl sends nothing: it changes the next key.
-    public static func bytes(for key: KeyBarKey) -> [UInt8] {
-        switch key {
+    /// What a key sends to the host. Ctrl sends nothing: it changes the next key. Arrows send
+    /// `ESC O x` while a program has turned on application cursor mode (htop, nano, vim).
+    public static func bytes(for key: KeyBarKey, applicationCursor: Bool = false) -> [UInt8] {
+        if applicationCursor, let arrow = arrowLetter(key), arrow == 0 { return [0x1B, 0x4F, arrow] } // RED stub
+        return switch key {
         case .esc: [0x1B]
         case .ctrl: []
         case .tab: [0x09]
@@ -38,6 +40,16 @@ public enum KeyBar {
         case .dash: Array("-".utf8)
         }
     }
+
+    static func arrowLetter(_ key: KeyBarKey) -> UInt8? {
+        switch key {
+        case .up: 0x41
+        case .down: 0x42
+        case .right: 0x43
+        case .left: 0x44
+        default: nil
+        }
+    }
 }
 
 /// Ctrl on the key bar: pressed, it turns the next key or typed letter into its control byte
@@ -47,12 +59,12 @@ public struct KeyBarState: Hashable, Sendable {
 
     public init() {}
 
-    public mutating func press(_ key: KeyBarKey) -> [UInt8] {
+    public mutating func press(_ key: KeyBarKey, applicationCursor: Bool = false) -> [UInt8] {
         if key == .ctrl {
             ctrl.toggle()
             return []
         }
-        return apply(KeyBar.bytes(for: key))
+        return apply(KeyBar.bytes(for: key, applicationCursor: applicationCursor))
     }
 
     public mutating func apply(_ input: [UInt8]) -> [UInt8] {

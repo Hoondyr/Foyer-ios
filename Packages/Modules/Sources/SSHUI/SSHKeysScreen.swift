@@ -199,7 +199,13 @@ struct ImportKeySheet: View {
         NavigationStack {
             Form {
                 if let added {
-                    Section { LabeledContent("Name", value: added.name) }
+                    Section {
+                        LabeledContent("Name", value: added.name)
+                    } footer: {
+                        if added.kind == .rsa {
+                            Text("Newer servers may refuse RSA sign-ins from Foyer. If this one does, generate an Ed25519 key.")
+                        }
+                    }
                     PublicKeySection(publicKey: added.publicKey)
                 } else {
                     Section {

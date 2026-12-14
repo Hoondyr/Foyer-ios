@@ -2,7 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** plan written 2026-12-14. Branch `feat/servers` (S4 merged into main 2026-12-14). Execution: Native (superpowers:executing-plans), one fresh opus review at the end.
+**Status:** built 2026-12-14 (Tasks 1 to 7), opus review done and its 8 Important findings fixed, test build sent; waiting for the person's test. Decisions made while building are in the Servers spec, "S5 building".
+Earlier status: plan written 2026-12-14. Branch `feat/servers` (S4 merged into main 2026-12-14). Execution: Native (superpowers:executing-plans), one fresh opus review at the end.
 
 **Goal:** SSH hosts as Foyer servers, a shared SSH Keys list with an install command, a real terminal (SwiftTerm) with several sessions and a floating button, and a console inside a Portainer container on the same terminal screen. Also, from the S4 approval: the Updates tile always shows a count.
 

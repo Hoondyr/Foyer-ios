@@ -22,8 +22,6 @@ struct ConsoleTransport: TerminalTransport {
         let socket = URLSession.foyer.webSocketTask(with: request)
         socket.resume()
         defer { socket.cancel(with: .normalClosure, reason: nil) }
-        // The first message proves the socket opened; resize once it has.
-        try? await client.resizeExec(env: env, exec: console.exec, cols: size.cols, rows: size.rows)
         await events.ready()
         let client = client, env = env
         try await withThrowingTaskGroup(of: Void.self) { group in
@@ -40,15 +38,30 @@ struct ConsoleTransport: TerminalTransport {
                 }
             }
             group.addTask {
-                while true {
-                    switch try await socket.receive() {
-                    case let .string(text): await events.output(Array(text.utf8))
-                    case let .data(data): await events.output(Array(data))
-                    @unknown default: break
+                var sized = false
+                do {
+                    while true {
+                        let message = try await socket.receive()
+                        // Docker resizes only a running exec: the first output says it runs.
+                        if !sized {
+                            sized = true
+                            try? await client.resizeExec(env: env, exec: console.exec, cols: size.cols, rows: size.rows)
+                        }
+                        switch message {
+                        case let .string(text): await events.output(Array(text.utf8))
+                        case let .data(data): await events.output(Array(data))
+                        @unknown default: break
+                        }
                     }
+                } catch {
+                    // Portainer closes the socket when the shell exits: a normal end once it ran.
+                    if sized { return }
+                    throw error
                 }
             }
             _ = try await group.next()
+            // receive() doesn't stop for task cancellation; closing the socket ends it.
+            socket.cancel(with: .normalClosure, reason: nil)
             group.cancelAll()
         }
     }

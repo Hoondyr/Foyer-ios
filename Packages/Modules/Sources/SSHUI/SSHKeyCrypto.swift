@@ -7,13 +7,14 @@ import SSHCore
 /// Making and reading SSH keys with Citadel: the only place that parses private keys.
 enum SSHKeyCrypto {
     enum KeyError: Error, Equatable {
-        case needsPassphrase, wrongPassphrase, unsupported, invalid
+        case needsPassphrase, wrongPassphrase, unsupported, unsupportedEncryption, invalid
 
         var message: String {
             switch self {
             case .needsPassphrase: "This key needs its passphrase"
             case .wrongPassphrase: "Wrong passphrase"
             case .unsupported: "Only Ed25519 and RSA keys are supported"
+            case .unsupportedEncryption: "This key's encryption isn't supported. Remove its passphrase or use aes256-ctr."
             case .invalid: "That isn't an OpenSSH private key"
             }
         }
@@ -64,6 +65,7 @@ enum SSHKeyCrypto {
         let text = String(describing: error)
         if text.contains("missingDecryptionKey") { return .needsPassphrase }
         if text.contains("invalidCheck") || text.contains("cryptoError") { return hadPassphrase ? .wrongPassphrase : .needsPassphrase }
+        if text.contains("unsupportedCipher") || text.contains("unsupportedKDF") { return .unsupportedEncryption }
         if text.contains("UnsupportedFeature") || text.contains("unsupported") { return .unsupported }
         return .invalid
     }
