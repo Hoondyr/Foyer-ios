@@ -1,6 +1,6 @@
 # Purple bar for downloads in the Library (plan)
 
-**Status:** asked for by the person 2026-12-14, built on `feat/library-downloading`.
+**Status:** done, merged into main 2026-12-14 after the person tested it.
 
 **Ask (the person, 2026-12-14):** "can we also have the bar be purple like the webui has, the one on the library screen."
 
