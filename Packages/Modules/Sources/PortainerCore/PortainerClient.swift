@@ -32,6 +32,30 @@ public protocol PortainerServicing: Sendable {
     func gitRedeploy(id: Int, env: Int, git: StackGit, variables: [StackVariable], options: StackDeployOptions) async throws(APIError)
     func deleteStack(id: Int, env: Int) async throws(APIError)
     func createStack(env: Int, name: String, file: String, variables: [StackVariable]) async throws(APIError) -> PortainerStack
+    // Images, volumes and networks
+    func images(env: Int) async throws(APIError) -> [DockerImage]
+    /// Pulls "name[:tag]"; fails when Docker reports an error inside its progress stream.
+    func pullImage(env: Int, reference: String) async throws(APIError)
+    func removeImage(env: Int, id: String) async throws(APIError)
+    /// Removes every image no container uses.
+    func pruneImages(env: Int) async throws(APIError) -> PruneResult
+    /// Disk space all images take, counting shared layers once (`system/df`).
+    func imagesDiskUsage(env: Int) async throws(APIError) -> Int64
+    func volumes(env: Int) async throws(APIError) -> [DockerVolume]
+    func removeVolume(env: Int, name: String) async throws(APIError)
+    /// Removes every volume no container uses, named ones included.
+    func pruneVolumes(env: Int) async throws(APIError) -> PruneResult
+    func networks(env: Int) async throws(APIError) -> [DockerNetwork]
+    func removeNetwork(env: Int, id: String) async throws(APIError)
+    /// The registry's current digest for "name:tag", asked through the Docker host, signed in
+    /// with `auth` (Docker's `X-Registry-Auth`) for a private registry.
+    func registryDigest(env: Int, reference: String, auth: String?) async throws(APIError) -> String
+}
+
+extension PortainerServicing {
+    public func registryDigest(env: Int, reference: String) async throws(APIError) -> String {
+        try await registryDigest(env: env, reference: reference, auth: nil)
+    }
 }
 
 /// Talks to Portainer with an access token (`X-API-Key`), and to Docker through Portainer's
@@ -189,6 +213,80 @@ public struct PortainerClient: PortainerServicing {
                                  body: Body(Name: name, StackFileContent: file, Env: variables), as: PortainerStack.self)
         endpoint.timeout = 600
         return try await http.send(endpoint, on: connection)
+    }
+
+    public func images(env: Int) async throws(APIError) -> [DockerImage] {
+        try await http.send(Self.json(.get, Self.docker(env, "images/json"), as: [DockerImage].self), on: connection)
+    }
+
+    public func pullImage(env: Int, reference: String) async throws(APIError) {
+        let (name, tag) = ImageReference.split(reference)
+        // A pinned reference ("x@sha256:…") pulls that digest; Docker takes it in `tag`.
+        let digest = reference.firstIndex(of: "@").map { String(reference[reference.index(after: $0)...]) }
+        var endpoint = Endpoint<String?>(method: .post, path: Self.docker(env, "images/create"),
+                                         query: [.init(name: "fromImage", value: name), .init(name: "tag", value: digest ?? (tag.isEmpty ? "latest" : tag))]) { data in
+            DockerStream.error(in: data)
+        }
+        endpoint.timeout = 900
+        if let message = try await http.send(endpoint, on: connection) {
+            throw .server(status: 200, message: message)
+        }
+    }
+
+    public func removeImage(env: Int, id: String) async throws(APIError) {
+        _ = try await http.send(Endpoint.empty(.delete, Self.docker(env, "images/\(id)")), on: connection)
+    }
+
+    public func imagesDiskUsage(env: Int) async throws(APIError) -> Int64 {
+        struct Reply: Decodable { let LayersSize: Int64? }
+        var endpoint = Self.json(.get, Self.docker(env, "system/df"), query: [.init(name: "type", value: "image")], as: Reply.self)
+        endpoint.timeout = 60
+        return try await http.send(endpoint, on: connection).LayersSize ?? 0
+    }
+
+    public func pruneImages(env: Int) async throws(APIError) -> PruneResult {
+        struct Reply: Decodable { let ImagesDeleted: [JSONValue]?; let SpaceReclaimed: Int64? }
+        var endpoint = Self.json(.post, Self.docker(env, "images/prune"), query: [.init(name: "filters", value: "{\"dangling\":[\"false\"]}")], as: Reply.self)
+        endpoint.timeout = 300
+        let reply = try await http.send(endpoint, on: connection)
+        return PruneResult(count: reply.ImagesDeleted?.count ?? 0, reclaimed: reply.SpaceReclaimed ?? 0)
+    }
+
+    public func volumes(env: Int) async throws(APIError) -> [DockerVolume] {
+        struct Reply: Decodable { let Volumes: [DockerVolume]? }
+        return try await http.send(Self.json(.get, Self.docker(env, "volumes"), as: Reply.self), on: connection).Volumes ?? []
+    }
+
+    public func removeVolume(env: Int, name: String) async throws(APIError) {
+        _ = try await http.send(Endpoint.empty(.delete, Self.docker(env, "volumes/\(name)")), on: connection)
+    }
+
+    public func pruneVolumes(env: Int) async throws(APIError) -> PruneResult {
+        struct Reply: Decodable { let VolumesDeleted: [String]?; let SpaceReclaimed: Int64? }
+        var endpoint = Self.json(.post, Self.docker(env, "volumes/prune"), query: [.init(name: "filters", value: "{\"all\":[\"true\"]}")], as: Reply.self)
+        endpoint.timeout = 300
+        let reply = try await http.send(endpoint, on: connection)
+        return PruneResult(count: reply.VolumesDeleted?.count ?? 0, reclaimed: reply.SpaceReclaimed ?? 0)
+    }
+
+    public func networks(env: Int) async throws(APIError) -> [DockerNetwork] {
+        try await http.send(Self.json(.get, Self.docker(env, "networks"), as: [DockerNetwork].self), on: connection)
+    }
+
+    public func removeNetwork(env: Int, id: String) async throws(APIError) {
+        _ = try await http.send(Endpoint.empty(.delete, Self.docker(env, "networks/\(id)")), on: connection)
+    }
+
+    public func registryDigest(env: Int, reference: String, auth: String?) async throws(APIError) -> String {
+        struct Reply: Decodable {
+            struct Descriptor: Decodable { let digest: String }
+            let Descriptor: Descriptor
+        }
+        var endpoint = Self.json(.get, Self.docker(env, "distribution/\(reference)/json"), as: Reply.self)
+        endpoint.timeout = 30
+        // Portainer passes this header through unchanged for distribution calls.
+        if let auth { endpoint.headers["X-Registry-Auth"] = auth }
+        return try await http.send(endpoint, on: connection).Descriptor.digest
     }
 
     static func endpoint(_ env: Int) -> [URLQueryItem] { [.init(name: "endpointId", value: String(env))] }
