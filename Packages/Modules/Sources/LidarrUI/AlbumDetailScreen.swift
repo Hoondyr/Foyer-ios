@@ -81,6 +81,7 @@ struct AlbumDetailScreen: View {
             FileDetailsScreen(file: file, episodes: model.fileLabel(file), matchLabel: "Tracks")
         }
         .refreshable {
+            await model.refreshFromDownloadClient()
             await model.load()
             await history.load()
         }

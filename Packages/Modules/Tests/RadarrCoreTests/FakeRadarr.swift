@@ -42,6 +42,10 @@ actor FakeRadarr: RadarrServicing {
         try record("add"); return Movie(id: 99, title: lookup.title)
     }
     func calendar(start: Date, end: Date) async throws(APIError) -> [Movie] { try record("calendar"); return [] }
+    /// The id RefreshMonitoredDownloads answers with; nil means the server sent none.
+    var refreshCommandID: Int?
+    func set(refreshCommandID: Int?) { self.refreshCommandID = refreshCommandID }
+    func refreshMonitoredDownloads() async throws(APIError) -> Int? { try record("refresh-downloads"); return refreshCommandID }
     var queueDetailsReply: [RadarrQueueRecord] = []
     /// Fails only the queue-details call, so the rest of the screen still loads.
     var queueDetailsFailure: APIError?

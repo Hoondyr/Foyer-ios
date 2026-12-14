@@ -222,4 +222,9 @@ import Testing
         #expect(sent["artistId"] == "2")
         #expect(sent["includeAlbum"] == "false")
     }
+
+    @Test func refreshMonitoredDownloadsUsesV1() async throws {
+        StubURLProtocol.route(host: host, ["POST /lidarr/api/v1/command": .json(Data(#"{"id": 9}"#.utf8))])
+        #expect(try await client.refreshMonitoredDownloads() == 9)
+    }
 }

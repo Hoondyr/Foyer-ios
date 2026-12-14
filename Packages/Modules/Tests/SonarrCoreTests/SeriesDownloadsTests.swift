@@ -76,4 +76,14 @@ func sonarrQueue(_ entries: [(Int?, String)]) throws -> [SonarrQueueRecord] {
         #expect(model.downloads.isEmpty)
         #expect(await fake.calls.filter { $0 == "series/1" }.count == 3)
     }
+
+    /// Pull to refresh: the server checks its download clients, the command is awaited, then the queue is read.
+    @Test func pullToRefreshAsksTheDownloadClientFirst() async throws {
+        let model = await loadedModel()
+        await fake.set(refreshCommandID: 5)
+        await model.refreshFromDownloadClient()
+        let calls = await fake.calls
+        let start = try #require(calls.firstIndex(of: "refresh-downloads"))
+        #expect(Array(calls[start...]) == ["refresh-downloads", "command/5", "queue-details"])
+    }
 }

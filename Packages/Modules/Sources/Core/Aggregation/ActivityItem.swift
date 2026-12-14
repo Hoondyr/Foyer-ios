@@ -60,4 +60,11 @@ public protocol ActivitySource: Sendable {
     var instance: ServiceInstance { get }
     func items() async throws(APIError) -> [ActivityItem]
     func remove(itemID: String, blocklist: Bool) async throws(APIError)
+    /// Asks the server to check its download clients now, like the web UI's Queue refresh button,
+    /// and waits briefly for that to finish. Quiet on failure: the queue load after it reports problems.
+    func refreshFromDownloadClients() async
+}
+
+extension ActivitySource {
+    public func refreshFromDownloadClients() async {}
 }

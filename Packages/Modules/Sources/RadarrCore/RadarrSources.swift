@@ -86,6 +86,15 @@ public struct RadarrActivitySource: ActivitySource {
         }
     }
 
+    public func refreshFromDownloadClients() async {
+        guard let connection = try? await connections.connection(for: instance) else { return }
+        let client = RadarrClient(http: http, connection: connection)
+        await refreshDownloadClients(
+            start: { () async throws(APIError) -> Int? in try await client.refreshMonitoredDownloads() },
+            status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+        )
+    }
+
     public func remove(itemID: String, blocklist: Bool) async throws(APIError) {
         guard itemID.hasPrefix(prefix), let id = Int(itemID.dropFirst(prefix.count)) else { throw .notFound }
         let connection = try await connections.connection(for: instance)

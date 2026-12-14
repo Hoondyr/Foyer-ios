@@ -253,4 +253,11 @@ import Testing
         #expect(items.contains(URLQueryItem(name: "seriesId", value: "1")))
         #expect(items.count == 1)
     }
+
+    /// The web UI's Queue refresh button.
+    @Test func refreshMonitoredDownloadsCommand() async throws {
+        StubURLProtocol.route(host: host, ["POST /sonarr/api/v3/command": .json(Data(#"{"id": 9}"#.utf8))])
+        #expect(try await client.refreshMonitoredDownloads() == 9)
+        #expect(try body("POST /sonarr/api/v3/command") == .object(["name": .string("RefreshMonitoredDownloads")]))
+    }
 }

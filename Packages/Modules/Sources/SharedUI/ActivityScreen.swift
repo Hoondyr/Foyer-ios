@@ -173,7 +173,14 @@ struct QueueList<Header: View>: View {
             }
         }
         .animation(.default, value: items.map(\.id))
-        .refreshable { await load() }
+        .refreshable {
+            // Like the web UI's Queue refresh: every server checks its download clients first.
+            let sources = sources
+            await withTaskGroup(of: Void.self) { group in
+                for source in sources { group.addTask { await source.refreshFromDownloadClients() } }
+            }
+            await load()
+        }
         .task {
             while !Task.isCancelled {
                 await load()

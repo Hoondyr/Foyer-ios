@@ -91,6 +91,7 @@ struct ArtistDetailScreen: View {
             .listStyle(.insetGrouped)
         }
         .refreshable {
+            await model.refreshFromDownloadClient()
             await model.load()
             await history.load()
         }

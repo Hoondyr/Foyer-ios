@@ -26,6 +26,8 @@ public protocol SonarrServicing: QualityLanguageSource, TagSource {
     func rootFolders() async throws(APIError) -> [RootFolder]
     func status() async throws(APIError) -> SystemStatus
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus
+    /// Starts RefreshMonitoredDownloads (the web UI's Queue refresh) and returns its id.
+    func refreshMonitoredDownloads() async throws(APIError) -> Int?
     func releases(episodeID: Int) async throws(APIError) -> [Release]
     func releases(seriesID: Int, season: Int) async throws(APIError) -> [Release]
     func grab(_ release: Release) async throws(APIError)
@@ -232,6 +234,10 @@ public struct SonarrClient: SonarrServicing {
     public func qualityProfiles() async throws(APIError) -> [QualityProfile] { try await send(ManagerAPI.qualityProfiles()) }
     public func rootFolders() async throws(APIError) -> [RootFolder] { try await send(ManagerAPI.rootFolders()) }
     public func status() async throws(APIError) -> SystemStatus { try await send(ManagerAPI.systemStatus()) }
+
+    public func refreshMonitoredDownloads() async throws(APIError) -> Int? {
+        try await ManagerAPI.commandID(from: send(ManagerAPI.command(.object(["name": .string("RefreshMonitoredDownloads")]))))
+    }
 
     public func commandStatus(id: Int) async throws(APIError) -> CommandStatus { try await send(ManagerAPI.commandStatus(id: id)) }
 

@@ -195,6 +195,17 @@ public final class MovieDetailModel {
         }
     }
 
+    /// Pull to refresh: has the server check its download clients now (the web UI's Queue refresh),
+    /// then reads this screen's queue, so the status is current rather than up to a minute old.
+    public func refreshFromDownloadClient() async {
+        let client = client
+        await refreshDownloadClients(
+            start: { () async throws(APIError) -> Int? in try await client.refreshMonitoredDownloads() },
+            status: { id async throws(APIError) in try await client.commandStatus(id: id) }
+        )
+        await refreshDownloads()
+    }
+
     /// Asks the server whether this movie is downloading. A failed ask keeps what was known, quietly.
     /// When the download leaves the queue, the movie reloads once to show its file.
     public func refreshDownloads() async {
