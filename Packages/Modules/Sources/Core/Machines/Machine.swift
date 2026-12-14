@@ -97,14 +97,17 @@ public struct DockerSummary: Hashable, Sendable {
     /// Compose projects among the containers, and how many have a running container.
     public var stacks: Int
     public var runningStacks: Int
+    /// Disk space the images take, when known.
+    public var imagesBytes: Int64?
 
-    public init(running: Int, stopped: Int, unhealthy: Int = 0, failed: Int = 0, stacks: Int = 0, runningStacks: Int = 0) {
+    public init(running: Int, stopped: Int, unhealthy: Int = 0, failed: Int = 0, stacks: Int = 0, runningStacks: Int = 0, imagesBytes: Int64? = nil) {
         self.running = running
         self.stopped = stopped
         self.unhealthy = unhealthy
         self.failed = failed
         self.stacks = stacks
         self.runningStacks = runningStacks
+        self.imagesBytes = imagesBytes
     }
 
     /// Shown in red with an X.

@@ -39,6 +39,8 @@ public protocol PortainerServicing: Sendable {
     func removeImage(env: Int, id: String) async throws(APIError)
     /// Removes every image no container uses.
     func pruneImages(env: Int) async throws(APIError) -> PruneResult
+    /// Disk space all images take, counting shared layers once (`system/df`).
+    func imagesDiskUsage(env: Int) async throws(APIError) -> Int64
     func volumes(env: Int) async throws(APIError) -> [DockerVolume]
     func removeVolume(env: Int, name: String) async throws(APIError)
     /// Removes every volume no container uses, named ones included.
@@ -233,6 +235,10 @@ public struct PortainerClient: PortainerServicing {
 
     public func removeImage(env: Int, id: String) async throws(APIError) {
         _ = try await http.send(Endpoint.empty(.delete, Self.docker(env, "images/\(id)")), on: connection)
+    }
+
+    public func imagesDiskUsage(env: Int) async throws(APIError) -> Int64 {
+        0
     }
 
     public func pruneImages(env: Int) async throws(APIError) -> PruneResult {

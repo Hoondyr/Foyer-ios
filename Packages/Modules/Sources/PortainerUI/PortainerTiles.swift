@@ -30,7 +30,8 @@ enum PortainerTiles {
                 destination: AnyView(PortainerScreens.stacks(machine: machine, instance: instance, client: client, webBase: webBase))
             ),
             MachineTile(
-                id: "\(prefix).images", title: "Images", systemImage: "opticaldisc", order: .images,
+                id: "\(prefix).images", title: "Images", systemImage: "opticaldisc",
+                badge: docker?.imagesBytes.map { $0.formatted(.byteCount(style: .file)) }, order: .images,
                 destination: AnyView(ImagesScreen(env: env, client: client, webBase: webBase))
             ),
             MachineTile(

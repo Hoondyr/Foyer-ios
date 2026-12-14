@@ -139,6 +139,13 @@ actor FakePortainer: PortainerServicing {
         calls.append("remove image \(id)")
         if let resourceError { throw resourceError }
     }
+    var diskUsageByEnv: [Int: Int64] = [:]
+    func set(imagesDiskUsage: Int64, env: Int) { diskUsageByEnv[env] = imagesDiskUsage }
+    func imagesDiskUsage(env: Int) async throws(APIError) -> Int64 {
+        calls.append("disk usage \(env)")
+        guard let bytes = diskUsageByEnv[env] else { throw .notFound }
+        return bytes
+    }
     func pruneImages(env: Int) async throws(APIError) -> PruneResult {
         calls.append("prune images")
         if let resourceError { throw resourceError }

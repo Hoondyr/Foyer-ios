@@ -52,7 +52,9 @@ import Testing
             PortainerStack(id: 2, name: "backup", endpointID: 1, status: .inactive),
             PortainerStack(id: 3, name: "old", endpointID: 1, status: .inactive),
         ], env: 1)
+        await fake.set(imagesDiskUsage: 12_400_000_000, env: 1)
         let local = try #require(try await PortainerMachines(server: server, client: fake).machines().first)
+        #expect(local.docker?.imagesBytes == 12_400_000_000)
         #expect(local.docker?.stacks == 4)
         #expect(local.docker?.runningStacks == 2)
     }

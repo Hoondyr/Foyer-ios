@@ -99,6 +99,12 @@ import FoundationNetworking
         #expect(networks.map(\.isBuiltIn) == [true, false, true])
     }
 
+    @Test func imagesDiskUsageReadsLayersSize() async throws {
+        StubURLProtocol.route(host: host, ["GET \(docker)/system/df": .json(Data(#"{"LayersSize":12400000000,"Images":[{"Id":"x"}]}"#.utf8))])
+        #expect(try await client.imagesDiskUsage(env: 3) == 12_400_000_000)
+        #expect(query(StubURLProtocol.requests(for: host).last)["type"] == ["image"])
+    }
+
     @Test func digestSendsRegistryAuth() async throws {
         StubURLProtocol.route(host: host, ["GET \(docker)/distribution/ghcr.io/me/private:latest/json": .json(try data("distribution"))])
         _ = try await client.registryDigest(env: 3, reference: "ghcr.io/me/private:latest", auth: "eyJ1c2VybmFtZSI6Im1lIn0=")

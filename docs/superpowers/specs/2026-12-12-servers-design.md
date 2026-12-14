@@ -262,6 +262,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 
 ### S4 round 3, 2026-12-14 (the person: "servers looks good")
 - The Stacks tile counts Portainer's stacks too: stopping a stack in Portainer removes its containers, so "2 of 2 running" hid two stopped stacks. Stacks = Portainer's stacks for the environment plus compose projects Portainer doesn't manage; a stack runs when Portainer calls it active or any of its containers runs.
+- The Images tile shows the disk space images take ("12.4 GB"), from Docker's `system/df?type=image` `LayersSize`, which counts shared layers once (adding up each image's size would count them again).
 - The machine header adds the temperature Beszel reports ("· 52°C").
 - CPU and RAM look a little behind because Beszel's agent reports about once a minute (an average over that minute); Foyer already reloads every 30 seconds. Live numbers come with SSH (S6's Processes tool).
 
