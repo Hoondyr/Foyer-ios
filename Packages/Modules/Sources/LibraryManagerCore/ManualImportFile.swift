@@ -223,6 +223,16 @@ public struct ManualImportFile: Decodable, Identifiable, Hashable, Sendable {
         return "Unknown"
     }
 
+    public var qualityID: Int? {
+        if case let .number(id)? = quality?["quality"]?["id"] { return Int(id) }
+        return nil
+    }
+
+    public var languageIDs: Set<Int> {
+        guard case let .array(items) = languages else { return [] }
+        return Set(items.compactMap { (item: JSONValue) -> Int? in if case let .number(id)? = item["id"] { Int(id) } else { nil } })
+    }
+
     public var languageNames: [String] {
         guard case let .array(items) = languages else { return [] }
         return items.compactMap { (item: JSONValue) -> String? in if case let .string(name)? = item["name"] { name } else { nil } }

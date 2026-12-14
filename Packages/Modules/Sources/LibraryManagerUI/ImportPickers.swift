@@ -88,18 +88,6 @@ final class ImportPickerData: QualityLanguageLists {
     }
 }
 
-extension ManualImportFile {
-    var languageIDs: Set<Int> {
-        guard case let .array(items) = languages else { return [] }
-        return Set(items.compactMap { (item: JSONValue) -> Int? in if case let .number(id)? = item["id"] { Int(id) } else { nil } })
-    }
-
-    var qualityID: Int? {
-        if case let .number(id)? = quality?["quality"]?["id"] { return Int(id) }
-        return nil
-    }
-}
-
 /// A spinner, an error, or the list once it has loaded.
 struct PickerContent<Item, Content: View>: View {
     let items: [Item]?
