@@ -12,7 +12,10 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A new push waits for the running build instead of cancelling it (the person, 2026-12-14:
+  # "we are wasting a lot of CI time by just cancelling things when they are almost done").
+  # GitHub keeps one waiting run per branch, so pushes in a row still collapse into one.
+  cancel-in-progress: false
 
 permissions:
   contents: read
