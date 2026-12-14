@@ -1,6 +1,6 @@
 # Manual Import matching, search and order, plus the Missing reload loop (plan)
 
-**Status:** built on `fix/manual-import-matching`, waiting for the person to test.
+**Status:** built on `fix/manual-import-matching`. The person tested the Manual Import changes and was happy with them; the season monitor follow-up below is waiting for a test.
 
 **Asks (the person, 2026-12-14):**
 1. A screen recording: Missing, opened from the Library's Lists menu, kept flashing (title without its count, empty toolbar pill, rows blanking and posters falling back to placeholders) and was slow to open a series.
@@ -23,9 +23,13 @@
 - The file list is sorted A to Z by name (natural order, like the web UI's default) and has a search bar that matches the name or the match line. While searching, Select All becomes Select Shown. The header reads "12 of 136 files · 3 selected".
 - Nothing starts selected (the person, 2026-12-14). A file becomes selected when a re-check comes back clean, as before.
 
+## Follow-up: season and episode monitoring under an unmonitored series
+
+The person found that on a series that isn't monitored, a season could still be unmonitored (but not monitored), and asked that neither be possible. Foyer had copied Sonarr's web UI, which disables the toggle only when the series and the season are both unmonitored. Now `MonitorRules.canToggle` is just "the series is monitored", for seasons and episodes alike (they share the rule), on the header button, the long-press menu and the episode rows.
+
 ## Tests
 
-`LanguageSelectionTests` (Unknown is exclusive); `ManualImportModelTests`: nothing starts selected, A to Z order, search by name and series, Select Shown, a re-check replaces Unknown quality and language and fills season and episodes, a picked quality and language survive a re-check.
+`LanguageSelectionTests` (Unknown is exclusive); `ManualImportModelTests`: nothing starts selected, A to Z order, search by name and series, Select Shown, a re-check replaces Unknown quality and language and fills season and episodes, a picked quality and language survive a re-check. `MonitorRulesTests`: no season or episode toggles under an unmonitored series.
 
 ## Merge note
 

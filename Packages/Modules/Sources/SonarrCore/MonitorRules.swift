@@ -1,8 +1,9 @@
 /// Monitoring rules shared with the Sonarr web UI.
 public enum MonitorRules {
-    /// Under an unmonitored series a season or episode can be unmonitored but not monitored.
+    /// Under an unmonitored series a season or episode can't be monitored or unmonitored (the
+    /// person, 2026-12-14). Sonarr's web UI still lets you unmonitor there; Foyer doesn't.
     public static func canToggle(monitored: Bool, seriesMonitored: Bool) -> Bool {
-        seriesMonitored || monitored
+        seriesMonitored
     }
 
     /// Whether something is really monitored, which needs every parent monitored too.
