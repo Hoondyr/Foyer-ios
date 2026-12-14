@@ -12,6 +12,8 @@ public protocol RadarrServicing: QualityLanguageSource, TagSource {
     func add(_ lookup: MovieLookup, qualityProfileID: Int, rootFolderPath: String, monitored: Bool, minimumAvailability: MinimumAvailability, searchNow: Bool) async throws(APIError) -> Movie
     func calendar(start: Date, end: Date) async throws(APIError) -> [Movie]
     func queue() async throws(APIError) -> [RadarrQueueRecord]
+    /// GET queue/details for one movie: what its detail screen shows as downloading.
+    func queueDetails(movieID: Int) async throws(APIError) -> [RadarrQueueRecord]
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError)
     func qualityProfiles() async throws(APIError) -> [QualityProfile]
     func rootFolders() async throws(APIError) -> [RootFolder]
@@ -169,6 +171,10 @@ public struct RadarrClient: RadarrServicing {
             URLQueryItem(name: "includeUnknownMovieItems", value: "true"),
         ]))
         return page.records
+    }
+
+    public func queueDetails(movieID: Int) async throws(APIError) -> [RadarrQueueRecord] {
+        try await send(.json(.get, "api/v3/queue/details", query: [URLQueryItem(name: "movieId", value: String(movieID))]))
     }
 
     public func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) {

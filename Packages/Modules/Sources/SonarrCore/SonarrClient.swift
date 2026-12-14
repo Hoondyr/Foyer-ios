@@ -19,6 +19,8 @@ public protocol SonarrServicing: QualityLanguageSource, TagSource {
     func add(_ lookup: SeriesLookup, qualityProfileID: Int, rootFolderPath: String, monitor: MonitorOption, seasonFolder: Bool, searchNow: Bool) async throws(APIError) -> Series
     func calendar(start: Date, end: Date) async throws(APIError) -> [Episode]
     func queue() async throws(APIError) -> [SonarrQueueRecord]
+    /// GET queue/details for one series: what its detail screen shows as downloading.
+    func queueDetails(seriesID: Int) async throws(APIError) -> [SonarrQueueRecord]
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError)
     func qualityProfiles() async throws(APIError) -> [QualityProfile]
     func rootFolders() async throws(APIError) -> [RootFolder]
@@ -215,6 +217,13 @@ public struct SonarrClient: SonarrServicing {
             URLQueryItem(name: "includeUnknownSeriesItems", value: "true"),
         ]))
         return page.records
+    }
+
+    public func queueDetails(seriesID: Int) async throws(APIError) -> [SonarrQueueRecord] {
+        try await send(.json(.get, "api/v3/queue/details", query: [
+            URLQueryItem(name: "seriesId", value: String(seriesID)),
+            URLQueryItem(name: "includeEpisode", value: "true"),
+        ]))
     }
 
     public func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) {

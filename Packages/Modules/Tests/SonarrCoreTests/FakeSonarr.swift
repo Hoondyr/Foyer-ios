@@ -74,6 +74,16 @@ actor FakeSonarr: SonarrServicing {
         try record("add"); return Series(id: 99, title: lookup.title)
     }
     func calendar(start: Date, end: Date) async throws(APIError) -> [Episode] { try record("calendar"); return [] }
+    var queueDetailsReply: [SonarrQueueRecord] = []
+    /// Fails only the queue-details call, so the rest of the screen still loads.
+    var queueDetailsFailure: APIError?
+    func set(queueDetails: [SonarrQueueRecord]) { queueDetailsReply = queueDetails }
+    func set(queueDetailsFailure: APIError?) { self.queueDetailsFailure = queueDetailsFailure }
+    func queueDetails(seriesID: Int) async throws(APIError) -> [SonarrQueueRecord] {
+        try record("queue-details")
+        if let queueDetailsFailure { throw queueDetailsFailure }
+        return queueDetailsReply
+    }
     func queue() async throws(APIError) -> [SonarrQueueRecord] { try record("queue"); return [] }
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) { try record("remove-queue") }
     func qualityProfiles() async throws(APIError) -> [QualityProfile] { try record("profiles"); return [] }

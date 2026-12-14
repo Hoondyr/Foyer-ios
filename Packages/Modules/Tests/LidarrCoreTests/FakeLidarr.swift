@@ -93,6 +93,16 @@ actor FakeLidarr: LidarrServicing {
     func status() async throws(APIError) -> SystemStatus { throw .notFound }
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus { throw .notFound }
     func calendar(start: Date, end: Date) async throws(APIError) -> [Album] { try record("calendar"); return [] }
+    var queueDetailsReply: [LidarrQueueRecord] = []
+    /// Fails only the queue-details call, so the rest of the screen still loads.
+    var queueDetailsFailure: APIError?
+    func set(queueDetails: [LidarrQueueRecord]) { queueDetailsReply = queueDetails }
+    func set(queueDetailsFailure: APIError?) { self.queueDetailsFailure = queueDetailsFailure }
+    func queueDetails(artistID: Int) async throws(APIError) -> [LidarrQueueRecord] {
+        try record("queue-details")
+        if let queueDetailsFailure { throw queueDetailsFailure }
+        return queueDetailsReply
+    }
     func queue() async throws(APIError) -> [LidarrQueueRecord] { try record("queue"); return [] }
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) { try await write("remove-queue/\(id)") }
     func history(page: Int, pageSize: Int, eventTypes: [Int]) async throws(APIError) -> PagedRecords<LidarrHistoryRecord> {

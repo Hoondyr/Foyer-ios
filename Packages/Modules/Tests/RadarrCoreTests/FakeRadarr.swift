@@ -42,6 +42,16 @@ actor FakeRadarr: RadarrServicing {
         try record("add"); return Movie(id: 99, title: lookup.title)
     }
     func calendar(start: Date, end: Date) async throws(APIError) -> [Movie] { try record("calendar"); return [] }
+    var queueDetailsReply: [RadarrQueueRecord] = []
+    /// Fails only the queue-details call, so the rest of the screen still loads.
+    var queueDetailsFailure: APIError?
+    func set(queueDetails: [RadarrQueueRecord]) { queueDetailsReply = queueDetails }
+    func set(queueDetailsFailure: APIError?) { self.queueDetailsFailure = queueDetailsFailure }
+    func queueDetails(movieID: Int) async throws(APIError) -> [RadarrQueueRecord] {
+        try record("queue-details")
+        if let queueDetailsFailure { throw queueDetailsFailure }
+        return queueDetailsReply
+    }
     func queue() async throws(APIError) -> [RadarrQueueRecord] { try record("queue"); return [] }
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) { try record("remove") }
     func qualityProfiles() async throws(APIError) -> [QualityProfile] { try record("profiles"); return [] }

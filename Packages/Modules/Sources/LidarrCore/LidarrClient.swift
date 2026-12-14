@@ -28,6 +28,8 @@ public protocol LidarrServicing: TagSource, QualityLanguageSource {
     func commandStatus(id: Int) async throws(APIError) -> CommandStatus
     func calendar(start: Date, end: Date) async throws(APIError) -> [Album]
     func queue() async throws(APIError) -> [LidarrQueueRecord]
+    /// GET queue/details for one artist: what the artist and album screens show as downloading.
+    func queueDetails(artistID: Int) async throws(APIError) -> [LidarrQueueRecord]
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError)
     /// One page of every artist's history, newest first.
     func history(page: Int, pageSize: Int, eventTypes: [Int]) async throws(APIError) -> PagedRecords<LidarrHistoryRecord>
@@ -171,6 +173,13 @@ public struct LidarrClient: LidarrServicing {
             URLQueryItem(name: "includeUnknownArtistItems", value: "true"),
         ]))
         return page.records
+    }
+
+    public func queueDetails(artistID: Int) async throws(APIError) -> [LidarrQueueRecord] {
+        try await send(.json(.get, "api/v1/queue/details", query: [
+            URLQueryItem(name: "artistId", value: String(artistID)),
+            URLQueryItem(name: "includeAlbum", value: "true"),
+        ]))
     }
 
     public func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) {
