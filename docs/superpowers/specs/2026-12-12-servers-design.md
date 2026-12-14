@@ -269,6 +269,10 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 ### After S4, 2026-12-14 (the person: "server looks good"; S4 merged into main)
 - **The Updates tile always has a count** (the person: remembered or checked before Updates is opened, whichever makes more sense). Both: the last result is saved on the phone (per Portainer server and environment), so the tile shows "N updates" right away, even after the app restarts; and when the machine screen shows a result older than an hour, or none, Foyer checks again in the background (the same check as the Updates screen: one registry question per image, four at a time, using Registry Sign-ins). Built alongside S5.
 
+### S5 planning, 2026-12-14
+- **SSH library: Citadel 0.12.1, pinned** (the person picked it on a card, after first picking 0.11.1). Citadel 0.12 moved from its author's SwiftNIO SSH fork (Joannis, last changed September 2025) to Wellington Mukahiwa's fork (Wellz26) through PR #127, merged by Citadel's author for Mac Catalyst. Read line by line: the fork adds three small changes over the author's (the Catalyst build fix, no window adjust after a local close, and the GHSA-998x-vgvp-xwpc fix that stops a server corrupting memory before sign-in). Pinned exactly: Citadel `0.12.1`, the fork `0.3.8` (a direct dependency so it can't drift), SwiftTerm `1.99.6`. Updating any of them is the person's call after reading the diff.
+- Plan: `docs/superpowers/plans/2026-12-14-servers-s5-ssh-terminal.md`.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.
