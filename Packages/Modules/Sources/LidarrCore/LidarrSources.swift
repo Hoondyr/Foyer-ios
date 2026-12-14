@@ -142,3 +142,10 @@ public struct LidarrActivitySource: ActivitySource {
         try await LidarrClient(http: http, connection: connection).removeQueueItem(id: id, blocklist: blocklist)
     }
 }
+
+/// Queue records folded into one state per album.
+func lidarrDownloads(_ records: [LidarrQueueRecord]) -> [Int: DownloadState] {
+    DownloadState.byID(records, id: { $0.albumId ?? $0.album?.id }) {
+        downloadState(status: $0.status, trackedDownloadState: $0.trackedDownloadState, size: $0.size, sizeleft: $0.sizeleft, timeleft: $0.timeleft)
+    }
+}

@@ -12,6 +12,8 @@ public final class AlbumDetailModel {
     public private(set) var tracks: [Track] = []
     /// The album's track files (14b), newest track order.
     public private(set) var files: [MediaFile] = []
+    /// The album's place in the queue, kept fresh by `refreshDownloads()` while the screen is open.
+    public private(set) var download: DownloadState?
     public var fileSelection = FileSelection()
     public var lastActionError: APIError?
 
@@ -44,6 +46,19 @@ public final class AlbumDetailModel {
     public var canToggleMonitored: Bool {
         guard let album = album.value else { return false }
         return LidarrMonitorRules.canToggle(monitored: album.monitored, artistMonitored: artist?.monitored ?? true)
+    }
+
+    /// Asks the server whether this album is downloading, through its artist's queue. Waits for the
+    /// album to load (it names the artist). A failed ask keeps what was known, quietly.
+    /// When the download leaves the queue, the album reloads once to show its tracks.
+    public func refreshDownloads() async {
+        guard let artistID = album.value?.artistId ?? artist?.id else { return }
+        let records: [LidarrQueueRecord]
+        do { records = try await client.queueDetails(artistID: artistID) } catch { return }
+        let next = lidarrDownloads(records)[albumID]
+        let left = download != nil && next == nil
+        download = next
+        if left { await load() }
     }
 
     public func load() async {

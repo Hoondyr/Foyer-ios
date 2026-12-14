@@ -10,6 +10,8 @@ import Observation
 public final class ArtistDetailModel {
     public private(set) var artist: Loadable<Artist> = .idle
     public private(set) var albums: [Album] = []
+    /// Queue state by album id, kept fresh by `refreshDownloads()` while the screen is open.
+    public private(set) var downloads: [Int: DownloadState] = [:]
     public var lastActionError: APIError?
 
     @ObservationIgnored public let artistID: Int
@@ -68,6 +70,17 @@ public final class ArtistDetailModel {
             artist = Task.isCancelled || error is CancellationError
                 ? .restoring(previous) : .failed(.unreachable(error.localizedDescription), previous: previous)
         }
+    }
+
+    /// Asks the server what of this artist is downloading. A failed ask keeps what was known, quietly.
+    /// When an album leaves the queue, the artist reloads once to show its new track count.
+    public func refreshDownloads() async {
+        let records: [LidarrQueueRecord]
+        do { records = try await client.queueDetails(artistID: artistID) } catch { return }
+        let next = lidarrDownloads(records)
+        let left = !Set(downloads.keys).subtracting(next.keys).isEmpty
+        downloads = next
+        if left { await load() }
     }
 
     public func toggleArtistMonitored() async {
