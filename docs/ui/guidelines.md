@@ -154,7 +154,7 @@ Weights: `.semibold` for emphasis. Don't use `.medium` or `.bold()` except as li
 
 ## 11. Screens drawn in UIKit
 
-The terminal screen draws its key bar in UIKit. The same rules apply: keys share one height and one corner style, keys of the same kind (letters, arrows) share one width, and the bar's buttons match the size of the system keyboard's keys. Today: Esc and Ctrl 32 points wide, every symbol key (Tab, arrows, | ~ / -, Hide Keyboard) 26 points, 4 points apart, 14 pt medium text, so the whole bar fits an iPhone's width (the person, 2026-12-18, comparing with YOMO).
+The terminal screen draws its key bar in UIKit. The same rules apply: keys share one height and one corner style, keys of the same kind (letters, arrows) share one width, and the bar's buttons match the size of the system keyboard's keys. Today: Esc and Ctrl 32 points wide, every symbol key (Tab, arrows, | ~ / -, Hide Keyboard) 26 points, 4 points apart, 14 pt medium text, so the whole bar fits an iPhone's width (the person, 2026-12-18, comparing with YOMO). Those widths are the minimum: the keys grow together, keeping those proportions, until the bar fills the screen's width (no empty space at the right), up to 1.6 times.
 
 ## 12. Before you ship a UI change
 

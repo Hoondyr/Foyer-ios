@@ -37,6 +37,20 @@ final class KeyBarAccessory: UIInputView {
         stack.addArrangedSubview(hide)
         scroll.addSubview(stack)
         addSubview(scroll)
+        // Keys keep their kind's proportions (every symbol key as wide as the first one, words
+        // wider by the same ratio) and grow together until the bar fills the screen, so no
+        // space is left at the right (the person, 2026-12-18). Narrower screens scroll.
+        let keys = stack.arrangedSubviews
+        if let first = keys.first(where: { $0 !== ctrlButton && $0 !== keys.first }) {
+            for key in keys where key !== first {
+                let isWord = key === keys.first || key === ctrlButton
+                key.widthAnchor.constraint(equalTo: first.widthAnchor, multiplier: isWord ? Self.wordWidth / Self.symbolWidth : 1).isActive = true
+            }
+            first.widthAnchor.constraint(lessThanOrEqualToConstant: Self.symbolWidth * 1.6).isActive = true
+            let fill = stack.widthAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.widthAnchor, constant: -8)
+            fill.priority = .defaultHigh
+            fill.isActive = true
+        }
         NSLayoutConstraint.activate([
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -86,7 +100,11 @@ final class KeyBarAccessory: UIInputView {
         let button = UIButton(configuration: configuration(title: title, image: image), primaryAction: UIAction { _ in action() })
         button.accessibilityLabel = accessibility
         button.translatesAutoresizingMaskIntoConstraints = false
-        button.widthAnchor.constraint(equalToConstant: width).isActive = true
+        // At least the base width; the bar stretches keys to fill wider screens (see init).
+        button.widthAnchor.constraint(greaterThanOrEqualToConstant: width).isActive = true
+        let preferred = button.widthAnchor.constraint(equalToConstant: width)
+        preferred.priority = .defaultLow
+        preferred.isActive = true
         return button
     }
 
