@@ -16,7 +16,7 @@
 - Refresh every **3 seconds** (the person, 2026-12-18), only while the Servers tab is on screen and the app is active; the connection closes otherwise.
 - No prompts from the background reader: an unknown or changed host key means no live numbers (Beszel's stay); the terminal is where a host key is accepted.
 - Live values replace Beszel's CPU, RAM and temperature on the card and header; Beszel's charts, disks and uptime are unchanged. Machines without SSH keep Beszel's numbers.
-- A failed read keeps the last reading for up to 10 s, then the card falls back to Beszel; reconnect after 15 s.
+- A failed read falls back to Beszel at once; each read has an 8 s limit; a dropped connection reconnects after 15 s, a refused login, missing key or untrusted host key waits for the next visit to the tab (ruling and review, 2026-12-18).
 - All UI follows `docs/ui/guidelines.md`; `python3 scripts/ui_check.py` before the build.
 
 ## Review Focus

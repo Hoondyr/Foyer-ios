@@ -301,3 +301,49 @@ private extension Array where Element == UInt8 {
         #expect(sample.memory == nil)
     }
 }
+
+private actor Count {
+    var value = 0
+    func next() -> Int { value += 1; return value }
+}
+
+private struct Refused: Error {}
+private struct Dropped: Error {}
+
+@Suite struct LiveLoopTests {
+    @Test func hangingReadTimesOut() async {
+        let clock = ContinuousClock()
+        let start = clock.now
+        await #expect(throws: LiveTimeout.self) {
+            try await LiveLoop.withTimeout(.milliseconds(100)) {
+                try await Task.sleep(for: .seconds(30))
+                return 1
+            }
+        }
+        #expect(clock.now - start < .seconds(5))
+    }
+
+    @Test func fastReadPassesThrough() async throws {
+        let value = try await LiveLoop.withTimeout(.seconds(5)) { 7 }
+        #expect(value == 7)
+    }
+
+    @Test func refusedLoginStopsRetrying() async {
+        let tries = Count()
+        await LiveLoop.run(retry: .milliseconds(1), isFatal: { $0 is Refused }, failed: {}) {
+            _ = await tries.next()
+            throw Refused()
+        }
+        #expect(await tries.value == 1)
+    }
+
+    @Test func droppedConnectionRetries() async {
+        let tries = Count()
+        await LiveLoop.run(retry: .milliseconds(1), isFatal: { $0 is Refused }, failed: {}) {
+            let n = await tries.next()
+            if n < 3 { throw Dropped() }
+            throw Refused()
+        }
+        #expect(await tries.value == 3)
+    }
+}

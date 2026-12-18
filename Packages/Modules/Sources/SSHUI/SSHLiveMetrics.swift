@@ -11,18 +11,23 @@ import SSHCore
 enum SSHLiveMetrics {
     static let interval: Duration = .seconds(3)
     static let retry: Duration = .seconds(15)
+    static let readLimit: Duration = .seconds(8)
+
+    /// Retrying can't fix these, and a login every 15 s would trip fail2ban; the next visit to
+    /// the Servers tab tries again.
+    static func isFatal(_ error: any Error) -> Bool {
+        error is SSHTransport.Failure || SSHTransport.isAuthenticationFailure(error)
+            || String(describing: error).contains("hostKeyRefused")
+    }
 
     static func stream(instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) -> AsyncStream<LiveReading> {
         AsyncStream { continuation in
             let task = Task.detached {
-                while !Task.isCancelled {
-                    do {
-                        try await read(instance: instance, address: address, into: continuation)
-                    } catch {
-                        // Back to Beszel's numbers until the next try.
-                        continuation.yield(LiveReading())
-                    }
-                    try? await Task.sleep(for: retry)
+                await LiveLoop.run(retry: retry, isFatal: isFatal, failed: {
+                    // Back to Beszel's numbers until the next try.
+                    continuation.yield(LiveReading())
+                }) {
+                    try await read(instance: instance, address: address, into: continuation)
                 }
                 continuation.finish()
             }
@@ -40,10 +45,14 @@ enum SSHLiveMetrics {
                                          hostKeyValidator: .custom(validator))
         settings.connectTimeout = .seconds(10)
         let client = try await SSHClient.connect(to: settings)
+        nonisolated(unsafe) let shared = client
         var previous: LiveSample?
         do {
             while !Task.isCancelled {
-                let output = try await client.executeCommand(LiveStats.command, maxResponseSize: 64 * 1024)
+                // A dead connection never errors, so each read gets a limit (S6a review).
+                let output = try await LiveLoop.withTimeout(readLimit) {
+                    try await shared.executeCommand(LiveStats.command, maxResponseSize: 64 * 1024)
+                }
                 if let sample = LiveStats.parse(String(buffer: output)) {
                     continuation.yield(LiveStats.reading(previous: previous, current: sample))
                     previous = sample
