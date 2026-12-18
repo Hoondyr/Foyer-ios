@@ -68,13 +68,19 @@ public struct SessionCountBadge: View {
 
 /// Opens a place's terminal from a tile or shortcut: its last session, or a new one.
 /// Back closes the session (the person, 2026-12-14). The More menu (the person, 2026-12-18)
-/// has New Session and Leave Without Closing, which goes back and keeps the session open
-/// for the Terminal tile's count; with several sessions it also switches between them.
+/// has the session switcher, New Session, Text Size and Leave Without Closing, which goes back
+/// and keeps the session open for the Terminal tile's count.
+///
+/// The bar, title and black background are there from the first frame; the terminal itself is
+/// made just after the push animation, so the screen slides in smoothly (the person: opening
+/// SSH stuttered more than other screens).
 public struct TerminalLauncher: View {
     let transport: any TerminalTransport
     @State private var session: TerminalSession?
     @Environment(\.dismiss) private var dismiss
     private var sessions: TerminalSessions { .shared }
+
+    static let textSizes: [CGFloat] = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24]
 
     public init(transport: any TerminalTransport) {
         self.transport = transport
@@ -86,39 +92,53 @@ public struct TerminalLauncher: View {
         Group {
             if let session {
                 TerminalScreen(session: session)
-                    .navigationBarBackButtonHidden(true)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) { back(current: session) }
-                        ToolbarItem(placement: .topBarTrailing) { more(current: session) }
-                    }
             } else {
-                ProgressView()
+                Color.black
+                    .ignoresSafeArea()
+                    .navigationTitle(transport.title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar(.hidden, for: .tabBar)
             }
         }
-        .onAppear {
-            if session == nil || !sessions.sessions.contains(where: { $0 === session }) {
-                session = sessions.reopen(transport)
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Back", systemImage: "chevron.backward") {
+                    if let session { sessions.close(session) }
+                    dismiss()
+                }
+                .accessibilityHint("Closes the session")
             }
+            if let session {
+                ToolbarItem(placement: .topBarTrailing) { more(current: session) }
+            }
+        }
+        .task {
+            guard session == nil || !sessions.sessions.contains(where: { $0 === session }) else {
+                sessions.shown = session?.id
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(350))
+            show(sessions.reopen(transport, shown: true))
+        }
+        .onDisappear {
+            if sessions.shown == session?.id { sessions.shown = nil }
         }
     }
 
-    /// Closes this session and goes back.
-    private func back(current: TerminalSession) -> some View {
-        Button("Back", systemImage: "chevron.backward") {
-            sessions.close(current)
-            dismiss()
-        }
-        .accessibilityHint("Closes the session")
+    private func show(_ next: TerminalSession) {
+        sessions.shown = next.id
+        session = next
     }
 
     private func more(current: TerminalSession) -> some View {
-        Menu("More", systemImage: "ellipsis") {
+        MoreMenu {
             let mine = mine
             if mine.count > 1 {
                 Section("Sessions") {
                     ForEach(Array(mine.enumerated()), id: \.element.id) { index, other in
                         Button {
-                            session = other
+                            show(other)
                         } label: {
                             if other === current {
                                 Label("Session \(index + 1)", systemImage: "checkmark")
@@ -129,7 +149,15 @@ public struct TerminalLauncher: View {
                     }
                 }
             }
-            Button("New Session", systemImage: "plus") { session = sessions.open(transport) }
+            Button("New Session", systemImage: "plus") { show(sessions.open(transport, shown: true)) }
+            Picker(selection: Binding(get: { current.fontSize }, set: { current.setFontSize($0) })) {
+                ForEach(Self.textSizes, id: \.self) { size in
+                    Text("\(Int(size)) pt").tag(size)
+                }
+            } label: {
+                Label("Text Size", systemImage: "textformat.size")
+            }
+            .pickerStyle(.menu)
             Button("Leave Without Closing", systemImage: "arrow.uturn.backward") { dismiss() }
         }
     }

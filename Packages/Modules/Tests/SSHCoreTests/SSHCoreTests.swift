@@ -164,6 +164,14 @@ private func freshDefaults() -> UserDefaults {
         #expect(list.count(forKey: "ssh.3") == 0)
     }
 
+    @Test func sessionOnScreenIsNotCounted() {
+        let list = SessionList()
+        let a = list.open(title: "nas", host: "nas.local", key: "ssh.1")
+        list.open(title: "nas", host: "nas.local", key: "ssh.1")
+        #expect(list.count(forKey: "ssh.1", excluding: a) == 1)
+        #expect(list.count(forKey: "ssh.1", excluding: nil) == 2)
+    }
+
     @Test func idsForOnePlace() {
         let list = SessionList()
         let a = list.open(title: "nas", host: "nas.local", key: "ssh.1")

@@ -161,7 +161,7 @@ struct GenerateKeySheet: View {
             .feedbackBanner()
             .toolbar {
                 if made == nil {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Generate", action: generate)
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -235,7 +235,7 @@ struct ImportKeySheet: View {
             .feedbackBanner()
             .toolbar {
                 if added == nil {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Import", action: add)
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || pem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

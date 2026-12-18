@@ -50,9 +50,8 @@ public final class SessionList {
         }
     }
 
-    /// Sessions open for one place, for the red count on its Terminal tile.
-    public func count(forKey key: String) -> Int {
-        sessions.filter { $0.key == key }.count
+    public func count(forKey key: String, excluding shown: UUID? = nil) -> Int {
+        sessions.filter { $0.key == key }.count // RED stub
     }
 
     /// The sessions connected or connecting, noted when the app goes to the background.

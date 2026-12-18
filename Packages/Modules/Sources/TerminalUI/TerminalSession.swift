@@ -69,6 +69,8 @@ public final class TerminalSession: Identifiable {
     public private(set) var question: HostKeyQuestion?
     /// Ctrl on the key bar is on.
     public private(set) var ctrl = false
+    /// The terminal's text size in points (pinch or More › Text Size).
+    public private(set) var fontSize: CGFloat = TerminalSession.savedFontSize
 
     public let view: TerminalView
     private let transport: any TerminalTransport
@@ -167,8 +169,15 @@ public final class TerminalSession: Identifiable {
     public func changeFontSize(by scale: CGFloat) {
         let size = min(28, max(7, view.font.pointSize * scale))
         guard abs(size - view.font.pointSize) >= 0.5 else { return }
-        view.font = UIFont.monospacedSystemFont(ofSize: size.rounded(), weight: .regular)
-        UserDefaults.standard.set(Double(size.rounded()), forKey: Self.fontSizeKey)
+        setFontSize(size)
+    }
+
+    /// Sets the text size (7 to 28 points) and keeps it for every terminal.
+    public func setFontSize(_ size: CGFloat) {
+        let size = min(28, max(7, size)).rounded()
+        view.font = UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
+        fontSize = size
+        UserDefaults.standard.set(Double(size), forKey: Self.fontSizeKey)
     }
 
     // MARK: From the terminal view
@@ -265,8 +274,10 @@ public final class TerminalSessions {
 
     /// A new session, connecting.
     @discardableResult
-    public func open(_ transport: any TerminalTransport) -> TerminalSession {
+    public func open(_ transport: any TerminalTransport, shown: Bool = false) -> TerminalSession {
         let session = TerminalSession(transport: transport, list: list)
+        // Marked on screen before it's listed, so the tile never counts it on the way in.
+        if shown { self.shown = session.id }
         list.open(title: session.title, host: session.host, key: session.key, id: session.id)
         sessions.append(session)
         session.connect()
@@ -274,8 +285,12 @@ public final class TerminalSessions {
     }
 
     /// The last session opened for this place, or a new one.
-    public func reopen(_ transport: any TerminalTransport) -> TerminalSession {
-        sessions.last { $0.key == transport.key } ?? open(transport)
+    public func reopen(_ transport: any TerminalTransport, shown: Bool = false) -> TerminalSession {
+        if let existing = sessions.last(where: { $0.key == transport.key }) {
+            if shown { self.shown = existing.id }
+            return existing
+        }
+        return open(transport, shown: shown)
     }
 
     public func close(_ session: TerminalSession) {
@@ -284,8 +299,11 @@ public final class TerminalSessions {
         list.close(session.id)
     }
 
-    /// Sessions open for one place, for its Terminal tile.
-    public func count(forKey key: String) -> Int { list.count(forKey: key) }
+    /// The session on screen now, set by the terminal screen; the tile's count leaves it out.
+    public var shown: UUID?
+
+    /// Sessions open for one place and not on screen, for its Terminal tile.
+    public func count(forKey key: String) -> Int { list.count(forKey: key, excluding: shown) }
 
     /// Closes every session open for one place (Close Sessions on its Terminal tile).
     public func closeAll(forKey key: String) {

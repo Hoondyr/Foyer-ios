@@ -11,7 +11,7 @@ final class KeyBarAccessory: UIInputView {
 
     init(session: TerminalSession) {
         self.session = session
-        super.init(frame: CGRect(x: 0, y: 0, width: 390, height: 44), inputViewStyle: .keyboard)
+        super.init(frame: CGRect(x: 0, y: 0, width: 390, height: 40), inputViewStyle: .keyboard)
         allowsSelfSizing = true
         let scroll = UIScrollView()
         scroll.showsHorizontalScrollIndicator = false
@@ -21,14 +21,17 @@ final class KeyBarAccessory: UIInputView {
         stack.spacing = 4
         stack.translatesAutoresizingMaskIntoConstraints = false
         for key in KeyBarKey.allCases {
-            let button = Self.button(title: key.label, accessibility: Self.spoken(key)) { [weak self] in
+            let isWord = key == .esc || key == .ctrl
+            let button = Self.button(title: key == .tab ? nil : key.label, image: key == .tab ? "arrow.right.to.line" : nil,
+                                     width: isWord ? Self.wordWidth : Self.symbolWidth,
+                                     accessibility: Self.spoken(key)) { [weak self] in
                 self?.session?.press(key)
                 self?.refresh()
             }
             if key == .ctrl { ctrlButton = button }
             stack.addArrangedSubview(button)
         }
-        let hide = Self.button(title: nil, image: "keyboard.chevron.compact.down", accessibility: "Hide Keyboard") { [weak self] in
+        let hide = Self.button(title: nil, image: "keyboard.chevron.compact.down", width: Self.symbolWidth, accessibility: "Hide Keyboard") { [weak self] in
             self?.session?.view.resignFirstResponder()
         }
         stack.addArrangedSubview(hide)
@@ -39,9 +42,9 @@ final class KeyBarAccessory: UIInputView {
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
             scroll.topAnchor.constraint(equalTo: topAnchor),
             scroll.bottomAnchor.constraint(equalTo: bottomAnchor),
-            heightAnchor.constraint(equalToConstant: 44),
-            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 8),
-            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -8),
+            heightAnchor.constraint(equalToConstant: 40),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 4),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -4),
             stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 4),
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -4),
             stack.heightAnchor.constraint(equalTo: scroll.frameLayoutGuide.heightAnchor, constant: -8),
@@ -57,29 +60,33 @@ final class KeyBarAccessory: UIInputView {
         ctrlButton.configuration = Self.configuration(title: KeyBarKey.ctrl.label, image: nil, lit: on)
     }
 
-    /// One size for every key: the same width, height, corners and font.
-    static let keyWidth: CGFloat = 46
+    /// One height, corner and font for every key; one width per kind (the person, 2026-12-18:
+    /// smaller, so all keys fit on an iPhone like YOMO's bar). Esc and Ctrl are words; the rest
+    /// (Tab, arrows, | ~ / -, Hide Keyboard) are symbols.
+    static let wordWidth: CGFloat = 32
+    static let symbolWidth: CGFloat = 26
 
     private static func configuration(title: String?, image: String?, lit: Bool = false) -> UIButton.Configuration {
         var configuration: UIButton.Configuration = lit ? .borderedProminent() : .gray()
         configuration.cornerStyle = .medium
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 2, bottom: 2, trailing: 2)
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0)
         if let title {
             var text = AttributedString(title)
-            text.font = UIFont.systemFont(ofSize: 15, weight: .medium)
+            text.font = UIFont.systemFont(ofSize: 14, weight: .medium)
             configuration.attributedTitle = text
         }
         configuration.image = image.flatMap { UIImage(systemName: $0) }
-        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)
+        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 13, weight: .medium)
         configuration.titleLineBreakMode = .byClipping
         return configuration
     }
 
-    private static func button(title: String?, image: String? = nil, accessibility: String, action: @escaping @MainActor () -> Void) -> UIButton {
+    private static func button(title: String?, image: String? = nil, width: CGFloat, accessibility: String,
+                               action: @escaping @MainActor () -> Void) -> UIButton {
         let button = UIButton(configuration: configuration(title: title, image: image), primaryAction: UIAction { _ in action() })
         button.accessibilityLabel = accessibility
         button.translatesAutoresizingMaskIntoConstraints = false
-        button.widthAnchor.constraint(equalToConstant: keyWidth).isActive = true
+        button.widthAnchor.constraint(equalToConstant: width).isActive = true
         return button
     }
 
