@@ -45,12 +45,10 @@ struct ArtistFilesScreen: View {
         .navigationSubtitle(model.selection.isSelecting ? "\(model.selection.ids.count) selected" : "")
         // The slim Edit / Delete bar takes the tab bar's place while selecting, as in Photos.
         .toolbar(model.selection.isSelecting ? .hidden : .automatic, for: .tabBar)
-        // Hides the back button while selecting, so Select All takes its place.
-        .navigationBarBackButtonHidden(model.selection.isSelecting)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if model.selection.isSelecting {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .primaryAction) {
                     let all = model.allFiles.map(\.id)
                     Button(model.selection.ids.count == all.count ? "Deselect All" : "Select All") {
                         if model.selection.ids.count == all.count { model.selection.ids = [] } else { model.selection.selectAll(all) }

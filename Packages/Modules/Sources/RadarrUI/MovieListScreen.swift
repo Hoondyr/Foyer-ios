@@ -134,7 +134,7 @@ struct MovieListScreen: View {
         }
         .toolbar {
             if model.selection.isSelecting {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .primaryAction) {
                     let allShown = model.visible.allSatisfy { model.selection.ids.contains($0.id) } && !model.visible.isEmpty
                     Button(allShown ? "Deselect All" : "Select All") {
                         if allShown { model.selection.ids.subtract(model.visible.map(\.id)) } else { model.selectAllVisible() }

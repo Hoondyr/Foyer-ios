@@ -78,8 +78,12 @@
 - [x] Select mode: Edit and Delete move to `.bottomBar` items with a `ToolbarSpacer(.flexible, placement: .bottomBar)` between them; Done alone in `.primaryAction`; `.toolbar(.hidden, for: .tabBar)` while selecting. `ui_check.py` allows `.bottomBar` only near `isSelecting`.
 - [x] `ManualImportScreen(isPushed:)` drops its own stack and X; the folder sheet pushes it with `navigationDestination(item:)` and closes itself from `onStarted`.
 
-### Task 7: Guide, check, build
+### Task 7: Select All beside Done
+
+- [x] Select All moves from `.topBarLeading` to `.primaryAction`, before Done, on the three library lists and both Files screens; the Files screens keep their back button.
+
+### Task 8: Guide, check, build
 
 - [x] `docs/ui/guidelines.md`: section 2 gets an "Action sheet" row (X leading; More and the action's verb trailing, Manual Import); section 3's floating-buttons row drops Import.
 - [x] `python3 scripts/ui_check.py` with no errors.
-- [ ] Push `fix/manual-import-layout` once; CI green gives the test IPA.
+- [x] Push `fix/manual-import-layout` once; CI green gives the test IPA.
