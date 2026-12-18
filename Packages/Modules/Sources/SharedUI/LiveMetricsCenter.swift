@@ -16,15 +16,18 @@ public final class LiveMetricsCenter {
 
     /// Reads every stream until the task is cancelled; readings go when their stream ends.
     public func run(_ streams: [(id: MachineID, readings: AsyncStream<LiveReading>)]) async {
-        await withTaskGroup(of: Void.self) { group in
-            for (id, stream) in streams {
-                group.addTask { @MainActor [weak self] in
-                    for await reading in stream {
-                        self?.readings[id] = reading
-                    }
-                    self?.readings[id] = nil
+        let tasks = streams.map { id, stream in
+            Task { @MainActor [weak self] in
+                for await reading in stream {
+                    self?.readings[id] = reading
                 }
+                self?.readings[id] = nil
             }
+        }
+        await withTaskCancellationHandler {
+            for task in tasks { await task.value }
+        } onCancel: {
+            for task in tasks { task.cancel() }
         }
     }
 }
