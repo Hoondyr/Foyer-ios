@@ -33,10 +33,14 @@ actor SSHCommandClient {
     }
 
     func close() async {
-        // The actor stops holding it here, so handing it to close() is safe.
-        nonisolated(unsafe) let old = client
+        guard let old = client else { return }
         client = nil
-        try? await old?.close()
+        // The actor no longer holds it, so handing it over is safe.
+        await Self.shutDown(Unchecked(old))
+    }
+
+    private nonisolated static func shutDown(_ box: Unchecked<SSHClient>) async {
+        try? await box.value.close()
     }
 
     private func connected() async throws -> SSHClient {
