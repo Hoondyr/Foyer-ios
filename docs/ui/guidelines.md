@@ -29,11 +29,9 @@ A sheet's top bar has one button on each side at most.
 | Read-only or browse (nothing to lose) | nothing | Done |
 | Edit sheet with unsaved changes | Cancel asks first ("Discard Changes" / "Keep Editing") and `.interactiveDismissDisabled()` | as above |
 
-*(proposed, needs the person's choice)* **Look of these buttons.** Today most sheets use the words Cancel, Done and Save, and three Portainer sheets use an X icon for Cancel. Pick one for the whole app:
-- **A. System icons (recommended):** `Button(role: .close)` (an X) for Cancel and for Done on read-only sheets, and `Button(role: .confirm)` (a checkmark, blue) for Save/Add. This is what Apple's own apps do on iOS 26 and later, and it frees room in the bar.
-- **B. Words:** Cancel, Done, Save, Add everywhere as text. The X on the Portainer sheets becomes "Cancel".
+**Look of these buttons** (the person, 2026-12-18): **Cancel is an X icon** in every sheet: `Button("Cancel", systemImage: "xmark", role: .cancel)` in `.cancellationAction`, so VoiceOver still says "Cancel". The confirm button stays a **word** (Save, Add, Apply, Deploy, Generate), because the word says what will happen. Done on read-only sheets stays the word "Done".
 
-Rules that hold either way:
+Also:
 - "Done" only dismisses. "Close" is not used. A Done button always sits trailing.
 - The confirm button is disabled until the form is valid, and ignores a second tap while the change is sent.
 - A sheet adds its own `.feedbackBanner()`.
