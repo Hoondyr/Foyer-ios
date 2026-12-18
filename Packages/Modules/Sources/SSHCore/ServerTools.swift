@@ -49,7 +49,31 @@ public enum Processes {
     }
 
     public static func parse(_ output: String) -> [ProcessRow] {
-        [] // RED stub
+        var rows: [ProcessRow] = []
+        var hz: Double?
+        var ticks: [Int: Double] = [:]
+        for raw in output.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("@@hz ") {
+                hz = Double(line.dropFirst(5)).flatMap { $0 > 0 ? $0 : nil } ?? 100
+                continue
+            }
+            if let hz {
+                // pid (comm) state ppid … utime stime: fields after the last ")" (comm may hold spaces).
+                guard let close = line.lastIndex(of: ")"), let pid = Int(line.prefix { $0 != " " }) else { continue }
+                let fields = line[line.index(after: close)...].split(separator: " ")
+                guard fields.count > 12, let user = Double(fields[11]), let system = Double(fields[12]) else { continue }
+                ticks[pid] = (user + system) / hz
+                continue
+            }
+            if let row = procpsRow(line) ?? busyBoxRow(line) { rows.append(row) }
+        }
+        guard !ticks.isEmpty else { return rows }
+        return rows.map { row in
+            var copy = row
+            copy.cpuSeconds = ticks[row.pid]
+            return copy
+        }
     }
 
     /// `pid user pcpu pmem rss args`.
@@ -167,16 +191,68 @@ public enum SystemUpdates {
     ].joined(separator: " ")
 
     public static func parse(_ output: String) -> UpdateCheck {
-        UpdateCheck() // RED stub
+        var check = UpdateCheck()
+        var obsoleting = false
+        var other: [String] = []
+        for raw in output.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("@@manager ") {
+                check.manager = PackageManager(rawValue: String(line.dropFirst("@@manager ".count)))
+                continue
+            }
+            if line == "@@reboot" { check.restartRequired = true; continue }
+            if line.hasPrefix("@@status "), let status = Int(line.dropFirst("@@status ".count)) {
+                let fine: Set<Int> = check.manager == .pacman ? [0, 2] : [0, 100]
+                if !fine.contains(status) {
+                    check.failure = other.isEmpty ? "The package check failed (exit \(status))." : other.joined(separator: "\n")
+                    check.updates = []
+                }
+                continue
+            }
+            let fields = line.split(whereSeparator: \.isWhitespace).map(String.init)
+            var update: PackageUpdate?
+            switch check.manager {
+            case .apt:
+                if let slash = fields.first?.firstIndex(of: "/"), fields.count >= 2 {
+                    var current: String?
+                    if let range = line.range(of: "[upgradable from: ") {
+                        current = String(line[range.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: "] "))
+                    }
+                    update = PackageUpdate(name: String(fields[0][..<slash]), current: current, available: fields[1])
+                }
+            case .dnf:
+                if line.hasPrefix("Obsoleting") { obsoleting = true }
+                if !obsoleting, fields.count >= 3, let dot = fields[0].lastIndex(of: ".") {
+                    update = PackageUpdate(name: String(fields[0][..<dot]), current: nil, available: fields[1])
+                }
+            case .pacman:
+                if fields.count >= 4, fields[2] == "->" {
+                    update = PackageUpdate(name: fields[0], current: fields[1], available: fields[3])
+                }
+            case nil:
+                break
+            }
+            if let update {
+                // Multi-arch apt lists the same package once per architecture.
+                if !check.updates.contains(where: { $0.name == update.name }) { check.updates.append(update) }
+            } else if !line.isEmpty, !line.hasPrefix("Listing") {
+                other.append(line)
+            }
+        }
+        return check
     }
 
     /// `command` with `sudo` in front, unless the login is root (Proxmox, minimal Debian).
     public static func elevated(_ command: String, asRoot: Bool) -> String {
-        command // RED stub
+        asRoot ? command : "sudo " + command
     }
 
     public static func upgradeCommand(_ manager: PackageManager, asRoot: Bool) -> String {
-        "" // RED stub
+        switch manager {
+        case .apt: elevated("apt-get update", asRoot: asRoot) + " && " + elevated("apt-get upgrade", asRoot: asRoot)
+        case .dnf: elevated("dnf upgrade", asRoot: asRoot)
+        case .pacman: elevated("pacman -Syu", asRoot: asRoot)
+        }
     }
 }
 
@@ -185,6 +261,6 @@ public enum Power: Sendable {
 
     /// `reboot` and `poweroff` work on systemd and on OpenRC (Alpine).
     public func command(asRoot: Bool) -> String {
-        "" // RED stub
+        SystemUpdates.elevated(self == .reboot ? "reboot" : "poweroff", asRoot: asRoot)
     }
 }
