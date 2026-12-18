@@ -2,7 +2,8 @@ import SSHCore
 import UIKit
 
 /// The key bar above the keyboard: Esc, Ctrl, Tab, arrows, | ~ / -, and a button that hides
-/// the keyboard. Ctrl stays lit until the next key uses it.
+/// the keyboard. Every key is the same size (the person, 2026-12-18: the keys were uneven).
+/// Ctrl stays lit until the next key uses it.
 @MainActor
 final class KeyBarAccessory: UIInputView {
     private weak var session: TerminalSession?
@@ -53,20 +54,32 @@ final class KeyBarAccessory: UIInputView {
     func refresh() {
         guard let ctrlButton else { return }
         let on = session?.ctrl ?? false
-        ctrlButton.configuration = on ? .borderedProminent() : .gray()
-        ctrlButton.configuration?.title = KeyBarKey.ctrl.label
-        ctrlButton.configuration?.contentInsets = Self.insets
+        ctrlButton.configuration = Self.configuration(title: KeyBarKey.ctrl.label, image: nil, lit: on)
     }
 
-    private static let insets = NSDirectionalEdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10)
+    /// One size for every key: the same width, height, corners and font.
+    static let keyWidth: CGFloat = 46
+
+    private static func configuration(title: String?, image: String?, lit: Bool = false) -> UIButton.Configuration {
+        var configuration: UIButton.Configuration = lit ? .borderedProminent() : .gray()
+        configuration.cornerStyle = .medium
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 2, bottom: 2, trailing: 2)
+        if let title {
+            var text = AttributedString(title)
+            text.font = UIFont.systemFont(ofSize: 15, weight: .medium)
+            configuration.attributedTitle = text
+        }
+        configuration.image = image.flatMap { UIImage(systemName: $0) }
+        configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .medium)
+        configuration.titleLineBreakMode = .byClipping
+        return configuration
+    }
 
     private static func button(title: String?, image: String? = nil, accessibility: String, action: @escaping @MainActor () -> Void) -> UIButton {
-        var configuration = UIButton.Configuration.gray()
-        configuration.title = title
-        configuration.image = image.flatMap { UIImage(systemName: $0) }
-        configuration.contentInsets = insets
-        let button = UIButton(configuration: configuration, primaryAction: UIAction { _ in action() })
+        let button = UIButton(configuration: configuration(title: title, image: image), primaryAction: UIAction { _ in action() })
         button.accessibilityLabel = accessibility
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.widthAnchor.constraint(equalToConstant: keyWidth).isActive = true
         return button
     }
 

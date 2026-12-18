@@ -88,9 +88,9 @@ struct SessionStateLabel: View {
 }
 
 /// Opens a place's terminal from a tile or shortcut: its last session, or a new one.
-/// Back closes the session (the person, 2026-12-14); holding Back offers Keep Running, which
-/// leaves it open for the Terminal tile's count. With one session the toolbar has a New Session
-/// button; with more, a Sessions menu to switch between them.
+/// Back closes the session (the person, 2026-12-14). The More menu (the person, 2026-12-18)
+/// has New Session and Leave Without Closing, which goes back and keeps the session open
+/// for the Terminal tile's count; with several sessions it also switches between them.
 public struct TerminalLauncher: View {
     let transport: any TerminalTransport
     @State private var session: TerminalSession?
@@ -123,23 +123,19 @@ public struct TerminalLauncher: View {
         }
     }
 
-    /// Tap: close this session and go back. Hold: go back and keep it running.
+    /// Closes this session and goes back.
     private func back(current: TerminalSession) -> some View {
-        Menu {
-            Button("Keep Running", systemImage: "pin") { dismiss() }
-        } label: {
-            Label("Back", systemImage: "chevron.backward")
-        } primaryAction: {
+        Button("Back", systemImage: "chevron.backward") {
             sessions.close(current)
             dismiss()
         }
-        .accessibilityHint("Closes the session. Hold to keep it running.")
+        .accessibilityHint("Closes the session")
     }
 
-    @ViewBuilder private func more(current: TerminalSession) -> some View {
-        let mine = mine
-        if mine.count > 1 {
-            Menu("Sessions", systemImage: "rectangle.stack") {
+    private func more(current: TerminalSession) -> some View {
+        Menu("More", systemImage: "ellipsis") {
+            let mine = mine
+            if mine.count > 1 {
                 Section("Sessions") {
                     ForEach(Array(mine.enumerated()), id: \.element.id) { index, other in
                         Button {
@@ -153,10 +149,9 @@ public struct TerminalLauncher: View {
                         }
                     }
                 }
-                Button("New Session", systemImage: "plus") { session = sessions.open(transport) }
             }
-        } else {
             Button("New Session", systemImage: "plus") { session = sessions.open(transport) }
+            Button("Leave Without Closing", systemImage: "arrow.uturn.backward") { dismiss() }
         }
     }
 }
