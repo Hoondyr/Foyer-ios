@@ -67,7 +67,13 @@
 
 - [x] `RenameFilesSheet.swift`: bottom button becomes `Button("Rename")` in `.confirmationAction` (accessibility label `buttonTitle`, disabled when nothing is ticked, shown once previews load); subtitle "N of M selected".
 
-### Task 5: Guide, check, build
+### Task 5: Select mode and the delete sheet
+
+- [x] `BulkEditViews.swift`: `BulkActionButtons` becomes `BulkEditMenu(count:isRunning:content:)` and `BulkDeleteButton(count:isRunning:action:)`, both toolbar views; the delete sheet's bottom button becomes a red `Button("Delete", role: .destructive)` in `.confirmationAction`.
+- [x] Series, Movies and Music lists, Series and Artist Files: Select All in `.topBarLeading`, then Edit, Delete, Done in `.primaryAction`; the move-files and delete confirmations hang on Edit and Delete; subtitle "N selected"; Files screens hide the back button while selecting.
+- [x] `FloatingButtons` and `floatingDestructive()` are removed (no users left).
+
+### Task 6: Guide, check, build
 
 - [x] `docs/ui/guidelines.md`: section 2 gets an "Action sheet" row (X leading; More and the action's verb trailing, Manual Import); section 3's floating-buttons row drops Import.
 - [x] `python3 scripts/ui_check.py` with no errors.

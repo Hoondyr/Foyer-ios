@@ -145,8 +145,8 @@ Copy the patterns in `SonarrUI` and `RadarrUI`. Keep logic out of views: anythin
 - **Actions:** buttons, toolbar items and long-press menus (`.contextMenu`). **Never swipe actions.**
 - **Edit forms:** a draft type that knows its start values, has a Reset for each changed field, and sends only what changed. See `FileEditDraft` in `Sources/LibraryManagerCore/FileEdit.swift`. A swipe down mustn't throw away an edit.
 - **Destructive actions** ask first with a `confirmationDialog` attached to the row or button that started them.
-- **Bulk actions** use floating buttons at the bottom with **no bar or blur behind them** (`BulkActionButtons` in `Sources/LibraryManagerUI/BulkEditViews.swift`). With several servers, changes that belong to one server (profile, root folder, tags) are offered only when every pick is on one server (`BulkServerSection`).
-- **Paired buttons** (two side by side, or stacked) use the same control size and font. Never let only one of them shrink to fit (`minimumScaleFactor`). If the words don't fit side by side, stack the buttons at full width, as the folder sheet does.
+- **Bulk actions** sit in the top bar while selecting: an Edit menu and a red Delete beside Done (`BulkEditMenu` and `BulkDeleteButton` in `Sources/LibraryManagerUI/BulkEditViews.swift`), with Select All on the leading side. With several servers, changes that belong to one server (profile, root folder, tags) are offered only when every pick is on one server (`BulkServerSection`).
+- **Paired buttons** (two side by side, or stacked) use the same control size and font. Never let only one of them shrink to fit (`minimumScaleFactor`). If the words don't fit side by side, stack the buttons at full width.
 - **Images** come only from the server (`PosterView`, `ImageLoader`). No outside image sources.
 
 ## Step 8: Web UI links
@@ -184,7 +184,7 @@ These are the person's standing rules. The roadmap spec's "Standing rules from t
 
 - Plain names. No trailing "…" on buttons or menu items. A working banner's text may end with "…".
 - No swipe actions. Buttons and long-press menus only.
-- Bottom action buttons float, with no bar or blur behind them.
+- No bottom action buttons: a sheet's action is its top-right verb, and Select mode's actions sit in the top bar.
 - Anything negative shows an X.
 - Status colours follow the service's own web UI.
 - Images come only from the server.
@@ -205,6 +205,6 @@ These are the person's standing rules. The roadmap spec's "Standing rules from t
 - [ ] Writes use the raw-JSON round trip, with a test that an unknown field survives.
 - [ ] Logic in tested `@Observable` models; cancellation isn't a failure.
 - [ ] Banners through `FeedbackCenter`; sheets have `.feedbackBanner()`; negatives show an X.
-- [ ] No swipe actions, no "…" on buttons, floating bottom buttons, server-only images.
+- [ ] No swipe actions, no "…" on buttons, actions in the top bar, server-only images.
 - [ ] Empty lists, empty searches and empty filters each say so.
 - [ ] RED seen on CI before GREEN; CI green; decisions recorded; the person approved the build; main fast-forwarded.

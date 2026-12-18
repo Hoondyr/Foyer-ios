@@ -29,34 +29,45 @@ public struct SelectableRow<Content: View>: View {
     }
 }
 
-/// The floating Edit and Delete buttons under a library in Select mode. No bar behind them.
-public struct BulkActionButtons<EditMenu: View>: View {
+/// Select mode's Edit menu, an icon in the top bar beside Delete and Done (2026-12-18 layout).
+public struct BulkEditMenu<Content: View>: View {
     let count: Int
     let isRunning: Bool
-    let delete: () -> Void
-    let editMenu: EditMenu
+    let content: Content
 
-    /// `isRunning` disables both buttons while a mass change is being sent.
-    public init(count: Int, isRunning: Bool = false, delete: @escaping () -> Void, @ViewBuilder editMenu: () -> EditMenu) {
+    /// `isRunning` disables it while a mass change is being sent.
+    public init(count: Int, isRunning: Bool = false, @ViewBuilder content: () -> Content) {
         self.count = count
         self.isRunning = isRunning
-        self.delete = delete
-        self.editMenu = editMenu()
+        self.content = content()
     }
 
     public var body: some View {
-        FloatingButtons {
-            Menu {
-                editMenu
-            } label: {
-                Label("Edit \(count)", systemImage: "pencil")
-            }
-            // Plain glass like Done and Select All: red stays the only accent, on Delete.
-            .buttonStyle(.glass)
-            Button("Delete \(count)", systemImage: "trash", role: .destructive, action: delete)
-                .floatingDestructive()
+        Menu {
+            content
+        } label: {
+            Label("Edit \(count)", systemImage: "pencil")
         }
         .disabled(count == 0 || isRunning)
+    }
+}
+
+/// Select mode's red Delete icon in the top bar.
+public struct BulkDeleteButton: View {
+    let count: Int
+    let isRunning: Bool
+    let action: () -> Void
+
+    public init(count: Int, isRunning: Bool = false, action: @escaping () -> Void) {
+        self.count = count
+        self.isRunning = isRunning
+        self.action = action
+    }
+
+    public var body: some View {
+        Button("Delete \(count)", systemImage: "trash", role: .destructive, action: action)
+            .tint(.red)
+            .disabled(count == 0 || isRunning)
     }
 }
 
@@ -198,20 +209,21 @@ public struct BulkDeleteSheet: View {
             }
             .navigationTitle(prompt?.title ?? "Delete")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() }.disabled(isDeleting) } }
-            .safeAreaInset(edge: .bottom) {
-                Button(titles.count == 1 ? "Delete \(noun.capitalized)" : "Delete \(titles.count) \(nounPlural.capitalized)", systemImage: "trash", role: .destructive) {
-                    isDeleting = true
-                    Task {
-                        let deleted = await delete(deleteFiles, addExclusion)
-                        isDeleting = false
-                        if deleted { dismiss() }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() }.disabled(isDeleting) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Delete", role: .destructive) {
+                        isDeleting = true
+                        Task {
+                            let deleted = await delete(deleteFiles, addExclusion)
+                            isDeleting = false
+                            if deleted { dismiss() }
+                        }
                     }
+                    .tint(.red)
+                    .disabled(isDeleting || titles.isEmpty)
+                    .accessibilityLabel(titles.count == 1 ? "Delete \(noun.capitalized)" : "Delete \(titles.count) \(nounPlural.capitalized)")
                 }
-                .floatingDestructive()
-                .controlSize(.large)
-                .disabled(isDeleting || titles.isEmpty)
-                .padding(.bottom, 8)
             }
             .feedbackBanner()
         }

@@ -16,8 +16,8 @@ The app should feel like Apple made it. So the first rule is: **use the system c
 - **At most three trailing items.** Anything more goes into More.
 - **More menu:** `Menu("More", systemImage: "ellipsis")`. Always named "More", never "Actions". *(Approved 2026-12-18: `ellipsis` instead of `ellipsis.circle`, because the bar's glass already draws the circle and `ellipsis.circle` draws a second ring inside it.)*
 - **Filter icon:** `line.3.horizontal.decrease.circle`, and the `.fill` variant while a filter other than All is on.
-- **Select mode:** the Select button is `checkmark.circle`. While selecting, the trailing items become Select All / Deselect All and Done (text), and everything else hides.
-- No `.bottomBar` toolbars. Bottom actions float (section 3).
+- **Select mode:** the Select button is `checkmark.circle`. While selecting, Select All / Deselect All (text) sits on the leading side (in place of the back button on pushed screens), the trailing items become Edit (`pencil`, a menu when there are several edits), Delete (`trash`, red) and Done (text), everything else hides, and the subtitle reads "N selected" (`BulkEditMenu`, `BulkDeleteButton`). *(Approved 2026-12-18: replaces the floating Edit and Delete buttons.)*
+- No `.bottomBar` toolbars and no floating bottom buttons. Actions live in the top bar.
 
 ## 2. Sheets
 
@@ -25,7 +25,7 @@ A sheet's top bar has one button on each side at most.
 
 | Sheet kind | Leading (`.cancellationAction`) | Trailing (`.confirmationAction`) |
 |---|---|---|
-| Edit or create (changes are lost if you leave) | Cancel | Save / Add / Apply / Deploy (the verb of the change) |
+| Edit or create (changes are lost if you leave) | Cancel | Save / Add / Apply / Deploy (the verb of the change). A delete sheet's verb is a red Delete (`role: .destructive`, `.tint(.red)`). |
 | Read-only or browse (nothing to lose) | nothing | Done |
 | Action sheet (a list you pick from, then one action runs: Manual Import, its folder sheet, Rename Files) | Cancel | More (`ellipsis`) for options and selection, then the action's verb (Import). When there are two ways to run it, the verb is a `Menu` of both (the folder sheet's Import: Interactive Import, Import Automatically). The verb shows a spinner while it starts, and any "are you sure" hangs on it. *(Approved 2026-12-18: replaces the floating bottom buttons on both.)* |
 | Edit sheet with unsaved changes | Cancel asks first ("Discard Changes" / "Keep Editing") and `.interactiveDismissDisabled()` | as above |
@@ -44,8 +44,6 @@ Use this table to choose a button's style. If the case isn't listed, use the sys
 | Where | Style | Size | Notes |
 |---|---|---|---|
 | Toolbar | system default | system | icon only (section 1) |
-| Floating bottom buttons (bulk Edit/Delete) | secondary: `.glass`; primary: `.glassProminent`; destructive: `.glassProminent` + `.tint(.red)` *(approved 2026-12-18: replaces `.borderedProminent` on red Delete so all floating buttons are glass)* | `.controlSize(.large)` | no bar or blur behind; `padding(.horizontal)` and `padding(.bottom, 8)`; `HStack(spacing: 12)` side by side, `VStack(spacing: 12)` stacked |
-| Big action inside a sheet's content (Delete N in the delete sheet) | as floating buttons | `.large`, full width | |
 | Empty or error state action (`ContentUnavailableView` actions) | `.borderedProminent` | regular | one button; "Try Again" |
 | Inline action inside a list row or card (Manual Import on a queue row, a row's Search) | icon + text: `.bordered`, `.controlSize(.small)`; icon only: `.borderless`, `.labelStyle(.iconOnly)`, `.font(.title3)` | small / title3 | never `.large` in a row |
 | Grab button on a release card | `.borderedProminent`, `.large`, full width | | the one exception: the card *is* the action |

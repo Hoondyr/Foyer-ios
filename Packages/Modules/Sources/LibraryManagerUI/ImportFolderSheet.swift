@@ -103,8 +103,8 @@ public struct ImportFolderSheet: View {
         case .idle, .loading(previous: .none):
             ProgressView().frame(maxWidth: .infinity)
         case let .failed(error, previous: .none):
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Can't open this folder").font(.subheadline.bold())
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Couldn't Load Folder").font(.subheadline.weight(.semibold))
                 Text(error.userMessage).font(.footnote).foregroundStyle(.secondary)
                 Button("Try Again") { browseAttempt += 1 }
                     .buttonStyle(.borderless)
