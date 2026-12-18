@@ -54,7 +54,7 @@ public struct SSHModule: ServiceModule {
             id: "ssh.terminal.\(instance.id)", key: "terminal", title: "Terminal", systemImage: "terminal",
             badge: machine.status == .up ? nil : "Can't reach", troubled: machine.status == .down,
             order: .terminal, destination: AnyView(SSHScreens.terminal(instance: instance)),
-            accessory: AnyView(SessionCountBadge(key: SSHTransport.key(for: instance))),
+            accessory: AnyView(SSHTerminalBadge(instance: instance)),
             menu: AnyView(SessionMenuItems(key: SSHTransport.key(for: instance)))
         ), MachineTile(
             id: "ssh.tools.\(instance.id)", key: "tools", title: "Tools", systemImage: "wrench.and.screwdriver",
@@ -158,19 +158,27 @@ enum SSHScreens {
     static func commandTerminal(instance: ServiceInstance, command: String) -> some View {
         SSHTerminalEntry(instance: instance, command: command)
     }
+
+    /// A terminal attached to the tmux session `name` (started if it isn't running).
+    @MainActor
+    static func tmuxTerminal(instance: ServiceInstance, name: String) -> some View {
+        SSHTerminalEntry(instance: instance, tmux: name)
+    }
 }
 
 /// The host's terminal, at the address the app is using for it now (the fallback when away).
 struct SSHTerminalEntry: View {
     let instance: ServiceInstance
     var command: String? = nil
+    var tmux: String? = nil
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
         let environment = environment
         let instance = instance
         TerminalLauncher(
-            transport: SSHTransport(instance: instance, address: { environment.activeRoutes[instance.id] ?? instance.baseURL }, command: command),
+            transport: SSHTransport(instance: instance, address: { environment.activeRoutes[instance.id] ?? instance.baseURL },
+                                    command: command, tmux: tmux),
             fresh: command != nil
         )
     }

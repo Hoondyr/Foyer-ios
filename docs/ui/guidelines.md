@@ -65,7 +65,7 @@ Use this table to choose a button's style. If the case isn't listed, use the sys
 
 ## 5. Words
 
-- **Title Case** for buttons, menu items, toolbar names, section headers and screen titles ("Search Season", "Interactive Search"). Sentence case for descriptions, footers and messages.
+- **Title Case** for buttons, menu items, toolbar names, section headers and screen titles ("Search Season", "Interactive Search"). Sentence case for descriptions, footers and messages. A name its makers write in lower case keeps it ("New tmux Session"); `scripts/ui_check.py` lists these in `LOWERCASE_NAMES`.
 - No trailing "…" on buttons or menu items. Working banners keep their "…" ("Searching Dune…").
 - Retrying is always **"Try Again"** (not "Retry").
 - Load errors are **"Couldn't Load"** (or "Couldn't Load <Thing>"). Use "Can't" only for something that can't happen at all ("Can't Open <server>" when the server is unreachable stays).
@@ -116,6 +116,11 @@ One symbol per action. Use these, and add new ones here when you add an action.
 | System Updates, Upgrade All | `arrow.down.circle` |
 | Kill / Force Kill (a process) | `xmark.circle` / `bolt.circle` |
 | Reboot / Shut Down (a machine) | `restart` / `power` |
+| tmux, a tmux session | `rectangle.split.3x1` |
+| New tmux Session (terminal's More menu; `plus` in the tmux list's toolbar) | `plus.rectangle.on.rectangle` |
+| Close tmux Session | `xmark.circle` |
+| Authorized Keys, a Foyer key | `key` (the "Foyer: name" badge `key.fill`) |
+| Cron Jobs | `clock.badge` |
 
 ## 7. Type
 

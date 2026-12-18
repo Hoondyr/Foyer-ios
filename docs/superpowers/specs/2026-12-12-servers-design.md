@@ -322,6 +322,13 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - Package checks get 90 seconds (dnf refreshes metadata); every other tool command gets 8.
 - **S6b approved, 2026-12-18** (the person: "Looks great and works nice") and merged into main. **No web link button on the machine screen** (the person: "can we remove the web link and leave only the 3 dot menu, we can get to portainer and beszel from settings"): the top bar keeps only More (…). Shipped with S6c ("U can just include that with the next stage").
 
+### S6c design, 2026-12-18 (the person: "Yea")
+- **Two test builds:** S6c1 tmux, Authorized Keys and Cron Jobs (with the web link removal); S6c2 Systemd and System Logs.
+- **tmux:** running tmux sessions on the server add to the Terminal tile's red count. The terminal's More (…) menu has a tmux section: each running session (tap to open it), **New tmux Session**, and, in a tmux terminal, **Close tmux Session** (asks first; kills it on the server). Back from a tmux terminal only leaves: the tmux session keeps running. Reconnecting a tmux terminal attaches to the same session again. Tools gets a tmux list too, with Rename. *(Builder's calls: new sessions are named `foyer-1`, `foyer-2` …, renamable; a tmux terminal attaches with `tmux new-session -A -s <name>`, so opening one that has ended starts it again.)*
+- **Authorized Keys:** the server's `~/.ssh/authorized_keys` entries with type, name (comment) and SHA256 fingerprint; Foyer's own keys are marked. Add one of Foyer's keys; Remove an entry (asks first; the key this host signs in with can't be removed from here).
+- **Cron Jobs:** the user's crontab: each job's schedule in words ("Every day at 03:00") and its next run; Add, Edit, Delete (asks first); a schedule helper with presets (every N minutes, hourly, daily, weekly, monthly) or a custom five-field schedule. Comments and variables in the crontab are kept as they are. System cron (`/etc/crontab`, `/etc/cron.d`) is shown read-only.
+- **Systemd and System Logs** (S6c2) as in "Server tools over SSH". Root actions try `sudo -n` quietly first; if the server wants a password, they open a terminal like Upgrade All.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.

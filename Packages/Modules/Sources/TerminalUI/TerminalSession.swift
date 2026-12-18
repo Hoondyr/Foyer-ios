@@ -56,10 +56,39 @@ public protocol TerminalTransport: Sendable {
     /// The same place without a startup command, for New Session in a terminal that was opened
     /// to run one (a second Reboot must never be typed by accident).
     func withoutCommand() -> any TerminalTransport
+    /// Sessions of a related kind this place offers in the More menu (SSH: the server's tmux
+    /// sessions, then New tmux Session), under `relatedTitle`.
+    var relatedTitle: String? { get }
+    func related() async -> [TerminalChoice]
+    /// A close that ends something on the server too (Close tmux Session), asked first.
+    var remoteCloseTitle: String? { get }
+    func closeRemote() async throws
+    /// Back asks first while connected (a terminal running Upgrade All or a reboot).
+    var asksBeforeClosing: Bool { get }
 }
 
 extension TerminalTransport {
     public func withoutCommand() -> any TerminalTransport { self }
+    public var relatedTitle: String? { nil }
+    public func related() async -> [TerminalChoice] { [] }
+    public var remoteCloseTitle: String? { nil }
+    public func closeRemote() async throws {}
+    public var asksBeforeClosing: Bool { false }
+}
+
+/// A session the More menu offers (a tmux session on the server).
+public struct TerminalChoice: Identifiable, Sendable {
+    public let id: String
+    public let title: String
+    public let systemImage: String
+    public let transport: any TerminalTransport
+
+    public init(id: String, title: String, systemImage: String, transport: any TerminalTransport) {
+        self.id = id
+        self.title = title
+        self.systemImage = systemImage
+        self.transport = transport
+    }
 }
 
 /// One open terminal: its SwiftTerm view (kept, so switching sessions keeps the scrollback),
@@ -80,7 +109,7 @@ public final class TerminalSession: Identifiable {
     public private(set) var fontSize: CGFloat = TerminalSession.savedFontSize
 
     public let view: TerminalView
-    private let transport: any TerminalTransport
+    public let transport: any TerminalTransport
     @ObservationIgnored private var keyBar = KeyBarState()
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var input: AsyncStream<TerminalInput>.Continuation?

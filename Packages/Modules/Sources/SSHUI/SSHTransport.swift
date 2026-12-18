@@ -18,15 +18,48 @@ struct SSHTransport: TerminalTransport {
     /// Typed into the shell once it's ready (a temporary terminal for `sudo`, Servers S6b).
     /// Only on the first connect: a reconnect after a reboot must never reboot again.
     var command: String? = nil
+    /// A tmux session to attach to (S6c): attached again on every connect, so a reconnect lands
+    /// back in it. Its own key, so the Terminal tile counts it once, as a server session.
+    var tmux: String? = nil
     let commandSent = Flag()
 
-    var key: String { Self.key(for: instance) }
+    var key: String { tmux.map { "\(Self.key(for: instance)).tmux.\($0)" } ?? Self.key(for: instance) }
 
     func withoutCommand() -> any TerminalTransport {
         SSHTransport(instance: instance, address: address)
     }
     static func key(for instance: ServiceInstance) -> String { "ssh.\(instance.id.uuidString)" }
-    var title: String { instance.name }
+    var title: String { tmux.map { "\($0) (tmux)" } ?? instance.name }
+
+    var asksBeforeClosing: Bool { command != nil && tmux == nil }
+    var relatedTitle: String? { "tmux" }
+    var remoteCloseTitle: String? { tmux == nil ? nil : "Close tmux Session" }
+
+    /// The server's tmux sessions, then New tmux Session; nothing when tmux isn't installed.
+    func related() async -> [TerminalChoice] {
+        let client = SSHCommandClient(instance: instance, address: address)
+        let output = try? await client.run(Tmux.listWithCheckCommand)
+        await client.close()
+        guard let output, !output.contains("@@none") else { return [] }
+        let running = Tmux.parse(output)
+        await TmuxStore.shared.set(running.count, for: instance.id)
+        var choices = running.map { session in
+            TerminalChoice(id: session.name, title: session.name, systemImage: "rectangle.split.3x1",
+                           transport: SSHTransport(instance: instance, address: address, tmux: session.name))
+        }
+        let name = Tmux.nextName(existing: running.map(\.name))
+        choices.append(TerminalChoice(id: "new", title: "New tmux Session", systemImage: "plus.rectangle.on.rectangle",
+                                      transport: SSHTransport(instance: instance, address: address, tmux: name)))
+        return choices
+    }
+
+    func closeRemote() async throws {
+        guard let tmux else { return }
+        let client = SSHCommandClient(instance: instance, address: address)
+        defer { Task { await client.close() } }
+        _ = try await client.run(Tmux.killCommand(tmux), dropOnError: false)
+        await TmuxStore.shared.refresh(instance: instance, address: address)
+    }
     var host: String { SSHAddress.parts(of: instance.baseURL)?.host ?? instance.name }
 
     enum Failure: Error {
@@ -55,7 +88,9 @@ struct SSHTransport: TerminalTransport {
             try await client.withPTY(request) { inbound, outbound in
                 await events.ready()
                 let writer = Unchecked(outbound)
-                if let command, commandSent.takeFirst() {
+                if let tmux {
+                    try await writer.value.write(ByteBuffer(string: Tmux.attachCommand(tmux) + "\n"))
+                } else if let command, commandSent.takeFirst() {
                     try await writer.value.write(ByteBuffer(string: command + "\n"))
                 }
                 let output = Unchecked(inbound)

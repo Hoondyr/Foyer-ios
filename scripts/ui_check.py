@@ -45,6 +45,8 @@ ICONS: list[tuple[str, set[str]]] = [
 ]
 
 TITLE_SMALL_WORDS = {"a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"}
+# Names written in lower case by their own makers stay that way in titles (guidelines §5).
+LOWERCASE_NAMES = {"tmux"}
 ALLOWED_SPACING = {0, 2, 4, 8, 12, 16, 24}
 ALLOWED_RADII = {6, 12, 14, 16}
 
@@ -86,7 +88,7 @@ def check(path: Path, findings: list, strict_proposed: bool) -> None:
                 add(n, "no-ellipsis", f'"{title}" ends with "…"; buttons and menu items never do', "§5")
             words = plain.split()
             if kind in ("Button", "Menu") and len(words) > 1 and words[0][:1].isupper():
-                low = [w for w in words[1:] if w[:1].islower() and w not in TITLE_SMALL_WORDS and w.isalpha()]
+                low = [w for w in words[1:] if w[:1].islower() and w not in TITLE_SMALL_WORDS and w not in LOWERCASE_NAMES and w.isalpha()]
                 if low and len(words) <= 5 and not plain.endswith("."):
                     add(n, "title-case", f'"{title}" should be Title Case', "§5")
             if kind == "Menu" and plain == "Actions":

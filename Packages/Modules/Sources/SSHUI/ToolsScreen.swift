@@ -3,7 +3,7 @@ import SSHCore
 import SharedUI
 import SwiftUI
 
-/// The host's server tools (Servers S6b): Processes and System Updates; S6c adds more here.
+/// The host's server tools (Servers S6b): Processes, System Updates, then tmux, Authorized Keys and Cron Jobs (S6c).
 struct ToolsScreen: View {
     let instance: ServiceInstance
 
@@ -14,6 +14,15 @@ struct ToolsScreen: View {
             }
             NavigationLink { SystemUpdatesScreen(instance: instance) } label: {
                 Label("System Updates", systemImage: "arrow.down.circle")
+            }
+            NavigationLink { TmuxScreen(instance: instance) } label: {
+                Label("tmux", systemImage: "rectangle.split.3x1")
+            }
+            NavigationLink { AuthorizedKeysScreen(instance: instance) } label: {
+                Label("Authorized Keys", systemImage: "key")
+            }
+            NavigationLink { CronJobsScreen(instance: instance) } label: {
+                Label("Cron Jobs", systemImage: "clock.badge")
             }
         }
         .navigationTitle("Tools")

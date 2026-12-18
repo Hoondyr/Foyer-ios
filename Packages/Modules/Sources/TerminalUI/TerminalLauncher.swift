@@ -46,13 +46,16 @@ public struct SessionMenuItems: View {
 /// The red count of open sessions on a Terminal tile; nothing when there are none.
 public struct SessionCountBadge: View {
     let key: String
+    /// Sessions counted elsewhere (tmux sessions running on the server).
+    let extra: Int
 
-    public init(key: String) {
+    public init(key: String, extra: Int = 0) {
         self.key = key
+        self.extra = extra
     }
 
     public var body: some View {
-        let count = TerminalSessions.shared.count(forKey: key)
+        let count = TerminalSessions.shared.count(forKey: key) + extra
         if count > 0 {
             Text("\(count)")
                 .font(.caption.weight(.semibold))
@@ -80,6 +83,9 @@ public struct TerminalLauncher: View {
     let fresh: Bool
     @State private var session: TerminalSession?
     @State private var askingToClose = false
+    @State private var related: [TerminalChoice] = []
+    @State private var askingRemoteClose = false
+    @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
     private var sessions: TerminalSessions { .shared }
 
@@ -110,7 +116,7 @@ public struct TerminalLauncher: View {
                 Button("Back", systemImage: "chevron.backward") {
                     // A terminal running a command (Upgrade All) asks first, so Back doesn't stop
                     // it halfway (the person, 2026-12-18).
-                    if fresh, let session, session.isConnected {
+                    if let session, session.transport.asksBeforeClosing, session.isConnected {
                         askingToClose = true
                         return
                     }
@@ -129,8 +135,23 @@ public struct TerminalLauncher: View {
                 }
             }
             if let session {
-                ToolbarItem(placement: .topBarTrailing) { more(current: session) }
+                ToolbarItem(placement: .topBarTrailing) {
+                    more(current: session)
+                        .confirmationDialog(
+                            "\(session.transport.remoteCloseTitle ?? "Close")?", isPresented: $askingRemoteClose, titleVisibility: .visible
+                        ) {
+                            Button(session.transport.remoteCloseTitle ?? "Close", role: .destructive) {
+                                Task { await closeRemote(session) }
+                            }
+                        } message: {
+                            Text("It stops on the server, with anything still running in it.")
+                        }
+                }
             }
+        }
+        // The related sessions (tmux) for the More menu, read again whenever the session changes.
+        .task(id: session?.id) {
+            related = await (session?.transport ?? transport).related()
         }
         .task {
             guard session == nil || !sessions.sessions.contains(where: { $0 === session }) else {
@@ -144,6 +165,16 @@ public struct TerminalLauncher: View {
         }
         .onDisappear {
             if sessions.shown == session?.id { sessions.shown = nil }
+        }
+    }
+
+    private func closeRemote(_ session: TerminalSession) async {
+        do {
+            try await session.transport.closeRemote()
+            sessions.close(session)
+            dismiss()
+        } catch {
+            feedback.fail(session.transport.message(for: error))
         }
     }
 
@@ -179,7 +210,20 @@ public struct TerminalLauncher: View {
                 Label("Text Size", systemImage: "textformat.size")
             }
             .pickerStyle(.menu)
+            if !related.isEmpty {
+                Section(current.transport.relatedTitle ?? transport.relatedTitle ?? "") {
+                    ForEach(related) { choice in
+                        Button(choice.title, systemImage: choice.systemImage) {
+                            show(sessions.reopen(choice.transport, shown: true))
+                        }
+                    }
+                }
+            }
             Button("Leave Without Closing", systemImage: "arrow.uturn.backward") { dismiss() }
+            if let title = current.transport.remoteCloseTitle {
+                Divider()
+                Button(title, systemImage: "xmark.circle", role: .destructive) { askingRemoteClose = true }
+            }
         }
     }
 }
