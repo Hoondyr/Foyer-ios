@@ -66,27 +66,6 @@ public struct SessionCountBadge: View {
     }
 }
 
-struct SessionStateLabel: View {
-    let state: SessionState
-    let host: String
-
-    var body: some View {
-        Group {
-            switch state {
-            case .connecting:
-                Label("Connecting · \(host)", systemImage: "ellipsis.circle")
-            case .connected:
-                Label("Connected · \(host)", systemImage: "checkmark.circle")
-            case .disconnected:
-                Label("Disconnected · \(host)", systemImage: "xmark.circle.fill")
-                    .foregroundStyle(.red)
-            }
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-    }
-}
-
 /// Opens a place's terminal from a tile or shortcut: its last session, or a new one.
 /// Back closes the session (the person, 2026-12-14). The More menu (the person, 2026-12-18)
 /// has New Session and Leave Without Closing, which goes back and keeps the session open

@@ -49,7 +49,8 @@ public struct TerminalScreen: View {
                 Text(reason ?? "Disconnected").lineLimit(3)
                 Spacer(minLength: 8)
                 Button("Reconnect") { session.connect() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
             case .connected:
                 EmptyView()
             }
@@ -97,7 +98,7 @@ struct HostKeySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { answer(false) }
+                    Button("Cancel", systemImage: "xmark", role: .cancel) { answer(false) }
                 }
             }
         }

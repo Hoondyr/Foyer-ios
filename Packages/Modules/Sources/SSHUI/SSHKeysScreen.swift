@@ -32,7 +32,7 @@ struct SSHKeysScreen: View {
                 SSHKeyRow(key: key, hosts: hosts(using: key))
                     .contextMenu {
                         Button("Copy Public Key", systemImage: "doc.on.doc") { copy(key.publicKey, "Public key copied") }
-                        Button("Copy Install Command", systemImage: "terminal") {
+                        Button("Copy Install Command", systemImage: "doc.on.doc") {
                             copy(InstallCommand.make(publicKey: key.publicKey), "Install command copied")
                         }
                         Button("Delete", systemImage: "trash", role: .destructive) { pendingDelete = key }
@@ -120,7 +120,7 @@ struct PublicKeySection: View {
                 UIPasteboard.general.string = publicKey
                 feedback.succeed("Public key copied")
             }
-            Button("Copy Install Command", systemImage: "terminal") {
+            Button("Copy Install Command", systemImage: "doc.on.doc") {
                 UIPasteboard.general.string = InstallCommand.make(publicKey: publicKey)
                 feedback.succeed("Install command copied")
             }
@@ -161,7 +161,7 @@ struct GenerateKeySheet: View {
             .feedbackBanner()
             .toolbar {
                 if made == nil {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Generate", action: generate)
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -235,7 +235,7 @@ struct ImportKeySheet: View {
             .feedbackBanner()
             .toolbar {
                 if added == nil {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Import", action: add)
                             .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || pem.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
