@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-servers-design.md`: "Additions" (Processes, Updates, Power) and "S6b design, 2026-12-18".
 
-**Status:** planned 2026-12-18 after the person approved the design ("Looks good"). Branch `feat/servers-s6`, after S6a's merge into main.
+**Status:** built 2026-12-18; the review's fixes are recorded in the spec ("S6b decisions while building"): commands are root-aware (`Power.command(asRoot:)`, `SystemUpdates.upgradeCommand(_:asRoot:)`, `reboot`/`poweroff`), CPU comes from `/proc` ticks, BusyBox `ps` is read, failed checks set `UpdateCheck.failure`, New Session in a command terminal is a plain shell, and Back there asks first. Originally planned 2026-12-18 after the person approved the design ("Looks good"). Branch `feat/servers-s6`, after S6a's merge into main.
 
 ## Global Constraints
 - No new third-party dependencies (Citadel and SwiftTerm only).
@@ -90,7 +90,7 @@
 - Modify `SharedUI/ServiceModule.swift` (the hook), `SharedUI/ServersScreen.swift` (the injection), `SSHModule.swift`, `BeszelUI/MachineScreen.swift`, the Portainer machine screen (`PortainerTiles.swift`) and `SSHMachineScreen`.
 
 **Interfaces:**
-- `public struct MachineAction: Identifiable { id: String; title: String; systemImage: String; confirmTitle: String; confirmMessage: String; destination: AnyView }`, all destructive.
+- `public struct MachineAction: Identifiable { id: String; title: String; systemImage: String; confirmMessage: String; destination: AnyView }` (the dialog title is "<title>?"), all destructive.
 - `ServiceModule.machineActions(for:instance:context:) -> [MachineAction]` (default `[]`).
 - `@Entry var machineActions: [MachineAction]`, injected by ServersScreen next to `machineTiles`.
 - `MachineActionsMenu` (SharedUI) is a `MoreMenu`, shown only when the list isn't empty. Each item opens a `confirmationDialog` (the button "Reboot" or "Shut Down", with `role: .destructive`), then pushes the destination through `navigationDestination(item:)`. The machine screens add it after their own toolbar item, so Beszel's toolbar reads Open, then More.
@@ -100,7 +100,7 @@
 - **ToolsScreen:** an inline-titled `List` of NavigationLinks: Processes (`cpu`) and System Updates (`arrow.down.circle`).
 - **ProcessesScreen:**
   - A `.searchable` list. Each row shows the command (one line), user and PID, with CPU and memory on the right (`monospacedDigit`).
-  - The toolbar has a Sort `Picker` inside a `Menu` (`arrow.up.arrow.down`): CPU or Memory, saved in `ssh.processes.sort`.
+  - The toolbar has a Sort `Picker` inside a `Menu` (`line.3.horizontal.decrease.circle`, per the UI guide): CPU or Memory, saved in `ssh.processes.sort`.
   - A `.task` loop runs every 3 s through one `SSHCommandClient`, closed when the task is cancelled. `withLiveCPU` uses the time between samples.
   - Long-pressing a row gives Kill (`xmark.circle`) and Force Kill (`bolt.circle`), both destructive and asking first. The result goes through FeedbackCenter: `.done` says "Killed <name>" and `.gone` says "Already ended". `.notPermitted` gives a dialog: "<name> belongs to <user>. Kill it with sudo in a terminal?", which pushes `commandTerminal` with `sudoKillCommand`.
   - It shows a loading state first. Errors use ContentUnavailableView "Couldn't Load Processes" with the message and Try Again.

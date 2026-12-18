@@ -19,10 +19,10 @@ struct SystemUpdatesScreen: View {
             .navigationTitle("System Updates")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if let manager = check?.manager, check?.updates.isEmpty == false {
+                if let manager = check?.manager, check?.failure == nil, check?.updates.isEmpty == false {
                     ToolbarItem(placement: .primaryAction) {
                         Button("Upgrade All", systemImage: "arrow.down.circle") {
-                            terminal = SystemUpdates.upgradeCommand(manager)
+                            terminal = SystemUpdates.upgradeCommand(manager, asRoot: SSHScreens.isRoot(instance))
                         }
                     }
                 }
@@ -41,7 +41,9 @@ struct SystemUpdatesScreen: View {
                 attempt += 1
             }
         } else if let check {
-            if check.manager == nil {
+            if let failure = check.failure {
+                ToolErrorView(title: "Couldn't Check for Updates", message: failure) { attempt += 1 }
+            } else if check.manager == nil {
                 ContentUnavailableView("No Supported Package Manager", systemImage: "shippingbox",
                                        description: Text("Foyer knows apt, dnf and pacman."))
             } else {
@@ -65,9 +67,9 @@ struct SystemUpdatesScreen: View {
                     }
                     Button("Reboot", systemImage: "restart", role: .destructive) { askingReboot = true }
                         .confirmationDialog("Reboot?", isPresented: $askingReboot, titleVisibility: .visible) {
-                            Button("Reboot", role: .destructive) { terminal = Power.reboot.command }
+                            Button("Reboot", role: .destructive) { terminal = Power.reboot.command(asRoot: SSHScreens.isRoot(instance)) }
                         } message: {
-                            Text("Foyer opens a terminal on \(instance.name) to run \(Power.reboot.command). Type your password there.")
+                            Text(SSHScreens.powerMessage(.reboot, instance: instance))
                         }
                 }
             }

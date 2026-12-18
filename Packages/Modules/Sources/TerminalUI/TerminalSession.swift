@@ -53,6 +53,13 @@ public protocol TerminalTransport: Sendable {
     func run(size: TerminalSize, input: AsyncStream<TerminalInput>, events: TerminalEvents) async throws
     /// What to show when `run` failed.
     func message(for error: any Error) -> String
+    /// The same place without a startup command, for New Session in a terminal that was opened
+    /// to run one (a second Reboot must never be typed by accident).
+    func withoutCommand() -> any TerminalTransport
+}
+
+extension TerminalTransport {
+    public func withoutCommand() -> any TerminalTransport { self }
 }
 
 /// One open terminal: its SwiftTerm view (kept, so switching sessions keeps the scrollback),

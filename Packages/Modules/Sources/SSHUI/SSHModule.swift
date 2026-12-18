@@ -67,13 +67,13 @@ public struct SSHModule: ServiceModule {
         [
             MachineAction(
                 id: "ssh.reboot.\(instance.id)", title: "Reboot", systemImage: "restart",
-                confirmMessage: "Foyer opens a terminal on \(instance.name) to run \(Power.reboot.command). Type your password there.",
-                destination: AnyView(SSHScreens.commandTerminal(instance: instance, command: Power.reboot.command))
+                confirmMessage: SSHScreens.powerMessage(.reboot, instance: instance),
+                destination: AnyView(SSHScreens.commandTerminal(instance: instance, command: Power.reboot.command(asRoot: SSHScreens.isRoot(instance))))
             ),
             MachineAction(
                 id: "ssh.shutdown.\(instance.id)", title: "Shut Down", systemImage: "power",
-                confirmMessage: "Foyer opens a terminal on \(instance.name) to run \(Power.shutDown.command). Type your password there.",
-                destination: AnyView(SSHScreens.commandTerminal(instance: instance, command: Power.shutDown.command))
+                confirmMessage: SSHScreens.powerMessage(.shutDown, instance: instance),
+                destination: AnyView(SSHScreens.commandTerminal(instance: instance, command: Power.shutDown.command(asRoot: SSHScreens.isRoot(instance))))
             ),
         ]
     }
@@ -138,6 +138,18 @@ enum SSHScreens {
     @MainActor
     static func terminal(instance: ServiceInstance) -> some View {
         SSHTerminalEntry(instance: instance)
+    }
+
+    /// The host signs in as root, so commands skip `sudo` (Proxmox and minimal Debian have none).
+    static func isRoot(_ instance: ServiceInstance) -> Bool {
+        SSHAddress.parts(of: instance.baseURL)?.username == "root"
+    }
+
+    static func powerMessage(_ power: Power, instance: ServiceInstance) -> String {
+        let command = power.command(asRoot: isRoot(instance))
+        return isRoot(instance)
+            ? "Foyer opens a terminal on \(instance.name) to run \(command)."
+            : "Foyer opens a terminal on \(instance.name) to run \(command). Type your password there."
     }
 
     /// A new terminal that types `command` once connected (`sudo` actions: the password is

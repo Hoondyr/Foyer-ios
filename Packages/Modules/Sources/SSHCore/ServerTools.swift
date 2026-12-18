@@ -4,16 +4,16 @@ import Foundation
 public struct ProcessRow: Hashable, Sendable, Identifiable {
     public let pid: Int
     public let user: String
-    /// Cumulative CPU time; nil when `ps` can't print it (BusyBox).
-    public let cpuSeconds: Double?
-    /// top-style: 100 is one core.
-    public var cpuPercent: Double
-    public let memoryPercent: Double
+    /// Cumulative CPU time from `/proc/<pid>/stat`, in seconds (clock ticks / CLK_TCK).
+    public var cpuSeconds: Double?
+    /// top-style: 100 is one core. nil when the server's `ps` can't say (BusyBox).
+    public var cpuPercent: Double?
+    public let memoryPercent: Double?
     public let residentKB: Int
     public let command: String
     public var id: Int { pid }
 
-    public init(pid: Int, user: String, cpuSeconds: Double?, cpuPercent: Double, memoryPercent: Double, residentKB: Int, command: String) {
+    public init(pid: Int, user: String, cpuSeconds: Double?, cpuPercent: Double?, memoryPercent: Double?, residentKB: Int, command: String) {
         self.pid = pid
         self.user = user
         self.cpuSeconds = cpuSeconds
@@ -39,29 +39,43 @@ public enum KillOutcome: Equatable, Sendable {
 }
 
 public enum Processes {
-    public static let command = "ps -eo pid=,user:32=,times=,pcpu=,pmem=,rss=,args= 2>/dev/null || ps -eo pid=,user=,pcpu=,pmem=,rss=,args="
+    /// procps `ps` (CPU and memory share), else BusyBox's (no CPU or memory columns); lines cut
+    /// to 512 characters. Then each process's CPU ticks from `/proc`, for a top-style CPU.
+    public static let command = "{ ps -eo pid=,user:32=,pcpu=,pmem=,rss=,args= 2>/dev/null || ps -o pid,user,rss,args; } | cut -c1-512; "
+        + "echo \"@@hz $(getconf CLK_TCK 2>/dev/null || echo 100)\"; cat /proc/[0-9]*/stat 2>/dev/null; true"
 
     public enum Sort: String, CaseIterable, Sendable {
         case cpu, memory
     }
 
     public static func parse(_ output: String) -> [ProcessRow] {
-        output.split(whereSeparator: \.isNewline).compactMap { raw in
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            let full = line.split(maxSplits: 6, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
-            if full.count == 7, let pid = Int(full[0]), let seconds = Int(full[2]), let cpu = Double(full[3]),
-               let memory = Double(full[4]), let rss = Int(full[5]) {
-                return ProcessRow(pid: pid, user: full[1], cpuSeconds: Double(seconds), cpuPercent: cpu,
-                                  memoryPercent: memory, residentKB: rss, command: full[6])
-            }
-            let short = line.split(maxSplits: 5, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
-            if short.count == 6, let pid = Int(short[0]), let cpu = Double(short[2]), let memory = Double(short[3]),
-               let rss = Int(short[4]) {
-                return ProcessRow(pid: pid, user: short[1], cpuSeconds: nil, cpuPercent: cpu,
-                                  memoryPercent: memory, residentKB: rss, command: short[5])
-            }
-            return nil
+        [] // RED stub
+    }
+
+    /// `pid user pcpu pmem rss args`.
+    private static func procpsRow(_ line: String) -> ProcessRow? {
+        let f = line.split(maxSplits: 5, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
+        guard f.count == 6, let pid = Int(f[0]), let cpu = Double(f[2]), let memory = Double(f[3]), let rss = Int(f[4]) else { return nil }
+        return ProcessRow(pid: pid, user: f[1], cpuSeconds: nil, cpuPercent: cpu, memoryPercent: memory, residentKB: rss, command: f[5])
+    }
+
+    /// BusyBox `pid user rss args`, rss like `900`, `10m` or `1.2g`; its header line doesn't parse.
+    private static func busyBoxRow(_ line: String) -> ProcessRow? {
+        let f = line.split(maxSplits: 3, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
+        guard f.count == 4, let pid = Int(f[0]), let rss = kilobytes(f[2]) else { return nil }
+        return ProcessRow(pid: pid, user: f[1], cpuSeconds: nil, cpuPercent: nil, memoryPercent: nil, residentKB: rss, command: f[3])
+    }
+
+    private static func kilobytes(_ text: String) -> Int? {
+        let scale: Double
+        var number = text.lowercased()
+        switch number.last {
+        case "k": scale = 1; number.removeLast()
+        case "m": scale = 1024; number.removeLast()
+        case "g": scale = 1024 * 1024; number.removeLast()
+        default: scale = 1
         }
+        return Double(number).map { Int($0 * scale) }
     }
 
     public static func withLiveCPU(previous: [ProcessRow], current: [ProcessRow], elapsed: Double) -> [ProcessRow] {
@@ -77,7 +91,7 @@ public enum Processes {
 
     public static func sorted(_ rows: [ProcessRow], by sort: Sort) -> [ProcessRow] {
         rows.sorted { a, b in
-            let (x, y) = sort == .cpu ? (a.cpuPercent, b.cpuPercent) : (a.memoryPercent, b.memoryPercent)
+            let (x, y) = sort == .cpu ? (a.cpuPercent ?? -1, b.cpuPercent ?? -1) : (a.memoryPercent ?? -1, b.memoryPercent ?? -1)
             return x != y ? x > y : a.pid < b.pid
         }
     }
@@ -92,6 +106,7 @@ public enum Processes {
         "kill -\(signal.rawValue) \(pid) 2>&1; echo \"@@exit $?\""
     }
 
+    /// For the terminal, when a plain kill wasn't permitted.
     public static func sudoKillCommand(pid: Int, signal: KillSignal) -> String {
         "sudo kill -\(signal.rawValue) \(pid)"
     }
@@ -126,77 +141,50 @@ public struct UpdateCheck: Equatable, Sendable {
     public var manager: PackageManager?
     public var updates: [PackageUpdate]
     public var restartRequired: Bool
+    /// The check itself failed (a repository that can't be reached): what it printed.
+    public var failure: String?
 
-    public init(manager: PackageManager? = nil, updates: [PackageUpdate] = [], restartRequired: Bool = false) {
+    public init(manager: PackageManager? = nil, updates: [PackageUpdate] = [], restartRequired: Bool = false, failure: String? = nil) {
         self.manager = manager
         self.updates = updates
         self.restartRequired = restartRequired
+        self.failure = failure
     }
 }
 
 public enum SystemUpdates {
-    /// Detects the package manager and lists pending updates without root. `dnf check-update`
-    /// exits 100 when there are updates; the trailing `true` keeps that from reading as a failure.
+    /// Detects the package manager and lists pending updates without root. `@@status` is the
+    /// list command's exit code: dnf exits 100 when there are updates, checkupdates 2 when there
+    /// are none, and anything else means the check failed. The trailing `true` keeps the script
+    /// itself from failing.
     public static let command = [
         "if command -v apt-get >/dev/null 2>&1; then echo '@@manager apt'; apt list --upgradable 2>/dev/null;",
-        "elif command -v dnf >/dev/null 2>&1; then echo '@@manager dnf'; dnf -q check-update 2>/dev/null;",
+        "elif command -v dnf >/dev/null 2>&1; then echo '@@manager dnf'; dnf -q check-update 2>&1; echo \"@@status $?\";",
         "if command -v needs-restarting >/dev/null 2>&1; then needs-restarting -r >/dev/null 2>&1; [ $? -eq 1 ] && echo '@@reboot'; fi;",
-        "elif command -v pacman >/dev/null 2>&1; then echo '@@manager pacman'; checkupdates 2>/dev/null || pacman -Qu 2>/dev/null;",
+        "elif command -v pacman >/dev/null 2>&1; then echo '@@manager pacman';",
+        "if command -v checkupdates >/dev/null 2>&1; then checkupdates 2>&1; echo \"@@status $?\"; else pacman -Qu 2>/dev/null; fi;",
         "fi; [ -f /var/run/reboot-required ] && echo '@@reboot'; true",
     ].joined(separator: " ")
 
     public static func parse(_ output: String) -> UpdateCheck {
-        var check = UpdateCheck()
-        var obsoleting = false
-        for raw in output.split(whereSeparator: \.isNewline) {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.hasPrefix("@@manager ") {
-                check.manager = PackageManager(rawValue: String(line.dropFirst("@@manager ".count)))
-                continue
-            }
-            if line == "@@reboot" { check.restartRequired = true; continue }
-            let fields = line.split(whereSeparator: \.isWhitespace).map(String.init)
-            switch check.manager {
-            case .apt:
-                guard let slash = fields.first?.firstIndex(of: "/"), fields.count >= 2 else { continue }
-                let name = String(fields[0][..<slash])
-                var current: String?
-                if let range = line.range(of: "[upgradable from: ") {
-                    current = String(line[range.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: "] "))
-                }
-                check.updates.append(PackageUpdate(name: name, current: current, available: fields[1]))
-            case .dnf:
-                if line.hasPrefix("Obsoleting") { obsoleting = true }
-                guard !obsoleting, fields.count >= 3 else { continue }
-                let full = fields[0]
-                let name = full.lastIndex(of: ".").map { String(full[..<$0]) } ?? full
-                check.updates.append(PackageUpdate(name: name, current: nil, available: fields[1]))
-            case .pacman:
-                guard fields.count == 4, fields[2] == "->" else { continue }
-                check.updates.append(PackageUpdate(name: fields[0], current: fields[1], available: fields[3]))
-            case nil:
-                continue
-            }
-        }
-        return check
+        UpdateCheck() // RED stub
     }
 
-    public static func upgradeCommand(_ manager: PackageManager) -> String {
-        switch manager {
-        case .apt: "sudo apt-get update && sudo apt-get upgrade"
-        case .dnf: "sudo dnf upgrade"
-        case .pacman: "sudo pacman -Syu"
-        }
+    /// `command` with `sudo` in front, unless the login is root (Proxmox, minimal Debian).
+    public static func elevated(_ command: String, asRoot: Bool) -> String {
+        command // RED stub
+    }
+
+    public static func upgradeCommand(_ manager: PackageManager, asRoot: Bool) -> String {
+        "" // RED stub
     }
 }
 
 public enum Power: Sendable {
     case reboot, shutDown
 
-    public var command: String {
-        switch self {
-        case .reboot: "sudo systemctl reboot"
-        case .shutDown: "sudo systemctl poweroff"
-        }
+    /// `reboot` and `poweroff` work on systemd and on OpenRC (Alpine).
+    public func command(asRoot: Bool) -> String {
+        "" // RED stub
     }
 }

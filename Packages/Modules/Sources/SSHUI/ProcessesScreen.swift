@@ -10,6 +10,7 @@ struct ProcessesScreen: View {
     let instance: ServiceInstance
     @Environment(AppEnvironment.self) private var environment
     @Environment(FeedbackCenter.self) private var feedback
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("ssh.processes.sort") private var sort: Processes.Sort = .cpu
     @State private var rows: [ProcessRow]?
     @State private var error: String?
@@ -19,6 +20,11 @@ struct ProcessesScreen: View {
     @State private var killing: Kill?
     @State private var sudoKilling: Kill?
     @State private var terminal: String?
+
+    struct WatchKey: Hashable {
+        let attempt: Int
+        let active: Bool
+    }
 
     /// A kill waiting for its answer. One per row, so the dialog hangs on that row.
     struct Kill: Identifiable {
@@ -42,7 +48,12 @@ struct ProcessesScreen: View {
                     }
                 }
             }
-            .task(id: attempt) { await watch() }
+            // Only while the app is active: the connection closes in the background and opens
+            // again on return.
+            .task(id: WatchKey(attempt: attempt, active: scenePhase == .active)) {
+                guard scenePhase == .active else { return }
+                await watch()
+            }
             .navigationDestination(item: $terminal) { command in
                 SSHScreens.commandTerminal(instance: instance, command: command)
             }
@@ -56,7 +67,11 @@ struct ProcessesScreen: View {
             }
         } else if let rows {
             let shown = Processes.sorted(Processes.filtered(rows, search: search), by: sort)
-            if shown.isEmpty {
+            if rows.isEmpty {
+                ToolErrorView(title: "Couldn't Load Processes", message: "The server's ps printed nothing Foyer could read.") {
+                    attempt += 1
+                }
+            } else if shown.isEmpty {
                 ContentUnavailableView.search(text: search)
             } else {
                 List(shown) { row in
@@ -94,12 +109,15 @@ struct ProcessesScreen: View {
     }
 
     /// Reads the list every 3 seconds until the screen goes away, then closes the connection.
+    /// A failed read reconnects once before showing the error. While a kill is being asked
+    /// about, the list holds still so the dialog's row doesn't move.
     private func watch() async {
         let client = SSHCommandClient(instance: instance, address: environment.sshAddress(for: instance))
         self.client = client
         let clock = ContinuousClock()
         var previous: [ProcessRow] = []
         var last = clock.now
+        var failures = 0
         while !Task.isCancelled {
             do {
                 let output = try await client.run(Processes.command)
@@ -107,15 +125,21 @@ struct ProcessesScreen: View {
                 let parsed = Processes.parse(output)
                 let elapsed = now - last
                 let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
-                rows = previous.isEmpty ? parsed : Processes.withLiveCPU(previous: previous, current: parsed, elapsed: seconds)
+                if killing == nil, sudoKilling == nil {
+                    rows = previous.isEmpty ? parsed : Processes.withLiveCPU(previous: previous, current: parsed, elapsed: seconds)
+                }
                 previous = parsed
                 last = now
+                failures = 0
             } catch {
-                if !Task.isCancelled {
+                failures += 1
+                if Task.isCancelled { break }
+                if failures > 1 {
                     self.error = SSHCommandClient.message(for: error, instance: instance)
                     rows = nil
+                    break
                 }
-                break
+                continue
             }
             try? await Task.sleep(for: .seconds(3))
         }
@@ -126,7 +150,7 @@ struct ProcessesScreen: View {
         guard let client else { return }
         let name = pending.row.name
         do {
-            let output = try await client.run(Processes.killCommand(pid: pending.row.pid, signal: pending.signal))
+            let output = try await client.run(Processes.killCommand(pid: pending.row.pid, signal: pending.signal), dropOnError: false)
             switch Processes.killOutcome(output) {
             case .done: feedback.succeed("Killed \(name)")
             case .gone: feedback.succeed("\(name) had already ended")
@@ -155,13 +179,18 @@ private struct ProcessRowView: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text("CPU \(row.cpuPercent, format: .number.precision(.fractionLength(1)))%")
-                Text("RAM \(row.memoryPercent, format: .number.precision(.fractionLength(1)))%")
+                Text("CPU \(Self.percent(row.cpuPercent))")
+                Text("RAM \(Self.percent(row.memoryPercent))")
                     .foregroundStyle(.secondary)
             }
             .font(.caption)
             .monospacedDigit()
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// "12.5%", or a dash when the server's ps can't say (BusyBox).
+    static func percent(_ value: Double?) -> String {
+        value.map { $0.formatted(.number.precision(.fractionLength(1))) + "%" } ?? "–"
     }
 }

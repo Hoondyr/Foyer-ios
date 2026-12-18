@@ -79,6 +79,7 @@ public struct TerminalLauncher: View {
     /// Always a new session (a temporary terminal that runs a command), never the last one.
     let fresh: Bool
     @State private var session: TerminalSession?
+    @State private var askingToClose = false
     @Environment(\.dismiss) private var dismiss
     private var sessions: TerminalSessions { .shared }
 
@@ -107,10 +108,25 @@ public struct TerminalLauncher: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Back", systemImage: "chevron.backward") {
+                    // A terminal running a command (Upgrade All) asks first, so Back doesn't stop
+                    // it halfway (the person, 2026-12-18).
+                    if fresh, let session, session.isConnected {
+                        askingToClose = true
+                        return
+                    }
                     if let session { sessions.close(session) }
                     dismiss()
                 }
                 .accessibilityHint("Closes the session")
+                .confirmationDialog("Close This Terminal?", isPresented: $askingToClose, titleVisibility: .visible) {
+                    Button("Close Terminal", role: .destructive) {
+                        if let session { sessions.close(session) }
+                        dismiss()
+                    }
+                    Button("Leave Without Closing") { dismiss() }
+                } message: {
+                    Text("Closing stops whatever is still running in it.")
+                }
             }
             if let session {
                 ToolbarItem(placement: .topBarTrailing) { more(current: session) }
@@ -122,6 +138,8 @@ public struct TerminalLauncher: View {
                 return
             }
             try? await Task.sleep(for: .milliseconds(350))
+            // Back during the wait: open nothing (a command terminal would still run its command).
+            guard !Task.isCancelled else { return }
             show(fresh ? sessions.open(transport, shown: true) : sessions.reopen(transport, shown: true))
         }
         .onDisappear {
@@ -152,7 +170,7 @@ public struct TerminalLauncher: View {
                     }
                 }
             }
-            Button("New Session", systemImage: "plus") { show(sessions.open(transport, shown: true)) }
+            Button("New Session", systemImage: "plus") { show(sessions.open(transport.withoutCommand(), shown: true)) }
             Picker(selection: Binding(get: { current.fontSize }, set: { current.setFontSize($0) })) {
                 ForEach(Self.textSizes, id: \.self) { size in
                     Text("\(Int(size)) pt").tag(size)

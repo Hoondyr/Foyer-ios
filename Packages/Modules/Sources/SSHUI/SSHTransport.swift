@@ -21,6 +21,10 @@ struct SSHTransport: TerminalTransport {
     let commandSent = Flag()
 
     var key: String { Self.key(for: instance) }
+
+    func withoutCommand() -> any TerminalTransport {
+        SSHTransport(instance: instance, address: address)
+    }
     static func key(for instance: ServiceInstance) -> String { "ssh.\(instance.id.uuidString)" }
     var title: String { instance.name }
     var host: String { SSHAddress.parts(of: instance.baseURL)?.host ?? instance.name }

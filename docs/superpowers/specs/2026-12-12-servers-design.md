@@ -312,6 +312,15 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - The terminal's More (…) menu opens (attaches to) and closes (kills) tmux sessions.
 - Leaving a tmux terminal never kills the tmux session (Back detaches); only the explicit close in the menu kills it.
 
+### S6b decisions while building, 2026-12-18
+- **Terminals that run a command** (Reboot, Shut Down, Upgrade All, Kill With Sudo) are new sessions that type the command once. A reconnect never types it again, and **New Session** from their More menu opens a plain shell, so a reboot can't happen twice by accident.
+- **Back in a command terminal asks first while it's connected** ("Close Terminal" or "Leave Without Closing"), so an upgrade isn't stopped halfway. Plain terminals still close on Back. *(Recommended to the person 2026-12-18; their answer is pending.)*
+- **Root logins skip `sudo`** (Proxmox and minimal Debian have none). Power uses `reboot` and `poweroff`, which work on systemd and OpenRC.
+- **Processes CPU is top-style from `/proc/<pid>/stat` ticks** (`ps`'s own CPU column is a lifetime average and its `times` column is whole seconds, which gives 0/33/67/100% steps). The first reading shows `ps`'s value. The list holds still while a Kill question is open, reads only while the app is active, and reconnects once before showing an error.
+- **BusyBox hosts** (no CPU or memory columns in `ps`) still list processes, with a dash for CPU and RAM.
+- **A failed update check is an error, not "Up to Date"**: dnf's exit 100 and checkupdates' exit 2 are fine, anything else shows what the check printed.
+- Package checks get 90 seconds (dnf refreshes metadata); every other tool command gets 8.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.
