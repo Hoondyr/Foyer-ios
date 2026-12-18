@@ -163,6 +163,15 @@ private func freshDefaults() -> UserDefaults {
         #expect(list.count(forKey: "ssh.2") == 1)
         #expect(list.count(forKey: "ssh.3") == 0)
     }
+
+    @Test func idsForOnePlace() {
+        let list = SessionList()
+        let a = list.open(title: "nas", host: "nas.local", key: "ssh.1")
+        list.open(title: "pi", host: "pi.local", key: "ssh.2")
+        let c = list.open(title: "nas", host: "nas.local", key: "ssh.1")
+        #expect(list.ids(forKey: "ssh.1") == [a, c])
+        #expect(list.ids(forKey: "ssh.3").isEmpty)
+    }
 }
 
 @Suite struct OpenSSHKeyFormatTests {

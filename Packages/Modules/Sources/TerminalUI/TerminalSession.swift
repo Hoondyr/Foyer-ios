@@ -287,6 +287,12 @@ public final class TerminalSessions {
     /// Sessions open for one place, for its Terminal tile.
     public func count(forKey key: String) -> Int { list.count(forKey: key) }
 
+    /// Closes every session open for one place (Close Sessions on its Terminal tile).
+    public func closeAll(forKey key: String) {
+        let ids = list.ids(forKey: key)
+        for session in sessions where ids.contains(session.id) { close(session) }
+    }
+
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
     @ObservationIgnored private var liveBeforeBackground: [UUID] = []
 

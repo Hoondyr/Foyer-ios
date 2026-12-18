@@ -27,6 +27,7 @@ public struct MachineTileGrid: View {
                         NavigationLink { tile.destination } label: { MachineTileView(tile: tile) }
                             .buttonStyle(.plain)
                             .contextMenu {
+                                if let menu = tile.menu { menu }
                                 Button("Hide \(tile.title)", systemImage: "eye.slash") {
                                     store.update { $0.hide(tile.key) }
                                 }

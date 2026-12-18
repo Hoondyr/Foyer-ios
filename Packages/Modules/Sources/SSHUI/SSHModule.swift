@@ -54,7 +54,8 @@ public struct SSHModule: ServiceModule {
             id: "ssh.terminal.\(instance.id)", key: "terminal", title: "Terminal", systemImage: "terminal",
             badge: machine.status == .up ? nil : "Can't reach", troubled: machine.status == .down,
             order: .terminal, destination: AnyView(SSHScreens.terminal(instance: instance)),
-            accessory: AnyView(SessionCountBadge(key: SSHTransport.key(for: instance)))
+            accessory: AnyView(SessionCountBadge(key: SSHTransport.key(for: instance))),
+            menu: AnyView(SessionMenuItems(key: SSHTransport.key(for: instance)))
         )]
     }
 

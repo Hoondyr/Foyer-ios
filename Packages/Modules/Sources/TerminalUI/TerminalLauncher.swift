@@ -24,6 +24,25 @@ public struct TerminalLifecycle: View {
     }
 }
 
+/// Close Sessions for a Terminal tile's long-press menu; nothing when none are open.
+/// No extra question: the person asked for a quick way, and the long press is the deliberate step.
+public struct SessionMenuItems: View {
+    let key: String
+
+    public init(key: String) {
+        self.key = key
+    }
+
+    public var body: some View {
+        let count = TerminalSessions.shared.count(forKey: key)
+        if count > 0 {
+            Button(count == 1 ? "Close Session" : "Close \(count) Sessions", systemImage: "xmark.circle", role: .destructive) {
+                TerminalSessions.shared.closeAll(forKey: key)
+            }
+        }
+    }
+}
+
 /// The red count of open sessions on a Terminal tile; nothing when there are none.
 public struct SessionCountBadge: View {
     let key: String
@@ -68,12 +87,13 @@ struct SessionStateLabel: View {
     }
 }
 
-/// Opens a place's terminal from a tile or shortcut: its last session, or a new one. The
-/// Sessions menu switches between the place's sessions, opens another or closes this one.
+/// Opens a place's terminal from a tile or shortcut: its last session, or a new one.
+/// Back closes the session (the person, 2026-12-14); holding Back offers Keep Running, which
+/// leaves it open for the Terminal tile's count. With one session the toolbar has a New Session
+/// button; with more, a Sessions menu to switch between them.
 public struct TerminalLauncher: View {
     let transport: any TerminalTransport
     @State private var session: TerminalSession?
-    @State private var confirmClose = false
     @Environment(\.dismiss) private var dismiss
     private var sessions: TerminalSessions { .shared }
 
@@ -87,8 +107,10 @@ public struct TerminalLauncher: View {
         Group {
             if let session {
                 TerminalScreen(session: session)
+                    .navigationBarBackButtonHidden(true)
                     .toolbar {
-                        ToolbarItem(placement: .secondaryAction) { menu(current: session) }
+                        ToolbarItem(placement: .topBarLeading) { back(current: session) }
+                        ToolbarItem(placement: .topBarTrailing) { more(current: session) }
                     }
             } else {
                 ProgressView()
@@ -101,10 +123,23 @@ public struct TerminalLauncher: View {
         }
     }
 
-    private func menu(current: TerminalSession) -> some View {
-        Menu("Sessions", systemImage: "rectangle.stack") {
-            let mine = mine
-            if mine.count > 1 {
+    /// Tap: close this session and go back. Hold: go back and keep it running.
+    private func back(current: TerminalSession) -> some View {
+        Menu {
+            Button("Keep Running", systemImage: "pin") { dismiss() }
+        } label: {
+            Label("Back", systemImage: "chevron.backward")
+        } primaryAction: {
+            sessions.close(current)
+            dismiss()
+        }
+        .accessibilityHint("Closes the session. Hold to keep it running.")
+    }
+
+    @ViewBuilder private func more(current: TerminalSession) -> some View {
+        let mine = mine
+        if mine.count > 1 {
+            Menu("Sessions", systemImage: "rectangle.stack") {
                 Section("Sessions") {
                     ForEach(Array(mine.enumerated()), id: \.element.id) { index, other in
                         Button {
@@ -118,21 +153,10 @@ public struct TerminalLauncher: View {
                         }
                     }
                 }
+                Button("New Session", systemImage: "plus") { session = sessions.open(transport) }
             }
-            Button("New Session", systemImage: "plus") { session = sessions.open(transport) }
-            Button("Close Session", systemImage: "xmark.circle", role: .destructive) { confirmClose = true }
-        }
-        .confirmationDialog("Close this session?", isPresented: $confirmClose, titleVisibility: .visible) {
-            Button("Close Session", role: .destructive) { close(current) }
-        }
-    }
-
-    private func close(_ current: TerminalSession) {
-        sessions.close(current)
-        if let next = mine.last {
-            session = next
         } else {
-            dismiss()
+            Button("New Session", systemImage: "plus") { session = sessions.open(transport) }
         }
     }
 }

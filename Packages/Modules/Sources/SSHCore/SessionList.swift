@@ -68,4 +68,8 @@ public final class SessionList {
             return true
         }.map(\.id)
     }
+
+    public func ids(forKey key: String) -> [UUID] {
+        [] // RED stub
+    }
 }
