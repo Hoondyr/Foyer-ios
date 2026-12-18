@@ -162,13 +162,13 @@ public enum CrontabLine: Hashable, Sendable {
         let fields = line.split(maxSplits: 5, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
         if line.hasPrefix("@") {
             let parts = line.split(maxSplits: 1, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
-            if parts.count == 2, CronSchedule(parts[0]) != nil { return .job(schedule: parts[0], command: parts[1], raw: raw) }
+            if parts.count == 2, CronSchedule(parts[0]) != nil { return .job(schedule: parts[0], command: parts[1].trimmingCharacters(in: .whitespaces), raw: raw) }
             return .other(raw)
         }
         guard fields.count == 6 else { return .other(raw) }
         let schedule = fields[0..<5].joined(separator: " ")
         guard CronSchedule(schedule) != nil else { return .other(raw) }
-        return .job(schedule: schedule, command: fields[5], raw: raw)
+        return .job(schedule: schedule, command: fields[5].trimmingCharacters(in: .whitespaces), raw: raw)
     }
 }
 
@@ -264,13 +264,13 @@ public enum CronCommands {
             if line.hasPrefix("@") {
                 let parts = line.split(maxSplits: 2, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
                 if parts.count == 3, let schedule = CronSchedule(parts[0]) {
-                    jobs.append(SystemCronJob(file: file, schedule: schedule, user: parts[1], command: parts[2], id: id))
+                    jobs.append(SystemCronJob(file: file, schedule: schedule, user: parts[1], command: parts[2].trimmingCharacters(in: .whitespaces), id: id))
                 }
                 continue
             }
             let parts = line.split(maxSplits: 6, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
             guard parts.count == 7, let schedule = CronSchedule(parts[0..<5].joined(separator: " ")) else { continue }
-            jobs.append(SystemCronJob(file: file, schedule: schedule, user: parts[5], command: parts[6], id: id))
+            jobs.append(SystemCronJob(file: file, schedule: schedule, user: parts[5], command: parts[6].trimmingCharacters(in: .whitespaces), id: id))
         }
         return jobs
     }

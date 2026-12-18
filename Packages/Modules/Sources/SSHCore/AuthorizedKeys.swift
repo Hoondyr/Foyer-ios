@@ -51,12 +51,14 @@ public enum AuthorizedKeys {
         return fields[index + 1]
     }
 
-    /// Every line without that key; written back with `cat >` so the file keeps its permissions.
-    /// Only when grep ran (exit 0 or 1): a grep error must never empty the file. Ends with
-    /// `@@exit <status>`.
+    /// Every line without that key, via a fresh `mktemp` file; written back with `cat >` so the
+    /// file keeps its permissions. Only when grep ran (exit 0 or 1) and the result isn't empty:
+    /// a grep error or a temp file that couldn't be made must never empty the file (the sign-in
+    /// key always stays, so a right result is never empty). Ends with `@@exit <status>`.
     public static func removeCommand(blob: String) -> String {
-        "grep -vF -- \(InstallCommand.quoted(blob)) ~/.ssh/authorized_keys > ~/.ssh/.authorized_keys.foyer; "
-            + "[ $? -le 1 ] && cat ~/.ssh/.authorized_keys.foyer > ~/.ssh/authorized_keys; status=$?; "
-            + "rm -f ~/.ssh/.authorized_keys.foyer; echo \"@@exit $status\""
+        "T=$(mktemp ~/.ssh/.authorized_keys.XXXXXX) || T=; s=1; if [ -n \"$T\" ]; then "
+            + "grep -vF -- \(InstallCommand.quoted(blob)) ~/.ssh/authorized_keys > \"$T\"; s=$?; "
+            + "if [ $s -le 1 ] && [ -s \"$T\" ]; then cat \"$T\" > ~/.ssh/authorized_keys; s=$?; else s=1; fi; "
+            + "rm -f \"$T\"; fi; echo \"@@exit $s\""
     }
 }
