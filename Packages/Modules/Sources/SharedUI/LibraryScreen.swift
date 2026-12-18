@@ -114,6 +114,26 @@ public struct LibrarySwitchRow: View {
     }
 }
 
+/// Closes a screen pushed from a Library list's toolbar (Missing, Missing Subtitles) when the
+/// Library tab is tapped again. Clearing the root's path alone left these screens open, though
+/// it closed a series opened from them.
+private struct PopsOnLibraryReselect: ViewModifier {
+    @Environment(\.libraryPopToRoot) private var popToRoot
+    @Environment(\.isLibrarySectionActive) private var isActive
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content.onChange(of: popToRoot) { if isActive { dismiss() } }
+    }
+}
+
+extension View {
+    /// See `PopsOnLibraryReselect`: put it on a screen a Library list pushes from its toolbar.
+    public func popsOnLibraryReselect() -> some View {
+        modifier(PopsOnLibraryReselect())
+    }
+}
+
 extension View {
     /// A control at the top of a plain list: no separator or background, with page margins.
     public func listHeaderRow() -> some View {
