@@ -62,21 +62,8 @@ public struct MachineFooter {
     }
 }
 
-/// A web page for the machine, such as its page in Portainer, for the machine screen's web menu.
-public struct MachineWebPage: Hashable, Sendable {
-    public let title: String
-    public let url: URL
-
-    public init(title: String, url: URL) {
-        self.title = title
-        self.url = url
-    }
-}
-
 extension EnvironmentValues {
     @Entry public var machineFooter: MachineFooter?
-    /// Pages for the machine in the other services joined to it, in the order they're offered.
-    @Entry public var machineWebPages: [MachineWebPage] = []
 }
 
 /// The tile layout for every machine screen, saved in UserDefaults.

@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-servers-design.md`: "Additions" (Processes, Updates, Power) and "S6b design, 2026-12-18".
 
-**Status:** built 2026-12-18, test build sent from run 50387056055, waiting on the person; the review's fixes are recorded in the spec ("S6b decisions while building"): commands are root-aware (`Power.command(asRoot:)`, `SystemUpdates.upgradeCommand(_:asRoot:)`, `reboot`/`poweroff`), CPU comes from `/proc` ticks, BusyBox `ps` is read, failed checks set `UpdateCheck.failure`, New Session in a command terminal is a plain shell, and Back there asks first. Originally planned 2026-12-18 after the person approved the design ("Looks good"). Branch `feat/servers-s6`, after S6a's merge into main.
+**Status:** built 2026-12-18, test build sent from run 50387056055, approved by the person ("Looks great and works nice") and merged into main 2026-12-18; the review's fixes are recorded in the spec ("S6b decisions while building"): commands are root-aware (`Power.command(asRoot:)`, `SystemUpdates.upgradeCommand(_:asRoot:)`, `reboot`/`poweroff`), CPU comes from `/proc` ticks, BusyBox `ps` is read, failed checks set `UpdateCheck.failure`, New Session in a command terminal is a plain shell, and Back there asks first. Originally planned 2026-12-18 after the person approved the design ("Looks good"). Branch `feat/servers-s6`, after S6a's merge into main.
 
 ## Global Constraints
 - No new third-party dependencies (Citadel and SwiftTerm only).

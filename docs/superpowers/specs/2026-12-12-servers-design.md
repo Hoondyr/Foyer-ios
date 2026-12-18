@@ -320,6 +320,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **BusyBox hosts** (no CPU or memory columns in `ps`) still list processes, with a dash for CPU and RAM.
 - **A failed update check is an error, not "Up to Date"**: dnf's exit 100 and checkupdates' exit 2 are fine, anything else shows what the check printed.
 - Package checks get 90 seconds (dnf refreshes metadata); every other tool command gets 8.
+- **S6b approved, 2026-12-18** (the person: "Looks great and works nice") and merged into main. **No web link button on the machine screen** (the person: "can we remove the web link and leave only the 3 dot menu, we can get to portainer and beszel from settings"): the top bar keeps only More (…). Shipped with S6c ("U can just include that with the next stage").
 
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
