@@ -33,7 +33,8 @@ actor SSHCommandClient {
     }
 
     func close() async {
-        let old = client
+        // The actor stops holding it here, so handing it to close() is safe.
+        nonisolated(unsafe) let old = client
         client = nil
         try? await old?.close()
     }
