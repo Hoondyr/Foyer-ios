@@ -16,7 +16,7 @@
 - Mode names stay "Hardlink/Copy Files" and "Move Files" in the menu; the short names in the subtitle are "Hardlink/Copy" and "Move".
 - Hardlink/Copy stays chosen at first. Nothing starts selected.
 - The problem confirmation stays anchored on the Import button.
-- The folder sheet's buttons don't change (the person didn't ask for it).
+- The folder sheet gets the same treatment (the person asked after approving): X on the left, an "Import" menu top right with Interactive Import (`tray.and.arrow.down`) and Import Automatically (`wand.and.sparkles`, still confirmed first), disabled while the path is empty.
 
 ## Review Focus
 
@@ -56,7 +56,14 @@
 - [x] `ImportFileCard`: no chevron; `VStack(spacing: 2)`; file name `.subheadline.weight(.semibold)` with `lineLimit(2)`, `.truncationMode(.middle)`; checkbox `.title3` in a 44-point tap area; no extra vertical padding.
 - [x] Commit.
 
-### Task 3: Guide, check, build
+### Task 3: Folder sheet
+
+**Files:** Modify `Packages/Modules/Sources/LibraryManagerUI/ImportFolderSheet.swift`
+
+- [x] Replace Done and the bottom buttons with `SheetCancelButton` and the Import menu; the automatic-import confirmation hangs on the menu.
+- [x] Commit.
+
+### Task 4: Guide, check, build
 
 - [x] `docs/ui/guidelines.md`: section 2 gets an "Action sheet" row (X leading; More and the action's verb trailing, Manual Import); section 3's floating-buttons row drops Import.
 - [x] `python3 scripts/ui_check.py` with no errors.
