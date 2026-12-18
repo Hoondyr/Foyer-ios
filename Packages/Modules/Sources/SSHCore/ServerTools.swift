@@ -46,23 +46,50 @@ public enum Processes {
     }
 
     public static func parse(_ output: String) -> [ProcessRow] {
-        [] // RED stub
+        output.split(whereSeparator: \.isNewline).compactMap { raw in
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            let full = line.split(maxSplits: 6, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
+            if full.count == 7, let pid = Int(full[0]), let seconds = Int(full[2]), let cpu = Double(full[3]),
+               let memory = Double(full[4]), let rss = Int(full[5]) {
+                return ProcessRow(pid: pid, user: full[1], cpuSeconds: Double(seconds), cpuPercent: cpu,
+                                  memoryPercent: memory, residentKB: rss, command: full[6])
+            }
+            let short = line.split(maxSplits: 5, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
+            if short.count == 6, let pid = Int(short[0]), let cpu = Double(short[2]), let memory = Double(short[3]),
+               let rss = Int(short[4]) {
+                return ProcessRow(pid: pid, user: short[1], cpuSeconds: nil, cpuPercent: cpu,
+                                  memoryPercent: memory, residentKB: rss, command: short[5])
+            }
+            return nil
+        }
     }
 
     public static func withLiveCPU(previous: [ProcessRow], current: [ProcessRow], elapsed: Double) -> [ProcessRow] {
-        current // RED stub
+        guard elapsed > 0 else { return current }
+        let before = Dictionary(previous.map { ($0.pid, $0) }, uniquingKeysWith: { first, _ in first })
+        return current.map { row in
+            guard let now = row.cpuSeconds, let then = before[row.pid]?.cpuSeconds else { return row }
+            var copy = row
+            copy.cpuPercent = max(0, 100 * (now - then) / elapsed)
+            return copy
+        }
     }
 
     public static func sorted(_ rows: [ProcessRow], by sort: Sort) -> [ProcessRow] {
-        rows // RED stub
+        rows.sorted { a, b in
+            let (x, y) = sort == .cpu ? (a.cpuPercent, b.cpuPercent) : (a.memoryPercent, b.memoryPercent)
+            return x != y ? x > y : a.pid < b.pid
+        }
     }
 
     public static func filtered(_ rows: [ProcessRow], search: String) -> [ProcessRow] {
-        rows // RED stub
+        let text = search.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return rows }
+        return rows.filter { $0.command.localizedCaseInsensitiveContains(text) || $0.user.localizedCaseInsensitiveContains(text) }
     }
 
     public static func killCommand(pid: Int, signal: KillSignal) -> String {
-        "" // RED stub
+        "kill -\(signal.rawValue) \(pid) 2>&1; echo \"@@exit $?\""
     }
 
     public static func sudoKillCommand(pid: Int, signal: KillSignal) -> String {
@@ -70,7 +97,11 @@ public enum Processes {
     }
 
     public static func killOutcome(_ output: String) -> KillOutcome {
-        .failed("") // RED stub
+        let lines = output.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        if lines.contains("@@exit 0") { return .done }
+        if output.contains("Operation not permitted") { return .notPermitted }
+        if output.contains("No such process") { return .gone }
+        return .failed(lines.first { !$0.hasPrefix("@@exit") } ?? "")
     }
 }
 
@@ -115,11 +146,47 @@ public enum SystemUpdates {
     ].joined(separator: " ")
 
     public static func parse(_ output: String) -> UpdateCheck {
-        UpdateCheck() // RED stub
+        var check = UpdateCheck()
+        var obsoleting = false
+        for raw in output.split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("@@manager ") {
+                check.manager = PackageManager(rawValue: String(line.dropFirst("@@manager ".count)))
+                continue
+            }
+            if line == "@@reboot" { check.restartRequired = true; continue }
+            let fields = line.split(whereSeparator: \.isWhitespace).map(String.init)
+            switch check.manager {
+            case .apt:
+                guard let slash = fields.first?.firstIndex(of: "/"), fields.count >= 2 else { continue }
+                let name = String(fields[0][..<slash])
+                var current: String?
+                if let range = line.range(of: "[upgradable from: ") {
+                    current = String(line[range.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: "] "))
+                }
+                check.updates.append(PackageUpdate(name: name, current: current, available: fields[1]))
+            case .dnf:
+                if line.hasPrefix("Obsoleting") { obsoleting = true }
+                guard !obsoleting, fields.count >= 3 else { continue }
+                let full = fields[0]
+                let name = full.lastIndex(of: ".").map { String(full[..<$0]) } ?? full
+                check.updates.append(PackageUpdate(name: name, current: nil, available: fields[1]))
+            case .pacman:
+                guard fields.count == 4, fields[2] == "->" else { continue }
+                check.updates.append(PackageUpdate(name: fields[0], current: fields[1], available: fields[3]))
+            case nil:
+                continue
+            }
+        }
+        return check
     }
 
     public static func upgradeCommand(_ manager: PackageManager) -> String {
-        "" // RED stub
+        switch manager {
+        case .apt: "sudo apt-get update && sudo apt-get upgrade"
+        case .dnf: "sudo dnf upgrade"
+        case .pacman: "sudo pacman -Syu"
+        }
     }
 }
 
@@ -127,6 +194,9 @@ public enum Power: Sendable {
     case reboot, shutDown
 
     public var command: String {
-        "" // RED stub
+        switch self {
+        case .reboot: "sudo systemctl reboot"
+        case .shutDown: "sudo systemctl poweroff"
+        }
     }
 }
