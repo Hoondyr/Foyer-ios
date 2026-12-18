@@ -27,11 +27,15 @@ public struct MachineTileGrid: View {
                         NavigationLink { tile.destination } label: { MachineTileView(tile: tile) }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                if let menu = tile.menu { menu }
                                 Button("Hide \(tile.title)", systemImage: "eye.slash") {
                                     store.update { $0.hide(tile.key) }
                                 }
                                 Button("Edit Tiles", systemImage: "square.grid.2x2") { editing = true }
+                                // A tile's own items, such as Close Session, are destructive: last, after a divider.
+                                if let menu = tile.menu {
+                                    Divider()
+                                    menu
+                                }
                             }
                     }
                 }

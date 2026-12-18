@@ -26,7 +26,7 @@ public struct MachineTile: Identifiable {
     public let destination: AnyView
     /// Drawn in the tile's top corner, such as the Terminal tile's red count of open sessions.
     public let accessory: AnyView?
-    /// Extra items at the top of the tile's long-press menu, such as Close Sessions.
+    /// Extra items at the end of the tile's long-press menu, such as Close Session (destructive, so last).
     public let menu: AnyView?
 
     public init(id: String, key: String? = nil, title: String, systemImage: String, badge: String? = nil, troubled: Bool = false,

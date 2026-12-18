@@ -152,7 +152,7 @@ struct GenerateKeySheet: View {
                         Text("An Ed25519 key, kept in the Keychain on this phone.")
                     }
                     if let error {
-                        Label(error, systemImage: "xmark.circle.fill").foregroundStyle(.red)
+                        Label(error, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
                     }
                 }
             }
@@ -226,7 +226,7 @@ struct ImportKeySheet: View {
                         Text("Paste an OpenSSH private key (Ed25519 or RSA), or choose the file, such as id_ed25519.")
                     }
                     if let error {
-                        Label(error, systemImage: "xmark.circle.fill").foregroundStyle(.red)
+                        Label(error, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
                     }
                 }
             }

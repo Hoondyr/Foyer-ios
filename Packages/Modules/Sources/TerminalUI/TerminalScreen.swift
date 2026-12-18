@@ -45,7 +45,7 @@ public struct TerminalScreen: View {
                 ProgressView()
                 Text("Connecting to \(session.host)")
             case let .disconnected(reason):
-                Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+                Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
                 Text(reason ?? "Disconnected").lineLimit(3)
                 Spacer(minLength: 8)
                 Button("Reconnect") { session.connect() }

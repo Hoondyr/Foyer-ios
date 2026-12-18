@@ -55,7 +55,7 @@ public struct SessionCountBadge: View {
         let count = TerminalSessions.shared.count(forKey: key)
         if count > 0 {
             Text("\(count)")
-                .font(.caption2.bold())
+                .font(.caption.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(.white)
                 .frame(minWidth: 20, minHeight: 20)
