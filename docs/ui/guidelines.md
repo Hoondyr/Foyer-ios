@@ -27,6 +27,7 @@ A sheet's top bar has one button on each side at most.
 |---|---|---|
 | Edit or create (changes are lost if you leave) | Cancel | Save / Add / Apply / Deploy (the verb of the change) |
 | Read-only or browse (nothing to lose) | nothing | Done |
+| Action sheet (a list you pick from, then one action runs: Manual Import) | Cancel | More (`ellipsis`) for options and selection, then the action's verb (Import). The verb shows a spinner while it starts, and any "are you sure" hangs on it. *(Approved 2026-12-18: replaces Manual Import's floating bottom buttons.)* |
 | Edit sheet with unsaved changes | Cancel asks first ("Discard Changes" / "Keep Editing") and `.interactiveDismissDisabled()` | as above |
 
 **Look of these buttons** (the person, 2026-12-18): **Cancel is an X icon** in every sheet: `Button("Cancel", systemImage: "xmark", role: .cancel)` in `.cancellationAction`, so VoiceOver still says "Cancel". The confirm button stays a **word** (Save, Add, Apply, Deploy, Generate), because the word says what will happen. Done on read-only sheets stays the word "Done".
@@ -43,7 +44,7 @@ Use this table to choose a button's style. If the case isn't listed, use the sys
 | Where | Style | Size | Notes |
 |---|---|---|---|
 | Toolbar | system default | system | icon only (section 1) |
-| Floating bottom buttons (bulk Edit/Delete, Import, folder sheet) | secondary: `.glass`; primary: `.glassProminent`; destructive: `.glassProminent` + `.tint(.red)` *(approved 2026-12-18: replaces `.borderedProminent` on red Delete so all floating buttons are glass)* | `.controlSize(.large)` | no bar or blur behind; `padding(.horizontal)` and `padding(.bottom, 8)`; `HStack(spacing: 12)` side by side, `VStack(spacing: 12)` stacked |
+| Floating bottom buttons (bulk Edit/Delete, folder sheet) | secondary: `.glass`; primary: `.glassProminent`; destructive: `.glassProminent` + `.tint(.red)` *(approved 2026-12-18: replaces `.borderedProminent` on red Delete so all floating buttons are glass)* | `.controlSize(.large)` | no bar or blur behind; `padding(.horizontal)` and `padding(.bottom, 8)`; `HStack(spacing: 12)` side by side, `VStack(spacing: 12)` stacked |
 | Big action inside a sheet's content (Delete N in the delete sheet, Rename) | as floating buttons | `.large`, full width | |
 | Empty or error state action (`ContentUnavailableView` actions) | `.borderedProminent` | regular | one button; "Try Again" |
 | Inline action inside a list row or card (Manual Import on a queue row, a row's Search) | icon + text: `.bordered`, `.controlSize(.small)`; icon only: `.borderless`, `.labelStyle(.iconOnly)`, `.font(.title3)` | small / title3 | never `.large` in a row |
@@ -88,6 +89,7 @@ One symbol per action. Use these, and add new ones here when you add an action.
 | Interactive Search, Manual Search | `list.bullet.rectangle` |
 | Missing, Lists | `exclamationmark.magnifyingglass` |
 | Manual Import | `tray.and.arrow.down` |
+| Hardlink/Copy Files / Move Files (import mode) | `link` / `arrow.right` |
 | Refresh & Scan, Check Again, Reconnect | `arrow.clockwise` |
 | Restart, Redeploy, Recreate, Pull and Redeploy | `arrow.triangle.2.circlepath` |
 | Edit (one item or many) | `pencil` |
@@ -132,7 +134,7 @@ Weights: `.semibold` for emphasis. Don't use `.medium` or `.bold()` except as li
 - **Corner radii:** cards 16, artwork and backdrops 12, posters 6, site icons 14. All `.continuous`.
 - **Status dots:** 8×8 everywhere.
 - **Leading icon column in rows:** `frame(width: 28)`.
-- **Lists:** `.insetGrouped` for settings, forms and detail screens; `.plain` for long lists of media, queue, history and logs.
+- **Lists:** `.insetGrouped` for settings, forms and detail screens; `.plain` for long lists of media, queue, history, logs and Manual Import's files.
 
 ## 9. Colour
 
