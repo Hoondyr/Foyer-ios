@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-servers-design.md` (S6, and "S5 test feedback": live CPU, RAM and temperature over SSH).
 
-**Status:** planned 2026-12-18; the person chose a 3-second refresh ("3 is fine") and S6 in three parts (S6a live numbers; S6b Processes, Power, Updates; S6c Systemd, System Logs, Cron Jobs, Authorized Keys, tmux). Branch `feat/servers-s6` from main after S5's merge. **Built 2026-12-18**: RED→GREEN on CI, one opus review (2 Important fixed test-first: an 8 s limit per read, no retry after a refused login; minors deferred as #118–#122). Test build sent from run 50360265892; waiting on the person's test.
+**Status:** planned 2026-12-18; the person chose a 3-second refresh ("3 is fine") and S6 in three parts (S6a live numbers; S6b Processes, Power, Updates; S6c Systemd, System Logs, Cron Jobs, Authorized Keys, tmux). Branch `feat/servers-s6` from main after S5's merge. **Built 2026-12-18**: RED→GREEN on CI, one opus review (2 Important fixed test-first: an 8 s limit per read, no retry after a refused login; minors deferred as #118–#122). Test build sent from run 50360265892; Approved by the person 2026-12-18 ("Looks great") and merged into main.
 
 ## Global Constraints
 - Refresh every **3 seconds** (the person, 2026-12-18), only while the Servers tab is on screen and the app is active; the connection closes otherwise.

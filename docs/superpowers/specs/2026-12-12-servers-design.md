@@ -299,6 +299,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **S6 in three parts** (the person agreed): S6a live CPU, RAM and temperature over SSH; S6b Processes, Power and package Updates; S6c Systemd, System Logs, Cron Jobs, Authorized Keys and tmux. Each gets its own test build. Plan for S6a: `docs/superpowers/plans/2026-12-18-servers-s6a-live-numbers.md`.
 - **Refresh every 3 seconds** (the person: "3 is fine"), only while the Servers tab is on screen and the app is active. One quiet SSH connection per host; it never asks about a host key (the terminal does that), so an untrusted host simply keeps Beszel's numbers.
 - **When a read fails** (builder ruling, then review, 2026-12-18): the card falls back to Beszel's numbers at once (no 10 s hold). Each read has an 8 s limit, so a dead connection that never errors also falls back instead of freezing the last numbers. A dropped connection is retried every 15 s; a refused login, a missing key or an untrusted host key is **not** retried until the next visit to the Servers tab, so a server's fail2ban never sees a login every 15 s.
+- **S6a approved, 2026-12-18** (the person: "Looks great and yea the pause is fine"). The live numbers also pause while Control Center or a system sheet is over the app (the app is not active); the person is fine with that.
 
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
