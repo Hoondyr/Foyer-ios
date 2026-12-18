@@ -52,21 +52,22 @@ public struct RenameFilesSheet: View {
                         Button("Copy New Path", systemImage: "doc.on.doc") { UIPasteboard.general.string = preview.newPath }
                     }
                 }
-                .safeAreaInset(edge: .bottom) {
-                    Button(model.buttonTitle, systemImage: "pencil") {
-                        rename(model.selectedIDs)
-                        dismiss()
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .disabled(model.selected.isEmpty)
-                    .padding(.bottom, 8)
-                }
+                .navigationSubtitle("\(model.selected.count) of \(previews.count) selected")
             }
             .navigationTitle("Rename Files")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
+                if let previews = model.previews.value, !previews.isEmpty {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Rename") {
+                            rename(model.selectedIDs)
+                            dismiss()
+                        }
+                        .disabled(model.selected.isEmpty)
+                        .accessibilityLabel(model.buttonTitle)
+                    }
+                }
             }
             .task {
                 guard case .idle = model.previews else { return }

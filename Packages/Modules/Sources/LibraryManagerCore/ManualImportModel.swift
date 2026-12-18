@@ -66,6 +66,11 @@ public struct ManualImportModel: Sendable {
 
     public var canImport: Bool { !selection.isEmpty && blockedFiles.isEmpty }
 
+    /// Manual Import's subtitle: "3 of 136 selected · Hardlink/Copy".
+    public var statusLine: String {
+        "\(selection.count) of \(files.count) selected · \(mode.shortTitle)"
+    }
+
     public var importTitle: String {
         switch selection.count {
         case 0: "Import Files"

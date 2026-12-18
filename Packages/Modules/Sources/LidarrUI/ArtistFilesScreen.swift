@@ -42,36 +42,34 @@ struct ArtistFilesScreen: View {
         }
         .refreshable { await model.load() }
         .navigationTitle(title)
+        .navigationSubtitle(model.selection.isSelecting ? "\(model.selection.ids.count) selected" : "")
+        // The slim Edit / Delete bar takes the tab bar's place while selecting, as in Photos.
+        .toolbar(model.selection.isSelecting ? .hidden : .automatic, for: .tabBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if model.selection.isSelecting {
+            if model.selection.isSelecting {
+                ToolbarItem(placement: .primaryAction) {
                     let all = model.allFiles.map(\.id)
                     Button(model.selection.ids.count == all.count ? "Deselect All" : "Select All") {
                         if model.selection.ids.count == all.count { model.selection.ids = [] } else { model.selection.selectAll(all) }
                     }
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Edit \(model.selection.ids.count)", systemImage: "pencil") { editRequest = FileEditRequest(files: selectedFiles) }
+                        .disabled(model.selection.ids.count == 0)
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    BulkDeleteButton(count: model.selection.ids.count) { bulkPrompt = FileDeletePrompt(files: selectedFiles) }
+                        .fileDeleteConfirmation($bulkPrompt) { ids in Task { await delete(ids) } }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button("Done") { withAnimation { model.selection.end() } }
-                } else if !model.allFiles.isEmpty {
+                }
+            } else if !model.allFiles.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
                     Button("Select", systemImage: "checkmark.circle") { withAnimation { model.selection.isSelecting = true } }
                 }
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            // A plain floating button: no bar behind it, so nothing blurs the tab bar.
-            if model.selection.isSelecting {
-                let count = model.selection.ids.count
-                FloatingButtons {
-                    Button("Edit \(count)", systemImage: "pencil") {
-                        editRequest = FileEditRequest(files: selectedFiles)
-                    }
-                    .buttonStyle(.glass)
-                    Button("Delete \(count)", systemImage: "trash", role: .destructive) {
-                        bulkPrompt = FileDeletePrompt(files: selectedFiles)
-                    }
-                    .floatingDestructive()
-                    .fileDeleteConfirmation($bulkPrompt) { ids in Task { await delete(ids) } }
-                }
-                .disabled(count == 0)
             }
         }
         .sheet(item: $editRequest) { request in

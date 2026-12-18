@@ -23,6 +23,16 @@ import TestSupport
         #expect(model.mode == .copy)
     }
 
+    /// The subtitle counts the whole list and names the mode (2026-12-18 layout).
+    @Test func statusLineCountsAndMode() throws {
+        var model = try model()
+        #expect(model.statusLine == "1 of 2 selected · Hardlink/Copy")
+        model.mode = .move
+        #expect(model.statusLine == "1 of 2 selected · Move")
+        model.selectNone()
+        #expect(model.statusLine == "0 of 2 selected · Move")
+    }
+
     @Test func importTitleCounts() throws {
         var model = try model()
         #expect(model.importTitle == "Import 1 File")

@@ -107,6 +107,9 @@ struct SeriesListScreen: View {
             await model.load()
         }
         .navigationTitle("Series")
+        .navigationSubtitle(model.selection.isSelecting ? "\(model.selection.ids.count) selected" : "")
+        // The slim Edit / Delete bar takes the tab bar's place while selecting, as in Photos.
+        .toolbar(model.selection.isSelecting ? .hidden : .automatic, for: .tabBar)
         // The Lists menu uses buttons that push onto the path: a NavigationLink inside a toolbar
         // menu doesn't always push, and navigationDestination(item:) kept rebuilding Missing.
         .navigationDestination(for: ExtraListRoute.self) { route in
@@ -133,11 +136,39 @@ struct SeriesListScreen: View {
         }
         .toolbar {
             if model.selection.isSelecting {
-                ToolbarItemGroup(placement: .primaryAction) {
+                ToolbarItem(placement: .primaryAction) {
                     let allShown = model.visible.allSatisfy { model.selection.ids.contains($0.id) } && !model.visible.isEmpty
                     Button(allShown ? "Deselect All" : "Select All") {
                         if allShown { model.selection.ids.subtract(model.visible.map(\.id)) } else { model.selectAllVisible() }
                     }
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    BulkEditMenu(count: model.selection.ids.count, isRunning: model.isBulkRunning) {
+                        Button("Monitor", systemImage: "bookmark") { applyEdit(SeriesBulkEdit(monitored: true)) }
+                        Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(SeriesBulkEdit(monitored: false)) }
+                        BulkServerSection(isOneServer: selectedSession != nil) {
+                            Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
+                            Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
+                            Button("Tags", systemImage: "tag") { bulkSheet = .tags }
+                        }
+                        Button("Series Type", systemImage: "list.number") { bulkSheet = .seriesType }
+                        Menu("Season Folders", systemImage: "folder.badge.gearshape") {
+                            Button("On") { applyEdit(SeriesBulkEdit(seasonFolder: true)) }
+                            Button("Off") { applyEdit(SeriesBulkEdit(seasonFolder: false)) }
+                        }
+                    }
+                    // Hung on the Edit menu, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+                        Button("Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
+                        Button("Don't Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
+                        Button("Cancel", role: .cancel) { pendingRoot = nil }
+                    }
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    BulkDeleteButton(count: model.selection.ids.count, isRunning: model.isBulkRunning) { bulkSheet = .delete }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button("Done") { withAnimation { model.selection.end() } }
                 }
             } else {
@@ -187,30 +218,6 @@ struct SeriesListScreen: View {
                     }
                 }
             }
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if model.selection.isSelecting {
-                BulkActionButtons(count: model.selection.ids.count, isRunning: model.isBulkRunning, delete: { bulkSheet = .delete }) {
-                    Button("Monitor", systemImage: "bookmark") { applyEdit(SeriesBulkEdit(monitored: true)) }
-                    Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(SeriesBulkEdit(monitored: false)) }
-                    BulkServerSection(isOneServer: selectedSession != nil) {
-                        Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
-                        Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
-                        Button("Tags", systemImage: "tag") { bulkSheet = .tags }
-                    }
-                    Button("Series Type", systemImage: "list.number") { bulkSheet = .seriesType }
-                    Menu("Season Folders", systemImage: "folder.badge.gearshape") {
-                        Button("On") { applyEdit(SeriesBulkEdit(seasonFolder: true)) }
-                        Button("Off") { applyEdit(SeriesBulkEdit(seasonFolder: false)) }
-                    }
-                }
-                // Hung on the buttons, so the question points at them rather than the top of the screen.
-                .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-                    Button("Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
-                    Button("Don't Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
-                    Button("Cancel", role: .cancel) { pendingRoot = nil }
-                }
             }
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.

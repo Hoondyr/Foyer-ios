@@ -43,38 +43,7 @@ public struct StatusDot: View {
     }
 }
 
-/// Buttons that float at the bottom of a screen or sheet, with no bar behind them.
-/// Secondary buttons use `.glass`, the main one `.glassProminent`, a destructive one
-/// `.floatingDestructive()`. Guidelines §3.
-public struct FloatingButtons<Content: View>: View {
-    let axis: Axis
-    let content: Content
-
-    public init(axis: Axis = .horizontal, @ViewBuilder content: () -> Content) {
-        self.axis = axis
-        self.content = content()
-    }
-
-    public var body: some View {
-        Group {
-            if axis == .horizontal {
-                HStack(spacing: 12) { content }
-            } else {
-                VStack(spacing: 12) { content }
-            }
-        }
-        .controlSize(.large)
-        .padding(.horizontal)
-        .padding(.bottom, 8)
-    }
-}
-
 extension View {
-    /// A red, prominent glass button for a destructive floating or in-sheet action.
-    public func floatingDestructive() -> some View {
-        buttonStyle(.glassProminent).tint(.red)
-    }
-
     /// The app's card background: the secondary background with 16-point continuous corners.
     /// Pad the content first (16 for cards, 12 for small grid tiles). Guidelines §8.
     public func foyerCard() -> some View {

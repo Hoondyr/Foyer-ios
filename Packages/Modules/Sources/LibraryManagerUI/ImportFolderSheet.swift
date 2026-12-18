@@ -21,7 +21,6 @@ public struct ImportFolderSheet: View {
     @State private var listing: Loadable<FolderListing> = .idle
     @State private var interactiveFolder: InteractiveFolder?
     @State private var confirmAutomatic = false
-    @State private var importStarted = false
     /// Bumped by Try Again, so a retry runs in the same task as browsing and can't race it.
     @State private var browseAttempt = 0
 
@@ -30,7 +29,7 @@ public struct ImportFolderSheet: View {
         let attempt: Int
     }
 
-    private struct InteractiveFolder: Identifiable {
+    private struct InteractiveFolder: Identifiable, Hashable {
         let path: String
         var id: String { path }
     }
@@ -79,21 +78,22 @@ public struct ImportFolderSheet: View {
             }
             .navigationTitle("Manual Import")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
+            // Interactive Import is pushed in this sheet, not a second sheet on top, so Back returns
+            // to the folders. Starting an import closes the whole sheet; the banner follows it.
+            .navigationDestination(item: $interactiveFolder) { folder in
+                ManualImportScreen(
+                    title: Self.folderName(folder.path), source: .folder(folder.path), isPushed: true,
+                    onStarted: { dismiss() }, onImported: onImported, makeImporter: makeImporter
+                )
             }
-            .safeAreaInset(edge: .bottom) { bottomButtons }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) { importMenu }
+            }
         }
         .task(id: BrowseKey(path: browsePath, attempt: browseAttempt)) { await browse() }
-        // Closes along with the import editor once an import starts; the banner follows it from there.
-        .sheet(item: $interactiveFolder, onDismiss: { if importStarted { dismiss() } }) { folder in
-            ManualImportScreen(
-                title: Self.folderName(folder.path), source: .folder(folder.path),
-                onStarted: { importStarted = true }, onImported: onImported, makeImporter: makeImporter
-            )
-        }
     }
 
     // MARK: Browse
@@ -103,8 +103,8 @@ public struct ImportFolderSheet: View {
         case .idle, .loading(previous: .none):
             ProgressView().frame(maxWidth: .infinity)
         case let .failed(error, previous: .none):
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Can't open this folder").font(.subheadline.bold())
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Couldn't Load Folder").font(.subheadline.weight(.semibold))
                 Text(error.userMessage).font(.footnote).foregroundStyle(.secondary)
                 Button("Try Again") { browseAttempt += 1 }
                     .buttonStyle(.borderless)
@@ -184,31 +184,24 @@ public struct ImportFolderSheet: View {
 
     private var trimmedPath: String { path.trimmingCharacters(in: .whitespaces) }
 
-    /// Two full-width buttons, one above the other, so both labels keep the same size.
-    private var bottomButtons: some View {
-        VStack(spacing: 12) {
-            Button {
+    /// Top-right Import, like Manual Import's: pick the files, or let the server import them all.
+    private var importMenu: some View {
+        Menu {
+            Button("Interactive Import", systemImage: "tray.and.arrow.down") {
                 remember(trimmedPath)
                 interactiveFolder = InteractiveFolder(path: trimmedPath)
-            } label: {
-                Text("Interactive Import").bottomButtonLabel()
             }
-            .buttonStyle(.glass)
-            Button { confirmAutomatic = true } label: {
-                Text("Import Automatically").bottomButtonLabel()
-            }
-            .buttonStyle(.glassProminent)
-            // Hung on the button, so the question points at it rather than the top of the sheet.
-            .confirmationDialog("Import everything in this folder?", isPresented: $confirmAutomatic, titleVisibility: .visible) {
-                Button("Import Automatically") { startAutomaticImport() }
-            } message: {
-                Text("\(trimmedPath)\n\n\(serviceName) imports every file it can match, hardlinking or copying it into your library.")
-            }
+            Button("Import Automatically", systemImage: "wand.and.sparkles") { confirmAutomatic = true }
+        } label: {
+            Text("Import")
         }
-        .controlSize(.large)
         .disabled(trimmedPath.isEmpty)
-        .padding(.horizontal)
-        .padding(.bottom, 8)
+        // Hung on the button, so the question points at it rather than the top of the sheet.
+        .confirmationDialog("Import everything in this folder?", isPresented: $confirmAutomatic, titleVisibility: .visible) {
+            Button("Import Automatically") { startAutomaticImport() }
+        } message: {
+            Text("\(trimmedPath)\n\n\(serviceName) imports every file it can match, hardlinking or copying it into your library.")
+        }
     }
 
     private func startAutomaticImport() {
@@ -256,12 +249,5 @@ public struct ImportFolderSheet: View {
     static func folderName(_ folder: String) -> String {
         let parts = folder.split(whereSeparator: { $0 == "/" || $0 == "\\" })
         return parts.last.map(String.init) ?? folder
-    }
-}
-
-private extension Text {
-    func bottomButtonLabel() -> some View {
-        lineLimit(1)
-            .frame(maxWidth: .infinity)
     }
 }
