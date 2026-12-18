@@ -314,7 +314,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 
 ### S6b decisions while building, 2026-12-18
 - **Terminals that run a command** (Reboot, Shut Down, Upgrade All, Kill With Sudo) are new sessions that type the command once. A reconnect never types it again, and **New Session** from their More menu opens a plain shell, so a reboot can't happen twice by accident.
-- **Back in a command terminal asks first while it's connected** ("Close Terminal" or "Leave Without Closing"), so an upgrade isn't stopped halfway. Plain terminals still close on Back. *(Recommended to the person 2026-12-18; their answer is pending.)*
+- **Back in a command terminal asks first while it's connected** ("Close Terminal" or "Leave Without Closing"), so an upgrade isn't stopped halfway. Plain terminals still close on Back. (The person chose this, 2026-12-18.)
 - **Root logins skip `sudo`** (Proxmox and minimal Debian have none). Power uses `reboot` and `poweroff`, which work on systemd and OpenRC.
 - **Processes CPU is top-style from `/proc/<pid>/stat` ticks** (`ps`'s own CPU column is a lifetime average and its `times` column is whole seconds, which gives 0/33/67/100% steps). The first reading shows `ps`'s value. The list holds still while a Kill question is open, reads only while the app is active, and reconnects once before showing an error.
 - **BusyBox hosts** (no CPU or memory columns in `ps`) still list processes, with a dash for CPU and RAM.
