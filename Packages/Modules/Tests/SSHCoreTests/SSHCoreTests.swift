@@ -261,3 +261,43 @@ private extension Array where Element == UInt8 {
         self = bytes
     }
 }
+
+@Suite struct LiveStatsTests {
+    static let output = """
+    cpu  1000 50 400 8000 500 0 50 0 0 0
+    MemTotal:       16000000 kB
+    MemAvailable:    4000000 kB
+    45000
+    66000
+    """
+
+    @Test func parsesAllThree() throws {
+        let sample = try #require(LiveStats.parse(Self.output))
+        #expect(sample.cpuTotal == 10000)
+        #expect(sample.cpuIdle == 8500)
+        #expect(sample.memory == 75)
+        #expect(sample.temperature == 66)
+    }
+
+    @Test func cpuNeedsTwoSamples() throws {
+        let first = try #require(LiveStats.parse(Self.output))
+        #expect(LiveStats.reading(previous: nil, current: first).cpu == nil)
+        #expect(LiveStats.reading(previous: nil, current: first).memory == 75)
+        let second = try #require(LiveStats.parse("cpu  1600 50 600 8300 500 0 50 0 0 0\nMemTotal: 100 kB\nMemAvailable: 50 kB"))
+        // 1100 more ticks, 300 of them idle: 72.7% busy.
+        let cpu = try #require(LiveStats.reading(previous: first, current: second).cpu)
+        #expect(abs(cpu - 800.0 / 11) < 0.01)
+    }
+
+    @Test func noThermalZonesMeansNoTemperature() throws {
+        let sample = try #require(LiveStats.parse("cpu  1 2 3 4 5 6 7 8\nMemTotal: 100 kB\nMemAvailable: 25 kB"))
+        #expect(sample.temperature == nil)
+        #expect(sample.memory == 75)
+    }
+
+    @Test func ignoresBogusZones() throws {
+        let sample = try #require(LiveStats.parse("cpu  1 2 3 4 5 6 7 8\n-40000\n0\n200000\n38500"))
+        #expect(sample.temperature == 38.5)
+        #expect(sample.memory == nil)
+    }
+}

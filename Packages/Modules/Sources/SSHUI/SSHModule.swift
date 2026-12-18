@@ -59,6 +59,10 @@ public struct SSHModule: ServiceModule {
         )]
     }
 
+    @MainActor public func liveMetrics(for instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) -> AsyncStream<LiveReading>? {
+        SSHLiveMetrics.stream(instance: instance, address: address)
+    }
+
     @MainActor public func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut] {
         [MachineShortcut(title: "Terminal", systemImage: "terminal", destination: AnyView(SSHScreens.terminal(instance: instance)))]
     }

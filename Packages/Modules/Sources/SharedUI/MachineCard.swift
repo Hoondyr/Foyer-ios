@@ -8,6 +8,8 @@ struct MachineCard: View {
     var disks: [DiskUsage] = []
 
     var body: some View {
+        // Live numbers over SSH, when the machine has a host and they're coming in.
+        let machine = machine.applyingLive(LiveMetricsCenter.shared.readings)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 StatusDot(machine.status.tint)

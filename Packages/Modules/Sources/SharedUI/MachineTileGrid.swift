@@ -139,6 +139,7 @@ public struct MachineHeader<Extra: View>: View {
     }
 
     public var body: some View {
+        let machine = machine.applyingLive(LiveMetricsCenter.shared.readings)
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 StatusDot(machine.status == .up ? Color.green : machine.status == .down ? .red : .gray)

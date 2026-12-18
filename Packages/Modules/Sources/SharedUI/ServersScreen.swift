@@ -26,6 +26,9 @@ public struct ServersScreen: View {
     @AppStorage("servers.machineLinks") private var machineLinks = MachineLinks()
     @Environment(\.serversSection) private var serversSection
     @State private var overviewRefresher = OverviewRefresher()
+    @Environment(\.scenePhase) private var scenePhase
+    /// The Servers tab is the one showing (pushed screens inside it count).
+    @State private var onScreen = false
 
     public init() {}
 
@@ -50,6 +53,14 @@ public struct ServersScreen: View {
                 await model.load()
                 try? await Task.sleep(for: .seconds(30))
             }
+        }
+        .onAppear { onScreen = true }
+        .onDisappear { onScreen = false }
+        // Live numbers over SSH every 3 seconds, only while this tab is on screen and the app
+        // is active (the person, 2026-12-18); leaving closes the connections.
+        .task(id: LiveKey(machines: sshMachines.map(\.id), running: onScreen && scenePhase == .active)) {
+            guard onScreen, scenePhase == .active else { return }
+            await LiveMetricsCenter.shared.run(liveStreams())
         }
         .onChange(of: popToRoot) { path = NavigationPath() }
     }
@@ -102,6 +113,26 @@ public struct ServersScreen: View {
             }
             .refreshable { await model.load() }
             .serversSwitchInset()
+        }
+    }
+
+    private struct LiveKey: Hashable {
+        let machines: [MachineID]
+        let running: Bool
+    }
+
+    private var sshMachines: [MachineSummary] {
+        (model.machines.value ?? []).filter { $0.role == .ssh }
+    }
+
+    private func liveStreams() -> [(id: MachineID, readings: AsyncStream<LiveReading>)] {
+        let environment = environment
+        return sshMachines.compactMap { machine in
+            guard let instance = instance(for: machine),
+                  let stream = environment.registry.module(for: instance.kindID)?
+                      .liveMetrics(for: instance, address: { environment.activeRoutes[instance.id] ?? instance.baseURL })
+            else { return nil }
+            return (machine.id, stream)
         }
     }
 

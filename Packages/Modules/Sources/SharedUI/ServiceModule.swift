@@ -78,6 +78,10 @@ public protocol ServiceModule {
     /// screen, and on another module's screen when joined to that card (Portainer's
     /// Containers and Stacks on a Beszel machine).
     @MainActor func machineTiles(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineTile]
+    /// Live CPU, RAM and temperature for one of this kind's machines while the Servers tab is
+    /// on screen (SSH reads them every 3 seconds). The stream ends when the task reading it is
+    /// cancelled. `address` gives the address the app uses now (the fallback when away).
+    @MainActor func liveMetrics(for instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) -> AsyncStream<LiveReading>?
     /// Long-press entries on a machine card, such as Containers.
     @MainActor func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut]
 
@@ -120,6 +124,8 @@ extension ServiceModule {
     @MainActor public func machineTiles(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineTile] { [] }
 
     @MainActor public func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut] { [] }
+
+    @MainActor public func liveMetrics(for instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) -> AsyncStream<LiveReading>? { nil }
 
     public func statusSource(for instance: ServiceInstance, context: ServiceContext) -> (any ServiceStatusSource)? { nil }
 }

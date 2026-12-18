@@ -27,9 +27,7 @@ struct SSHTransport: TerminalTransport {
 
     func run(size: TerminalSize, input: AsyncStream<TerminalInput>, events: TerminalEvents) async throws {
         guard let parts = SSHAddress.parts(of: await address()) else { throw Failure.badAddress }
-        let secrets = KeychainStore()
-        guard let saved = try? secrets.secret(for: instance.id.uuidString), let keyID = UUID(uuidString: saved),
-              let privateKey = SSHKeyStore(secrets: secrets).privateKey(for: keyID) else { throw Failure.noKey }
+        let privateKey = try Self.privateKey(for: instance)
         let method = try Self.authentication(username: parts.username, key: privateKey)
         let isRSA = (try? SSHKeyCrypto.privateKey(pem: privateKey.pem, passphrase: privateKey.passphrase).kind) == .rsa
         let validator = HostKeyValidator(host: parts.host, port: parts.port, ask: events.askHostKey)
@@ -85,6 +83,14 @@ struct SSHTransport: TerminalTransport {
             throw isRSA && Self.isAuthenticationFailure(error) ? Failure.rsaRefused : error
         }
         try? await client.close()
+    }
+
+    /// The host's key from the SSH Keys list, as picked in its server form.
+    static func privateKey(for instance: ServiceInstance) throws(Failure) -> SSHPrivateKey {
+        let secrets = KeychainStore()
+        guard let saved = try? secrets.secret(for: instance.id.uuidString), let keyID = UUID(uuidString: saved),
+              let privateKey = SSHKeyStore(secrets: secrets).privateKey(for: keyID) else { throw .noKey }
+        return privateKey
     }
 
     static func isAuthenticationFailure(_ error: any Error) -> Bool {
