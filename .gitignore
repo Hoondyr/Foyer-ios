@@ -11,3 +11,4 @@ Payload/
 # Executor scratch
 .superpowers/
 .DS_Store
+.spm/

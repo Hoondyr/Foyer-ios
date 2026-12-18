@@ -49,39 +49,33 @@ jobs:
           echo "Using $DEST"
           echo "DEST=$DEST" >> "$GITHUB_ENV"
 
-      - name: Test multi-server loading in Release
-        # The app ships optimised; these run the code that pairs servers with their items the
-        # same way, since a Debug-only pass missed a mix-up between two servers (12b).
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ runner.os }}-${{ hashFiles('Packages/Modules/Package.swift', 'project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Test Modules package in Release
+        # One Release pass runs every package test. The app ships optimised, and a Debug-only pass
+        # once missed a mix-up between two servers (12b). A separate Debug pass was dropped to save
+        # a full rebuild (CI speed-up, 2026-12-18); the app tests below still build in Debug.
         working-directory: Packages/Modules
         run: |
           set -o pipefail
           xcodebuild test -skipPackagePluginValidation -scheme Modules-Package -destination "$DEST" -configuration Release ENABLE_TESTABILITY=YES \
-            -only-testing:LibraryManagerCoreTests/MultiServerLoadTests \
-            -only-testing:SharedUITests/TickedConnectionsTests \
-            -only-testing:SonarrCoreTests/SeriesMultiServerTests \
-            -only-testing:RadarrCoreTests/MovieMultiServerTests \
-            -only-testing:LidarrCoreTests/ArtistMultiServerTests -only-testing:LidarrCoreTests/AlbumMissingMultiServerTests \
-            -only-testing:LibraryManagerCoreTests/MissingListMultiServerTests \
-            -only-testing:LibraryManagerCoreTests/MissingMergeTests \
-            -only-testing:CoreTests/HistoryFeedTests \
-            -only-testing:CoreTests/MachinesModelTests \
+            -clonedSourcePackagesDirPath "$GITHUB_WORKSPACE/.spm" \
             | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
-
-      - name: Test Modules package
-        working-directory: Packages/Modules
-        run: |
-          set -o pipefail
-          xcodebuild test -skipPackagePluginValidation -scheme Modules-Package -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
 
       - name: Test app
         run: |
           set -o pipefail
-          xcodebuild test -skipPackagePluginValidation -project Foyer.xcodeproj -scheme Foyer -destination "$DEST" | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
+          xcodebuild test -skipPackagePluginValidation -project Foyer.xcodeproj -scheme Foyer -destination "$DEST" -clonedSourcePackagesDirPath .spm | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
 
   ipa:
     name: Unsigned IPA
-    needs: test
-    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    # Builds alongside the Test job instead of waiting for it (CI speed-up, 2026-12-18). A red Test
+    # job still marks the run failed; only install IPAs from green runs.
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -91,6 +85,13 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen generate
+
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ runner.os }}-${{ hashFiles('Packages/Modules/Package.swift', 'project.yml') }}
+          restore-keys: spm-${{ runner.os }}-
 
       - name: Build unsigned app
         run: |
@@ -102,6 +103,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
+            -clonedSourcePackagesDirPath .spm \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             | { command -v xcbeautify >/dev/null && xcbeautify || cat; }
 
@@ -123,7 +125,8 @@ jobs:
   release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: ipa
+    # Needs both: a release only goes out when the tests passed too.
+    needs: [test, ipa]
     runs-on: ubuntu-latest
     permissions:
       contents: write
