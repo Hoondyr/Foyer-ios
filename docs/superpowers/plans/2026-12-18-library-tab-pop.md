@@ -1,6 +1,6 @@
 # Library tab tap closes Missing (plan)
 
-**Status:** built on `fix/library-tab-pop`, waiting for the person's test.
+**Status:** done, merged into main 2026-12-18 after the person tested it.
 
 **Report (the person, 2026-12-18):** tapping the Library tab while on Missing or Missing Subtitles stayed on that screen. Checks the person ran: a series opened from the list goes back to the list, and a series opened from Missing goes back to the list too. So only a toolbar-opened list on its own fails.
 
