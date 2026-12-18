@@ -110,8 +110,8 @@ def check(path: Path, findings: list, strict_proposed: bool) -> None:
 
         if "swipeActions" in code:
             add(n, "no-swipe", "swipe actions are never used; use buttons and long-press menus", "§3")
-        if "placement: .bottomBar" in code:
-            add(n, "no-bottom-bar", "no bottom toolbars; bottom actions float", "§1")
+        if "placement: .bottomBar" in code and not any("isSelecting" in l for l in lines[max(0, n - 40):n]):
+            add(n, "no-bottom-bar", "bottom toolbars are only for Select mode's Edit / Delete bar", "§1")
         if "placement: .topBarTrailing" in code and "Terminal" not in str(rel):
             add(n, "trailing-placement", "use `.primaryAction` for trailing toolbar items", "§1")
         if re.search(r"Image\(systemName:[^)]*\)", code) and any("ToolbarItem" in l for l in lines[max(0, n - 3):n - 1]):

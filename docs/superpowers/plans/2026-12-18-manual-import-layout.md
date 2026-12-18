@@ -73,7 +73,12 @@
 - [x] Series, Movies and Music lists, Series and Artist Files: Select All in `.topBarLeading`, then Edit, Delete, Done in `.primaryAction`; the move-files and delete confirmations hang on Edit and Delete; subtitle "N selected"; Files screens hide the back button while selecting.
 - [x] `FloatingButtons` and `floatingDestructive()` are removed (no users left).
 
-### Task 6: Guide, check, build
+### Task 6: Test feedback
+
+- [x] Select mode: Edit and Delete move to `.bottomBar` items with a `ToolbarSpacer(.flexible, placement: .bottomBar)` between them; Done alone in `.primaryAction`; `.toolbar(.hidden, for: .tabBar)` while selecting. `ui_check.py` allows `.bottomBar` only near `isSelecting`.
+- [x] `ManualImportScreen(isPushed:)` drops its own stack and X; the folder sheet pushes it with `navigationDestination(item:)` and closes itself from `onStarted`.
+
+### Task 7: Guide, check, build
 
 - [x] `docs/ui/guidelines.md`: section 2 gets an "Action sheet" row (X leading; More and the action's verb trailing, Manual Import); section 3's floating-buttons row drops Import.
 - [x] `python3 scripts/ui_check.py` with no errors.

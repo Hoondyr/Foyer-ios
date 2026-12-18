@@ -21,7 +21,6 @@ public struct ImportFolderSheet: View {
     @State private var listing: Loadable<FolderListing> = .idle
     @State private var interactiveFolder: InteractiveFolder?
     @State private var confirmAutomatic = false
-    @State private var importStarted = false
     /// Bumped by Try Again, so a retry runs in the same task as browsing and can't race it.
     @State private var browseAttempt = 0
 
@@ -30,7 +29,7 @@ public struct ImportFolderSheet: View {
         let attempt: Int
     }
 
-    private struct InteractiveFolder: Identifiable {
+    private struct InteractiveFolder: Identifiable, Hashable {
         let path: String
         var id: String { path }
     }
@@ -79,6 +78,14 @@ public struct ImportFolderSheet: View {
             }
             .navigationTitle("Manual Import")
             .navigationBarTitleDisplayMode(.inline)
+            // Interactive Import is pushed in this sheet, not a second sheet on top, so Back returns
+            // to the folders. Starting an import closes the whole sheet; the banner follows it.
+            .navigationDestination(item: $interactiveFolder) { folder in
+                ManualImportScreen(
+                    title: Self.folderName(folder.path), source: .folder(folder.path), isPushed: true,
+                    onStarted: { dismiss() }, onImported: onImported, makeImporter: makeImporter
+                )
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCancelButton { dismiss() }
@@ -87,13 +94,6 @@ public struct ImportFolderSheet: View {
             }
         }
         .task(id: BrowseKey(path: browsePath, attempt: browseAttempt)) { await browse() }
-        // Closes along with the import editor once an import starts; the banner follows it from there.
-        .sheet(item: $interactiveFolder, onDismiss: { if importStarted { dismiss() } }) { folder in
-            ManualImportScreen(
-                title: Self.folderName(folder.path), source: .folder(folder.path),
-                onStarted: { importStarted = true }, onImported: onImported, makeImporter: makeImporter
-            )
-        }
     }
 
     // MARK: Browse

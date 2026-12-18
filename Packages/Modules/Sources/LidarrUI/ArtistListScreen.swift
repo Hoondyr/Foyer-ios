@@ -93,6 +93,8 @@ struct ArtistListScreen: View {
         }
         .navigationTitle("Music")
         .navigationSubtitle(model.selection.isSelecting ? "\(model.selection.ids.count) selected" : "")
+        // The slim Edit / Delete bar takes the tab bar's place while selecting, as in Photos.
+        .toolbar(model.selection.isSelecting ? .hidden : .automatic, for: .tabBar)
         .navigationDestination(for: ArtistRoute.self) { route in detail(route) }
         .navigationDestination(item: $justAdded) { route in detail(route) }
         .navigationDestination(for: MissingRoute.self) { _ in
@@ -112,7 +114,7 @@ struct ArtistListScreen: View {
                         if allShown { model.selection.ids.subtract(model.visible.map(\.id)) } else { model.selectAllVisible() }
                     }
                 }
-                ToolbarItemGroup(placement: .primaryAction) {
+                ToolbarItem(placement: .bottomBar) {
                     BulkEditMenu(count: model.selection.ids.count, isRunning: model.isBulkRunning) {
                         Button("Monitor", systemImage: "bookmark") { applyEdit(ArtistBulkEdit(monitored: true)) }
                         Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(ArtistBulkEdit(monitored: false)) }
@@ -130,7 +132,12 @@ struct ArtistListScreen: View {
                         Button("Don't Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
                         Button("Cancel", role: .cancel) { pendingRoot = nil }
                     }
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
                     BulkDeleteButton(count: model.selection.ids.count, isRunning: model.isBulkRunning) { bulkSheet = .delete }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button("Done") { withAnimation { model.selection.end() } }
                 }
             } else {

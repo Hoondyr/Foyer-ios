@@ -16,6 +16,7 @@ public struct ManualImportScreen: View {
     let makeImporter: @Sendable () async throws(APIError) -> any ManualImporting
     let onImported: @MainActor () -> Void
     let onStarted: @MainActor () -> Void
+    let isPushed: Bool
 
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
@@ -28,9 +29,12 @@ public struct ManualImportScreen: View {
     @State private var isImporting = false
     @State private var query = ""
 
+    /// - Parameter isPushed: pushed inside another sheet's stack (the folder sheet), so it
+    ///   brings no stack or X of its own and Back returns to the folders.
     public init(
         title: String,
         source: ImportSource,
+        isPushed: Bool = false,
         onStarted: @escaping @MainActor () -> Void = {},
         onImported: @escaping @MainActor () -> Void,
         makeImporter: @escaping @Sendable () async throws(APIError) -> any ManualImporting
@@ -39,16 +43,17 @@ public struct ManualImportScreen: View {
         self.source = source
         self.onImported = onImported
         self.onStarted = onStarted
+        self.isPushed = isPushed
         self.makeImporter = makeImporter
     }
 
     public var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { toolbar }
-                .feedbackBanner()
+        Group {
+            if isPushed {
+                screen
+            } else {
+                NavigationStack { screen }
+            }
         }
         .task {
             guard case .idle = state else { return }
@@ -66,6 +71,14 @@ public struct ManualImportScreen: View {
                 NavigationStack { bulkPicker(field, model: model, data: data) }
             }
         }
+    }
+
+    private var screen: some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+            .feedbackBanner()
     }
 
     // MARK: Content
@@ -145,8 +158,10 @@ public struct ManualImportScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            SheetCancelButton { dismiss() }
+        if !isPushed {
+            ToolbarItem(placement: .cancellationAction) {
+                SheetCancelButton { dismiss() }
+            }
         }
         if let model = state.value, !model.files.isEmpty {
             ToolbarItem(placement: .primaryAction) {

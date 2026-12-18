@@ -16,8 +16,8 @@ The app should feel like Apple made it. So the first rule is: **use the system c
 - **At most three trailing items.** Anything more goes into More.
 - **More menu:** `Menu("More", systemImage: "ellipsis")`. Always named "More", never "Actions". *(Approved 2026-12-18: `ellipsis` instead of `ellipsis.circle`, because the bar's glass already draws the circle and `ellipsis.circle` draws a second ring inside it.)*
 - **Filter icon:** `line.3.horizontal.decrease.circle`, and the `.fill` variant while a filter other than All is on.
-- **Select mode:** the Select button is `checkmark.circle`. While selecting, Select All / Deselect All (text) sits on the leading side (in place of the back button on pushed screens), the trailing items become Edit (`pencil`, a menu when there are several edits), Delete (`trash`, red) and Done (text), everything else hides, and the subtitle reads "N selected" (`BulkEditMenu`, `BulkDeleteButton`). *(Approved 2026-12-18: replaces the floating Edit and Delete buttons.)*
-- No `.bottomBar` toolbars and no floating bottom buttons. Actions live in the top bar.
+- **Select mode:** the Select button is `checkmark.circle`. While selecting, the top bar holds only Select All / Deselect All (text, leading, in place of the back button on pushed screens) and Done (text, trailing), and the subtitle reads "N selected". The tab bar hides, and a slim system bottom toolbar (`.bottomBar`) shows Edit (`pencil`, a menu when there are several edits) on the left and a red Delete (`trash`) on the right, as in Photos (`BulkEditMenu`, `BulkDeleteButton`). *(Approved 2026-12-18 after testing: Edit and Delete in the top bar squeezed the title out.)*
+- `.bottomBar` toolbars are only for Select mode. No floating bottom buttons; a sheet's action is its top-right verb.
 
 ## 2. Sheets
 

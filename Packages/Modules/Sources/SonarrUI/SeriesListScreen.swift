@@ -108,6 +108,8 @@ struct SeriesListScreen: View {
         }
         .navigationTitle("Series")
         .navigationSubtitle(model.selection.isSelecting ? "\(model.selection.ids.count) selected" : "")
+        // The slim Edit / Delete bar takes the tab bar's place while selecting, as in Photos.
+        .toolbar(model.selection.isSelecting ? .hidden : .automatic, for: .tabBar)
         // The Lists menu uses buttons that push onto the path: a NavigationLink inside a toolbar
         // menu doesn't always push, and navigationDestination(item:) kept rebuilding Missing.
         .navigationDestination(for: ExtraListRoute.self) { route in
@@ -138,7 +140,7 @@ struct SeriesListScreen: View {
                         if allShown { model.selection.ids.subtract(model.visible.map(\.id)) } else { model.selectAllVisible() }
                     }
                 }
-                ToolbarItemGroup(placement: .primaryAction) {
+                ToolbarItem(placement: .bottomBar) {
                     BulkEditMenu(count: model.selection.ids.count, isRunning: model.isBulkRunning) {
                         Button("Monitor", systemImage: "bookmark") { applyEdit(SeriesBulkEdit(monitored: true)) }
                         Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(SeriesBulkEdit(monitored: false)) }
@@ -159,7 +161,12 @@ struct SeriesListScreen: View {
                         Button("Don't Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
                         Button("Cancel", role: .cancel) { pendingRoot = nil }
                     }
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
                     BulkDeleteButton(count: model.selection.ids.count, isRunning: model.isBulkRunning) { bulkSheet = .delete }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button("Done") { withAnimation { model.selection.end() } }
                 }
             } else {
