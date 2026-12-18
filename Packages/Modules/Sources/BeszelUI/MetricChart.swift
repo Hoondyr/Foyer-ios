@@ -1,5 +1,6 @@
 import BeszelCore
 import Charts
+import SharedUI
 import SwiftUI
 
 /// What a chart's numbers are, for its axis and its latest-value line.
@@ -55,7 +56,7 @@ struct MetricChart: View {
             }
         }
         .padding()
-        .background(.background.secondary, in: .rect(cornerRadius: 16))
+        .foyerCard()
     }
 
     private var seriesNames: [String] {

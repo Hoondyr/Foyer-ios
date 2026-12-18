@@ -51,17 +51,18 @@ struct StackScreen: View {
                 case .idle, .loading(previous: nil):
                     ProgressView()
                 case let .failed(error, _):
-                    ContentUnavailableView("Couldn't Load", systemImage: "xmark.circle", description: Text(error.userMessage))
+                    ContentUnavailableView("Couldn't Load", systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
                 default:
                     ContentUnavailableView("Stack Not Found", systemImage: "square.stack.3d.up.slash")
                 }
             }
         }
         .navigationTitle(model.name)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if model.stack != nil {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu("More", systemImage: "ellipsis") {
+                    MoreMenu {
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
                     .confirmationDialog("Delete \(model.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -125,7 +126,7 @@ struct StackScreen: View {
             if let stack = row.stack {
                 LabeledContent("Status") {
                     HStack(spacing: 6) {
-                        Circle().fill(stack.status == .active ? Color.green : .gray).frame(width: 8, height: 8)
+                        StatusDot(stack.status == .active ? Color.green : .gray)
                         Text(stack.status == .active ? "Active" : stack.status == .inactive ? "Inactive" : "Unknown")
                     }
                 }
@@ -174,7 +175,7 @@ struct StackScreen: View {
             if stack.isGit {
                 Button("Pull and Redeploy", systemImage: "arrow.triangle.2.circlepath") { deploy = .pullAndRedeploy }
             } else {
-                Button("Redeploy", systemImage: "arrow.clockwise") { deploy = .redeploy }
+                Button("Redeploy", systemImage: "arrow.triangle.2.circlepath") { deploy = .redeploy }
                 Button("Edit Stack", systemImage: "pencil") {
                     editing = StackEditorModel(env: model.env, client: client, stack: stack, file: model.file ?? "")
                 }
@@ -257,7 +258,7 @@ struct StackDeploySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    SheetCancelButton { dismiss() }
                 }
             }
         }

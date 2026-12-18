@@ -62,6 +62,7 @@ struct NetworksScreen: View {
             }
         }
         .navigationTitle("Networks")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let page = PortainerPages.url(webBase, env: env, page: "networks") {
                 ToolbarItem(placement: .primaryAction) {

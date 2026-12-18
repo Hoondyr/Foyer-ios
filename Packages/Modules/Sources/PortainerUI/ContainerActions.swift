@@ -32,7 +32,7 @@ struct ContainerActionButtons: View {
                 Button("Resume", systemImage: "play.fill") { run(.resume) }
             } else {
                 Button("Stop", systemImage: "stop.fill") { run(.stop) }
-                Button("Restart", systemImage: "arrow.clockwise") { run(.restart) }
+                Button("Restart", systemImage: "arrow.triangle.2.circlepath") { run(.restart) }
                 Button("Pause", systemImage: "pause.fill") { run(.pause) }
             }
             Button("Kill", systemImage: "xmark.octagon", role: .destructive) { ask(.kill(container)) }
@@ -166,7 +166,7 @@ private struct RecreateSheet: View {
             .navigationTitle("Recreate")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton(action: cancel) }
                 ToolbarItem(placement: .confirmationAction) { Button("Recreate", action: confirm) }
             }
         }
@@ -193,7 +193,7 @@ private struct RemoveSheet: View {
             .navigationTitle("Remove Container")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: cancel) }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton(action: cancel) }
                 ToolbarItem(placement: .destructiveAction) {
                     Button("Remove", role: .destructive, action: confirm)
                 }

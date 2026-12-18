@@ -30,7 +30,7 @@ public struct MediaEditSheet<Content: View>: View {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         if isSaving {
                             ProgressView()

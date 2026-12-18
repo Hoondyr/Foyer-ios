@@ -29,9 +29,7 @@ public struct SettingsScreen: View {
                                 Button("Open Web UI", systemImage: "safari") {
                                     openURL(environment.activeRoutes[instance.id] ?? instance.baseURL)
                                 }
-                                .labelStyle(.iconOnly)
-                                .font(.title3)
-                                .buttonStyle(.borderless)
+                                .rowIconButton()
                             }
                             .contextMenu {
                                 Button("Edit", systemImage: "pencil") { editing = .edit(instance, kind) }

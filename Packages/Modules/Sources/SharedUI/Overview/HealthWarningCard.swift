@@ -58,7 +58,7 @@ struct HealthWarningCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: .rect(cornerRadius: 16))
+        .foyerCard()
         .contentShape(.rect)
     }
 

@@ -10,9 +10,7 @@ struct MachineCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Circle()
-                    .fill(machine.status.tint)
-                    .frame(width: 10, height: 10)
+                StatusDot(machine.status.tint)
                     .accessibilityLabel(machine.status.title)
                 Text(machine.name)
                     .font(.headline)
@@ -46,7 +44,7 @@ struct MachineCard: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.background.secondary, in: .rect(cornerRadius: 16))
+        .foyerCard()
         .contentShape(.rect(cornerRadius: 16))
     }
 

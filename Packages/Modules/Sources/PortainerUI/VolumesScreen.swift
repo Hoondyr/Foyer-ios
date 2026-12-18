@@ -62,9 +62,10 @@ struct VolumesScreen: View {
             }
         }
         .navigationTitle("Volumes")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu("Actions", systemImage: "ellipsis.circle") {
+                MoreMenu {
                     Button("Remove Unused", systemImage: "trash", role: .destructive) { confirmPrune = true }
                     if let page = PortainerPages.url(webBase, env: env, page: "volumes") {
                         Button("Open in Portainer", systemImage: "safari") { openURL(page) }

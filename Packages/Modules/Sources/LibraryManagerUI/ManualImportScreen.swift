@@ -76,7 +76,7 @@ public struct ManualImportScreen: View {
             ProgressView("Finding files…").frame(maxWidth: .infinity, maxHeight: .infinity)
         case let .failed(error, previous: .none):
             ContentUnavailableView {
-                Label("Can't Load Files", systemImage: "exclamationmark.triangle")
+                Label("Couldn't Load Files", systemImage: "exclamationmark.triangle")
             } description: {
                 Text("\(error.userMessage)\n\nManual import needs Sonarr v4, Radarr v5 or Lidarr v2. For older servers, use the web UI.")
             } actions: {
@@ -193,8 +193,8 @@ public struct ManualImportScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button("Close") { dismiss() }
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { dismiss() }
         }
         if let model = state.value, !model.files.isEmpty {
             ToolbarItem(placement: .primaryAction) {
@@ -213,24 +213,24 @@ public struct ManualImportScreen: View {
                     Section("Set for Selected") {
                         switch model.kind {
                         case .series:
-                            Button("Series…", systemImage: "tv") { bulk = .media }
-                            Button("Season…", systemImage: "number") { bulk = .season }
+                            Button("Series", systemImage: "tv") { bulk = .media }
+                            Button("Season", systemImage: "number") { bulk = .season }
                                 .disabled(sharedSeriesID(model) == nil)
                         case .movie:
-                            Button("Movie…", systemImage: "film") { bulk = .media }
+                            Button("Movie", systemImage: "film") { bulk = .media }
                         case .artist:
                             Button("Artist", systemImage: "music.mic") { bulk = .media }
                             Button("Album", systemImage: "square.stack") { bulk = .album }
                                 .disabled(sharedSeriesID(model) == nil)
                         }
-                        Button("Quality…", systemImage: "sparkles.tv") { bulk = .quality }
+                        Button("Quality", systemImage: "sparkles.tv") { bulk = .quality }
                         if model.kind != .artist {
-                            Button("Languages…", systemImage: "globe") { bulk = .languages }
+                            Button("Languages", systemImage: "globe") { bulk = .languages }
                         }
                     }
                     .disabled(model.selection.isEmpty)
                 } label: {
-                    Label("Select", systemImage: "checklist")
+                    Label("Select", systemImage: "checkmark.circle")
                 }
             }
         }
@@ -246,7 +246,7 @@ public struct ManualImportScreen: View {
             MediaPickerList(kind: model.kind, data: data, selectedID: nil) { choice in
                 Task { await applyAndRecheck([.media(id: choice.id, title: choice.title, year: choice.year)], to: ids) }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { bulk = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { bulk = nil } } }
         case .season:
             if let seriesID = sharedSeriesID(model) {
                 BulkSeasonPicker(data: data, seriesID: seriesID) { season in
@@ -258,13 +258,13 @@ public struct ManualImportScreen: View {
                 AlbumPickerList(data: data, artistID: artistID, selectedID: nil) { album in
                     Task { await applyAndRecheck([.album(id: album.id, title: album.title)], to: ids) }
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { bulk = nil } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { bulk = nil } } }
             }
         case .quality:
             QualityPickerList(data: data, selectedID: nil) { quality in
                 Task { await applyAndRecheck([.quality(quality)], to: ids) }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { bulk = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { bulk = nil } } }
         case .languages:
             BulkLanguagePicker(data: data) { languages in
                 Task { await applyAndRecheck([.languages(languages)], to: ids) }
@@ -402,7 +402,7 @@ private struct BulkSeasonPicker: View {
         }
         .navigationTitle("Season")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } } }
         .task { await data.loadEpisodes(seriesID: seriesID) }
     }
 }
@@ -418,7 +418,7 @@ private struct BulkLanguagePicker: View {
     var body: some View {
         LanguagePickerList(data: data, selection: $selection)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Set") {
                         onDone((data.languages ?? []).filter { selection.contains($0.id) })

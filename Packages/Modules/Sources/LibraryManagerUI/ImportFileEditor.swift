@@ -103,7 +103,7 @@ struct ImportFileEditor: View {
             .navigationTitle("Edit File")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         onSave(edits)

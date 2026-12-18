@@ -58,6 +58,7 @@ struct CPUDetailScreen: View {
             }
         }
         .navigationTitle("CPU")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -84,6 +85,7 @@ struct MemoryDetailScreen: View {
             }
         }
         .navigationTitle("Memory")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -154,6 +156,7 @@ struct DisksDetailScreen: View {
             }
         }
         .navigationTitle("Disks")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -207,6 +210,7 @@ private struct DiskScreen: View {
             }
         }
         .navigationTitle(disk.name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -237,6 +241,7 @@ struct NetworkDetailScreen: View {
                             }
                         }
                         .navigationTitle(interface.name)
+                        .navigationBarTitleDisplayMode(.inline)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(interface.name).font(.headline)
@@ -249,6 +254,7 @@ struct NetworkDetailScreen: View {
             }
         }
         .navigationTitle("Network")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -266,6 +272,7 @@ struct SensorsDetailScreen: View {
             }
         }
         .navigationTitle("Temperatures")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -292,6 +299,7 @@ struct GPUDetailScreen: View {
             }
         }
         .navigationTitle("GPUs")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -313,6 +321,7 @@ struct FansDetailScreen: View {
             }
         }
         .navigationTitle("Fans and Batteries")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -336,5 +345,6 @@ struct ContainersDetailScreen: View {
             }
         }
         .navigationTitle("Containers")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

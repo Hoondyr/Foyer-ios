@@ -62,7 +62,7 @@ public struct HistorySection: View {
                     Text("Couldn't load history: \(error.userMessage)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Button("Retry") { Task { await model.load() } }
+                    Button("Try Again") { Task { await model.load() } }
                         .font(.footnote.weight(.semibold))
                 }
             default:

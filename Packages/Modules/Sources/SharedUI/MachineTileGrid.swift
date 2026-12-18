@@ -115,7 +115,7 @@ private struct MachineTileView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
-        .background(.background.secondary, in: .rect(cornerRadius: 16))
+        .foyerCard()
         .contentShape(.rect(cornerRadius: 16))
     }
 }
@@ -133,7 +133,7 @@ public struct MachineHeader<Extra: View>: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Circle().fill(machine.status == .up ? Color.green : machine.status == .down ? .red : .gray).frame(width: 9, height: 9)
+                StatusDot(machine.status == .up ? Color.green : machine.status == .down ? .red : .gray)
                 Text(machine.status == .up ? "Up" : machine.status.rawValue.capitalized)
                 if let cpu = machine.cpu {
                     Text("· \(cpu.formatted(.number.precision(.fractionLength(0))))% CPU").monospacedDigit()

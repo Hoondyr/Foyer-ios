@@ -59,13 +59,14 @@ struct ImagesScreen: View {
             }
         }
         .navigationTitle("Images")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Image name")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Pull Image", systemImage: "arrow.down.circle") { pulling = true }
             }
             ToolbarItem(placement: .primaryAction) {
-                Menu("More", systemImage: "ellipsis") {
+                MoreMenu {
                     Button("Remove Unused", systemImage: "trash", role: .destructive) { confirmPrune = true }
                     if let page = PortainerPages.url(webBase, env: env, page: "images") {
                         Button("Open in Portainer", systemImage: "safari") { openURL(page) }
@@ -170,7 +171,7 @@ struct PullImageSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    SheetCancelButton { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Pull", action: submit).disabled(trimmed.isEmpty || trimmed.contains(" "))

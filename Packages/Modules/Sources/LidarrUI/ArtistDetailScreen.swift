@@ -116,11 +116,11 @@ struct ArtistDetailScreen: View {
                     Button("Search Monitored", systemImage: "magnifyingglass") {
                         startSearch(artist.artistName) { () async throws(APIError) -> Int? in try await session.client.searchArtist(id: artist.id) }
                     }
-                    Menu("More", systemImage: "ellipsis.circle") {
+                    MoreMenu {
                         Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(artist) }
                         Button("Edit", systemImage: "pencil") { editing = true }
                         if (artist.statistics?.trackFileCount ?? 0) > 0 {
-                            Button("Files", systemImage: "doc.on.doc") { showFiles = true }
+                            Button("Files", systemImage: "folder") { showFiles = true }
                             Button("Rename Files", systemImage: "pencil.and.list.clipboard") {
                                 let client = session.client
                                 renaming = RenameRequest { () async throws(APIError) -> [RenamePreview] in try await client.renamePreviews(artistID: artist.id) }

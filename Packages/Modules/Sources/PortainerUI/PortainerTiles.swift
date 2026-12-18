@@ -76,6 +76,7 @@ struct PortainerMachineScreen: View {
         }
         .refreshable { await footer?.refresh() }
         .navigationTitle(machine.name)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

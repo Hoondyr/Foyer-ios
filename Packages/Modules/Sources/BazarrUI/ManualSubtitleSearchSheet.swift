@@ -25,7 +25,7 @@ struct ManualSubtitleSearchSheet: View {
             .navigationTitle("Manual Search")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
             }
             .feedbackBanner()
         }

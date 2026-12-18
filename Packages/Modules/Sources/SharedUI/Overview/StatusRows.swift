@@ -26,7 +26,7 @@ struct StatusBoard: View {
                         }
                     }
                 }
-                .background(.background.secondary, in: .rect(cornerRadius: 16))
+                .foyerCard()
             }
         }
     }
@@ -57,7 +57,7 @@ private struct StatusRow: View {
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Circle().fill(isUp ? Color.green : Color.red).frame(width: 8, height: 8)
+                    StatusDot(isUp ? Color.green : Color.red)
                     Text(row.server.name).lineLimit(1)
                 }
                 Text(detail)

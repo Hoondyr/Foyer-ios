@@ -133,7 +133,7 @@ public struct InteractiveSearchScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
+        ToolbarItem(placement: .confirmationAction) {
             Button("Done") { dismiss() }
         }
         ToolbarItemGroup(placement: .primaryAction) {

@@ -10,3 +10,4 @@
 - One branch per piece of work (a feature, or a round of fixes such as all the Library flicker fixes). Send test builds from that branch and keep fixing on it. Merge into main only when the person says they're happy with it, not after every small fix (the person, 2026-12-11).
 - Branches get meaningful names, such as `feat/history` or `fix/polish-1`, never an auto-generated `claude/project-…` name. Rename a generated branch before pushing work.
 - Adding a new service: follow `docs/modules/adding-a-service.md`, plus `docs/modules/arr-shaped-services.md` for services shaped like Sonarr and Radarr (Prowlarr, Lidarr, Readarr).
+- UI: every UI addition or change follows `docs/ui/guidelines.md` (approved by the person, 2026-12-18). Before sending a build with UI changes, use the `ui-consistency` skill if it is available, run `python3 scripts/ui_check.py` and fix its errors. A new UI decision goes into the guide in the same commit.

@@ -52,7 +52,7 @@ struct ArtistFilesScreen: View {
                     }
                     Button("Done") { withAnimation { model.selection.end() } }
                 } else if !model.allFiles.isEmpty {
-                    Button("Select") { withAnimation { model.selection.isSelecting = true } }
+                    Button("Select", systemImage: "checkmark.circle") { withAnimation { model.selection.isSelecting = true } }
                 }
             }
         }
@@ -60,7 +60,7 @@ struct ArtistFilesScreen: View {
             // A plain floating button: no bar behind it, so nothing blurs the tab bar.
             if model.selection.isSelecting {
                 let count = model.selection.ids.count
-                HStack(spacing: 12) {
+                FloatingButtons {
                     Button("Edit \(count)", systemImage: "pencil") {
                         editRequest = FileEditRequest(files: selectedFiles)
                     }
@@ -68,13 +68,10 @@ struct ArtistFilesScreen: View {
                     Button("Delete \(count)", systemImage: "trash", role: .destructive) {
                         bulkPrompt = FileDeletePrompt(files: selectedFiles)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .floatingDestructive()
                     .fileDeleteConfirmation($bulkPrompt) { ids in Task { await delete(ids) } }
                 }
-                .controlSize(.large)
                 .disabled(count == 0)
-                .padding(.bottom, 8)
             }
         }
         .sheet(item: $editRequest) { request in

@@ -21,7 +21,7 @@ public struct AddMediaOptionsForm<Extra: View>: View {
             } else if let error = model.error {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(error.userMessage, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                    Button("Retry") { Task { await model.load() } }
+                    Button("Try Again") { Task { await model.load() } }
                 }
             } else {
                 Picker("Quality Profile", selection: $model.selectedProfileID) {

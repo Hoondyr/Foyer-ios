@@ -172,8 +172,7 @@ struct SeriesSubtitlesScreen: View {
             .buttonStyle(.plain)
             if !episode.state.missing.isEmpty {
                 Button("Search \(code(episode))", systemImage: "magnifyingglass") { search(episode) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                    .rowIconButton()
             }
         }
         .contextMenu {

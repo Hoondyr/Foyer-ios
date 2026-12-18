@@ -128,7 +128,7 @@ Weights: `.semibold` for emphasis. Don't use `.medium` or `.bold()` except as li
 
 - **Spacing steps:** 2, 4, 8, 12, 16, 24. Don't use 1, 3, 5, 6, 10, 14 or 18. Inside a row: `VStack(spacing: 2)` between a title and its lines, `HStack(spacing: 12)` between an image or icon and the text.
 - **Screen edges:** `.padding(.horizontal)` (the system margin), not a number.
-- **Cards:** `.background(.background.secondary, in: .rect(cornerRadius: 16, style: .continuous))` with `.padding(16)` inside. Use one shared card modifier once it exists.
+- **Cards:** `.foyerCard()` (the secondary background, 16-point continuous corners) after `.padding()` (16) for cards, or `.padding(12)` for small grid tiles.
 - **Corner radii:** cards 16, artwork and backdrops 12, posters 6, site icons 14. All `.continuous`.
 - **Status dots:** 8×8 everywhere.
 - **Leading icon column in rows:** `frame(width: 28)`.
@@ -155,4 +155,4 @@ The terminal screen draws its key bar in UIKit. The same rules apply: keys share
 
 ## 12. Before you ship a UI change
 
-Run the `foyer-ui-check` skill on the changed files. It checks every rule above and lists what doesn't match, with the file and line.
+Run `python3 scripts/ui_check.py` (the files changed on this branch) or `python3 scripts/ui_check.py --all`. It checks the rules above that can be read from the code and prints each mismatch with its file and line. Errors are fixed before a test build; warnings (spacing, padding, alerts) are fixed in lines you touch. Then go through the screen by eye for what the script can't see: toolbar order, sheet button placement, paired buttons, and row button sizes. The general `ui-consistency` skill walks through both steps.

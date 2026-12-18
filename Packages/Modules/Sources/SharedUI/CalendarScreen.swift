@@ -194,7 +194,7 @@ struct FailureBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(failures, id: \.instance.id) { failure in
-                Label("\(failure.instance.name): \(failure.error.userMessage)", systemImage: "exclamationmark.triangle.fill")
+                Label("\(failure.instance.name): \(failure.error.userMessage)", systemImage: "xmark.octagon.fill")
             }
         }
         .font(.footnote.weight(.medium))

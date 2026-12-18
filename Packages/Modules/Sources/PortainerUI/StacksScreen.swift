@@ -45,6 +45,7 @@ struct StacksScreen: View {
             }
         }
         .navigationTitle("Stacks")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Stack name")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -85,9 +86,7 @@ struct StackRowView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Circle()
-                .fill(row.stack?.status == .active || (row.isLimited && row.running > 0) ? Color.green : .gray)
-                .frame(width: 9, height: 9)
+            StatusDot(row.stack?.status == .active || (row.isLimited && row.running > 0) ? Color.green : .gray)
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name)
                 Text(details)

@@ -39,7 +39,7 @@ public struct LoadableView<Value: Sendable, Content: View>: View {
             } description: {
                 Text(error.userMessage)
             } actions: {
-                Button("Retry") { Task { await retry() } }
+                Button("Try Again") { Task { await retry() } }
                     .buttonStyle(.borderedProminent)
             }
         case let .loading(.some(value)), let .loaded(value), let .failed(_, .some(value)):

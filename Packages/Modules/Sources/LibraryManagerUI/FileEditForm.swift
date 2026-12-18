@@ -89,7 +89,7 @@ public struct FileEditForm: View {
             .navigationTitle(files.count == 1 ? "Edit File" : "Edit \(files.count) Files")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if isSaving {
                         ProgressView()

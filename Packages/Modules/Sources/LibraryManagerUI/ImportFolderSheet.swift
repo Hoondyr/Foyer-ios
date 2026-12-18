@@ -80,8 +80,8 @@ public struct ImportFolderSheet: View {
             .navigationTitle("Manual Import")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomButtons }
@@ -186,7 +186,7 @@ public struct ImportFolderSheet: View {
 
     /// Two full-width buttons, one above the other, so both labels keep the same size.
     private var bottomButtons: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Button {
                 remember(trimmedPath)
                 interactiveFolder = InteractiveFolder(path: trimmedPath)

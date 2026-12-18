@@ -146,7 +146,7 @@ struct MovieDetailScreen: View {
                     Button("Interactive Search", systemImage: "list.bullet.rectangle") {
                         releaseSearch = ReleaseSearchRequest(MovieReleaseSearch(client: session.client, movie: movie))
                     }
-                    Menu("More", systemImage: "ellipsis.circle") {
+                    MoreMenu {
                         Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(movie) }
                         Button("Edit", systemImage: "pencil") { editing = true }
                         if !model.files.isEmpty {

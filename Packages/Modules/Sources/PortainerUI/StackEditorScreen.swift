@@ -40,6 +40,16 @@ struct StackEditorScreen: View {
                     .padding()
                     Divider()
                 }
+                // A row above the editor, not a bottom toolbar (guidelines §1).
+                HStack {
+                    Button("Variables (\(model.variables.count))", systemImage: "list.bullet.rectangle") { showVariables = true }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                Divider()
                 CodeEditor(text: $model.file)
                 if let problem = model.variablesProblem {
                     ProblemText(problem).padding()
@@ -49,7 +59,7 @@ struct StackEditorScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") {
+                    SheetCancelButton {
                         if model.isDirty { confirmCancel = true } else { dismiss() }
                     }
                     .disabled(saving)
@@ -72,9 +82,6 @@ struct StackEditorScreen: View {
                         }
                         .disabled(!model.canSave || (!model.isCreating && !model.isDirty))
                     }
-                }
-                ToolbarItem(placement: .bottomBar) {
-                    Button("Variables (\(model.variables.count))", systemImage: "list.bullet.rectangle") { showVariables = true }
                 }
             }
             .navigationDestination(isPresented: $showVariables) {
@@ -149,7 +156,7 @@ struct VariablesScreen: View {
                         }
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        Button("Remove", systemImage: "xmark.circle.fill") {
+                        Button("Remove", systemImage: "minus.circle.fill") {
                             if variables.indices.contains(index) { variables.remove(at: index) }
                         }
                         .labelStyle(.iconOnly)

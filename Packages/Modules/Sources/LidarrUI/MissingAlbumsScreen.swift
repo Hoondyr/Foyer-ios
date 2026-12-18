@@ -119,8 +119,7 @@ struct MissingAlbumsScreen: View {
                 }
                 Spacer(minLength: 0)
                 Button("Search", systemImage: "magnifyingglass") { search(served) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                    .rowIconButton()
             }
         }
         .contextMenu {

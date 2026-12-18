@@ -90,9 +90,10 @@ struct ContainerScreen: View {
             }
         }
         .navigationTitle(model.details.value?.name ?? name)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu("Actions", systemImage: "ellipsis.circle") {
+                MoreMenu {
                     if let container = currentContainer {
                         ContainerActionButtons(container: container) { action in
                             Task { await run(action) }
@@ -156,7 +157,7 @@ struct ContainerScreen: View {
         Section {
             LabeledContent("State") {
                 HStack(spacing: 6) {
-                    Circle().fill(details.state.tint).frame(width: 8, height: 8)
+                    StatusDot(details.state.tint)
                     Text(stateText(details))
                 }
             }
