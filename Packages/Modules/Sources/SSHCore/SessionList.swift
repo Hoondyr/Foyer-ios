@@ -69,7 +69,8 @@ public final class SessionList {
         }.map(\.id)
     }
 
+    /// The sessions open for one place, oldest first, for Close Sessions on its Terminal tile.
     public func ids(forKey key: String) -> [UUID] {
-        [] // RED stub
+        sessions.filter { $0.key == key }.map(\.id)
     }
 }
