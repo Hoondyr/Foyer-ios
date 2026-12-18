@@ -151,7 +151,9 @@ public struct TerminalLauncher: View {
         }
         // The related sessions (tmux) for the More menu, read again whenever the session changes.
         .task(id: session?.id) {
-            related = await (session?.transport ?? transport).related()
+            // Once the session is there: before that it would open a second connection.
+            guard let session else { return }
+            related = await session.transport.related()
         }
         .task {
             guard session == nil || !sessions.sessions.contains(where: { $0 === session }) else {

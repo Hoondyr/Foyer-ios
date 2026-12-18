@@ -82,6 +82,7 @@ struct AuthorizedKeysScreen: View {
                                 feedback.succeed("Fingerprint copied")
                             }
                             if !isSignIn {
+                                Divider()
                                 Button("Remove", systemImage: "trash", role: .destructive) { removing = key }
                             }
                         }
@@ -159,7 +160,7 @@ private struct AuthorizedKeyRow: View {
                     .foregroundStyle(.secondary)
             }
             Text(key.fingerprint)
-                .font(.caption.monospaced())
+                .font(.footnote.monospaced())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)

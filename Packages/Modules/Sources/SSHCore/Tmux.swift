@@ -36,6 +36,10 @@ public enum Tmux {
         "tmux kill-session -t " + InstallCommand.quoted("=" + name)
     }
 
+    public static func closeCommand(_ name: String) -> String {
+        "" // RED stub
+    }
+
     public static func renameCommand(_ name: String, to newName: String) -> String {
         "tmux rename-session -t " + InstallCommand.quoted("=" + name) + " " + InstallCommand.quoted(newName)
     }

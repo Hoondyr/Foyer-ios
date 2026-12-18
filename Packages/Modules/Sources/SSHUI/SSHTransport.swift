@@ -57,7 +57,7 @@ struct SSHTransport: TerminalTransport {
         guard let tmux else { return }
         let client = SSHCommandClient(instance: instance, address: address)
         defer { Task { await client.close() } }
-        _ = try await client.run(Tmux.killCommand(tmux), dropOnError: false)
+        _ = try await client.run(Tmux.closeCommand(tmux), dropOnError: false)
         await TmuxStore.shared.refresh(instance: instance, address: address)
     }
     var host: String { SSHAddress.parts(of: instance.baseURL)?.host ?? instance.name }

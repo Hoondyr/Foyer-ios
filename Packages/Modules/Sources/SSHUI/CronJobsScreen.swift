@@ -71,6 +71,7 @@ struct CronJobsScreen: View {
                         .tint(.primary)
                         .contextMenu {
                             Button("Edit", systemImage: "pencil") { editing = Editing(job: job) }
+                            Divider()
                             Button("Delete", systemImage: "trash", role: .destructive) { deleting = job }
                         }
                         .confirmation("Delete This Job?", for: job, pending: $deleting) { pending in
@@ -141,7 +142,7 @@ struct CronJobsScreen: View {
     }
 
     private func delete(_ job: CrontabJob) async {
-        if let message = await write("Job deleted", job: job) { $0.removing(index: job.index) } {
+        if let message = await write("Job deleted", job: job, change: { $0.removing(index: job.index) }) {
             feedback.fail(message)
         }
     }
@@ -164,13 +165,13 @@ private struct CronJobRow: View {
                 }
             }
             Text(command)
-                .font(.caption.monospaced())
+                .font(.footnote.monospaced())
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .foregroundStyle(.secondary)
             if let next = schedule.nextRun(after: .now, calendar: .current) {
                 Text("Next: \(next, format: .relative(presentation: .named))")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }

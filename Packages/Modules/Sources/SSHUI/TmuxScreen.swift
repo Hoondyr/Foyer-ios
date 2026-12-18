@@ -84,6 +84,7 @@ struct TmuxScreen: View {
                             newName = session.name
                             renaming = session
                         }
+                        Divider()
                         Button("Close tmux Session", systemImage: "xmark.circle", role: .destructive) {
                             closing = session
                         }
@@ -160,7 +161,7 @@ private struct TmuxRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(session.name)
                     Text(session.windows == 1 ? "1 window" : "\(session.windows) windows")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             } icon: {

@@ -4,10 +4,14 @@ import Testing
 
 @Suite struct ServerTools2Tests {
     @Test func tmuxParsesAndQuotes() {
-        let sessions = Tmux.parse("main\t2\t1\nfoyer 1\t1\t0\n")
+        // Printable fields, name last (tmux turns tabs into _ without a UTF-8 locale).
+        #expect(Tmux.listCommand.contains("-F '#{session_windows} #{session_attached} #{session_name}'"))
+        let sessions = Tmux.parse("2 1 main\n1 0 foyer 1\n")
         #expect(sessions == [TmuxSession(name: "main", windows: 2, attached: 1), TmuxSession(name: "foyer 1", windows: 1, attached: 0)])
         #expect(Tmux.attachCommand("foyer 1") == "tmux new-session -A -s 'foyer 1'")
         #expect(Tmux.nextName(existing: ["foyer-1", "main"]) == "foyer-2")
+        // Closing a session that already ended is not an error.
+        #expect(Tmux.closeCommand("foyer 1") == "tmux kill-session -t '=foyer 1' 2>/dev/null; true")
         #expect(!Tmux.isValidName("a.b"))
         #expect(!Tmux.isValidName("  "))
         #expect(Tmux.isValidName("work"))
@@ -32,8 +36,11 @@ import Testing
         let command = AuthorizedKeys.removeCommand(blob: "AAAA'x")
         #expect(command.contains("'AAAA'\\''x'"))
         // A grep error (exit 2) must never empty the file.
-        #expect(command.contains("[ $? -le 1 ] && cat"))
-        #expect(command.hasSuffix("echo \"@@exit $status\""))
+        // Nor may a temp file that couldn't be made: a fresh mktemp file, and never an empty
+        // result (the sign-in key always stays).
+        #expect(command.hasPrefix("T=$(mktemp ~/.ssh/.authorized_keys.XXXXXX) || T=; s=1; if [ -n \"$T\" ]; then grep -vF"))
+        #expect(command.contains("if [ $s -le 1 ] && [ -s \"$T\" ]; then cat \"$T\" > ~/.ssh/authorized_keys"))
+        #expect(command.hasSuffix("echo \"@@exit $s\""))
     }
 
     @Test func cronDescriptions() {
@@ -85,6 +92,14 @@ import Testing
         #expect(!Crontab(parsing: "# backups\n0 3 * * * /other.sh\n*/5 * * * * /ping.sh\n").holds(job))
         // A line added above moves the job down: the index no longer points at it.
         #expect(!Crontab(parsing: "MAILTO=me\n# backups\n0 3 * * * /backup.sh\n").holds(job))
+    }
+
+    @Test func cronCommandsHaveNoLeadingSpace() {
+        #expect(Crontab(parsing: "0 3 * * *   /x.sh\n@daily  /y.sh\n").jobs.map(\.command) == ["/x.sh", "/y.sh"])
+        let system = CronCommands.parseSystem("@@file /etc/crontab\n0 3 * * * root   /z.sh\n@daily  root  /w.sh\n")
+        #expect(system.map(\.command) == ["/z.sh", "/w.sh"])
+        // The line itself is kept as written.
+        #expect(Crontab(parsing: "0 3 * * *   /x.sh\n").text == "0 3 * * *   /x.sh\n")
     }
 
     @Test func cronWriteUsesHeredoc() {

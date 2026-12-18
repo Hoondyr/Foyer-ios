@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-servers-design.md`: "Server tools over SSH", the "tmux direction for S6c" and "S6c design, 2026-12-18".
 
-**Status:** built 2026-12-18 on `feat/servers-s6` (RED pushed; GREEN, review and test build next).
+**Status:** built 2026-12-18 on `feat/servers-s6` (built and reviewed; review fixes RED then GREEN, then the test build).
 
 ## Global Constraints
 - No new dependencies.
@@ -110,7 +110,7 @@
   - `var asksBeforeClosing: Bool`: false by default. It replaces the launcher's `fresh &&` check, and only sudo command terminals set it.
 - `public struct TerminalChoice: Identifiable { id: String; title: String; systemImage: String; transport: any TerminalTransport }`.
 - The launcher, on appear and on each session switch, loads `related()` into `@State`. The More menu gets a `Section(relatedTitle)`: each choice is a Button that runs `show(sessions.reopen(choice.transport, shown: true))`. When `remoteCloseTitle` is set there is also a destructive button that asks first ("Close tmux Session?"), then awaits `closeRemote()`, closes the local session and dismisses.
-- `SSHTransport` gains `tmux: String?`. When it is set, the key is `"ssh.<id>.tmux.<name>"`, so it is not counted as a plain terminal, and the command is `Tmux.attachCommand(name)`, typed **on every connect**, so a reconnect attaches again. A new `repeatsCommand` flag makes this happen; `commandSent` still guards sudo commands. `related()` lists the server's sessions through an `SSHCommandClient`, then adds "New tmux Session" (`plus.rectangle.on.rectangle`) with `nextName`. `closeRemote()` runs `Tmux.killCommand`.
+- `SSHTransport` gains `tmux: String?`. When it is set, the key is `"ssh.<id>.tmux.<name>"`, so it is not counted as a plain terminal, and the command is `Tmux.attachCommand(name)`, typed **on every connect**, so a reconnect attaches again. `run` types it whenever `tmux` is set; `commandSent` still guards sudo commands. `related()` lists the server's sessions through an `SSHCommandClient`, then adds "New tmux Session" (`plus.rectangle.on.rectangle`) with `nextName`. `closeRemote()` runs `Tmux.closeCommand` (an ended session is not an error).
 - `TmuxStore` (`@MainActor @Observable`, shared) holds `counts: [UUID: Int]`. It is refreshed when the machine screen appears (a `.task` on the Terminal tile's accessory) and after any tmux action. `SSHTerminalBadge(instance:)` shows plain sessions plus tmux sessions on the server, so one tmux session counts once even when a local terminal is attached.
 - Verification is on a device: there is no TerminalUI test target.
 
