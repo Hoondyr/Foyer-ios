@@ -16,6 +16,7 @@ public struct ManualImportScreen: View {
     let makeImporter: @Sendable () async throws(APIError) -> any ManualImporting
     let onImported: @MainActor () -> Void
     let onStarted: @MainActor () -> Void
+    let isPushed: Bool
 
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
@@ -28,9 +29,12 @@ public struct ManualImportScreen: View {
     @State private var isImporting = false
     @State private var query = ""
 
+    /// - Parameter isPushed: pushed inside another sheet's stack (the folder sheet), so it
+    ///   brings no stack or X of its own and Back returns to the folders.
     public init(
         title: String,
         source: ImportSource,
+        isPushed: Bool = false,
         onStarted: @escaping @MainActor () -> Void = {},
         onImported: @escaping @MainActor () -> Void,
         makeImporter: @escaping @Sendable () async throws(APIError) -> any ManualImporting
@@ -39,16 +43,17 @@ public struct ManualImportScreen: View {
         self.source = source
         self.onImported = onImported
         self.onStarted = onStarted
+        self.isPushed = isPushed
         self.makeImporter = makeImporter
     }
 
     public var body: some View {
-        NavigationStack {
-            content
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { toolbar }
-                .feedbackBanner(bottomPadding: 72)
+        Group {
+            if isPushed {
+                screen
+            } else {
+                NavigationStack { screen }
+            }
         }
         .task {
             guard case .idle = state else { return }
@@ -66,6 +71,14 @@ public struct ManualImportScreen: View {
                 NavigationStack { bulkPicker(field, model: model, data: data) }
             }
         }
+    }
+
+    private var screen: some View {
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { toolbar }
+            .feedbackBanner()
     }
 
     // MARK: Content
@@ -100,105 +113,69 @@ public struct ManualImportScreen: View {
     private func fileList(_ model: ManualImportModel) -> some View {
         let shown = model.shownFiles(matching: query)
         return List {
-            Section {
-                ForEach(shown) { file in
-                    ImportFileCard(
-                        file: file,
-                        kind: model.kind,
-                        isSelected: model.selection.contains(file.id),
-                        toggle: { toggle(file.id) },
-                        edit: { editing = file }
-                    )
-                }
-            } header: {
-                Text(headerText(model, shown: shown.count))
+            if let reason = model.blockReason {
+                Label(reason, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+            ForEach(shown) { file in
+                ImportFileCard(
+                    file: file,
+                    kind: model.kind,
+                    isSelected: model.selection.contains(file.id),
+                    toggle: { toggle(file.id) },
+                    edit: { editing = file }
+                )
             }
         }
+        .listStyle(.plain)
         .overlay {
             if shown.isEmpty, !query.isEmpty { ContentUnavailableView.search(text: query) }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Files")
-        .listSectionSpacing(12)
-        .contentMargins(.top, 4, for: .scrollContent)
-        .safeAreaInset(edge: .bottom) { bottomBar(model) }
+        .navigationSubtitle(model.statusLine)
     }
 
-    /// "136 files · 3 selected", or "12 of 136 files · 3 selected" while searching.
-    private func headerText(_ model: ManualImportModel, shown: Int) -> String {
-        let total = model.files.count
-        let files = total == 1 ? "1 file" : "\(total) files"
-        let count = query.isEmpty ? files : "\(shown) of \(files)"
-        return "\(count) · \(model.selection.count) selected"
-    }
-
-    /// Floating glass buttons with no bar behind them, styled like the folder sheet's.
-    private func bottomBar(_ model: ManualImportModel) -> some View {
-        VStack(spacing: 8) {
-            if let reason = model.blockReason {
-                Text(reason)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .glassEffect()
+    /// Top-right Import. The problem question hangs on it, so it points at the button.
+    private func importButton(_ model: ManualImportModel) -> some View {
+        Button {
+            if model.selectedWithProblems.isEmpty {
+                Task { await startImport() }
+            } else {
+                confirmProblems = true
             }
-            bottomButtons(model)
+        } label: {
+            if isImporting { ProgressView() } else { Text("Import") }
         }
-        .padding(.horizontal)
-        .padding(.bottom, 8)
-    }
-
-    private func bottomButtons(_ model: ManualImportModel) -> some View {
-        HStack(spacing: 12) {
-            Menu {
-                Picker("Import Mode", selection: Binding(
-                    get: { model.mode },
-                    set: { mode in update { $0.mode = mode }; feedback.selection() }
-                )) {
-                    ForEach(ImportMode.allCases, id: \.self) { mode in Text(mode.title).tag(mode) }
-                }
-            } label: {
-                // Short words so the label stays on one line; the menu shows the full names.
-                Label(model.mode == .copy ? "Hardlink/Copy" : "Move", systemImage: model.mode == .copy ? "link" : "arrow.right")
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .buttonStyle(.glass)
-            .accessibilityLabel("Import mode: \(model.mode.title)")
-
-            Button {
-                if model.selectedWithProblems.isEmpty {
-                    Task { await startImport() }
-                } else {
-                    confirmProblems = true
-                }
-            } label: {
-                Group {
-                    if isImporting { ProgressView() } else { Text(model.importTitle) }
-                }
-                .lineLimit(1)
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glassProminent)
-            .disabled(!model.canImport || isImporting)
-            // Hung on the button, so the question points at it rather than the top of the sheet.
-            .confirmationDialog(problemTitle, isPresented: $confirmProblems, titleVisibility: .visible) {
-                Button("Import Anyway", role: .destructive) { Task { await startImport() } }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(problemList)
-            }
+        .disabled(!model.canImport || isImporting)
+        .accessibilityLabel(model.importTitle)
+        .confirmationDialog(problemTitle, isPresented: $confirmProblems, titleVisibility: .visible) {
+            Button("Import Anyway", role: .destructive) { Task { await startImport() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(problemList)
         }
-        .controlSize(.large)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { dismiss() }
+        if !isPushed {
+            ToolbarItem(placement: .cancellationAction) {
+                SheetCancelButton { dismiss() }
+            }
         }
         if let model = state.value, !model.files.isEmpty {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Section("Import Mode") {
+                        Picker("Import Mode", selection: Binding(
+                            get: { model.mode },
+                            set: { mode in update { $0.mode = mode }; feedback.selection() }
+                        )) {
+                            ForEach(ImportMode.allCases, id: \.self) { mode in
+                                Label(mode.title, systemImage: mode == .copy ? "link" : "arrow.right").tag(mode)
+                            }
+                        }
+                    }
                     Section {
                         // While searching, Select All ticks the files the search shows.
                         Button(query.isEmpty ? "Select All" : "Select Shown", systemImage: "checkmark.circle") {
@@ -230,8 +207,11 @@ public struct ManualImportScreen: View {
                     }
                     .disabled(model.selection.isEmpty)
                 } label: {
-                    Label("Select", systemImage: "checkmark.circle")
+                    Label("More", systemImage: "ellipsis")
                 }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                importButton(model)
             }
         }
     }

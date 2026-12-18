@@ -45,6 +45,14 @@ public enum ImportMode: String, CaseIterable, Sendable {
         case .copy: "Hardlink/Copy Files"
         }
     }
+
+    /// The one-line name in Manual Import's subtitle.
+    public var shortTitle: String {
+        switch self {
+        case .move: "Move"
+        case .copy: "Hardlink/Copy"
+        }
+    }
 }
 
 public struct ImportEpisode: Decodable, Identifiable, Hashable, Sendable {

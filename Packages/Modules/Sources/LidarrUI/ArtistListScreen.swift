@@ -92,6 +92,9 @@ struct ArtistListScreen: View {
             await model.load()
         }
         .navigationTitle("Music")
+        .navigationSubtitle(model.selection.isSelecting ? "\(model.selection.ids.count) selected" : "")
+        // The slim Edit / Delete bar takes the tab bar's place while selecting, as in Photos.
+        .toolbar(model.selection.isSelecting ? .hidden : .automatic, for: .tabBar)
         .navigationDestination(for: ArtistRoute.self) { route in detail(route) }
         .navigationDestination(item: $justAdded) { route in detail(route) }
         .navigationDestination(for: MissingRoute.self) { _ in
@@ -106,11 +109,36 @@ struct ArtistListScreen: View {
         }
         .toolbar {
             if model.selection.isSelecting {
-                ToolbarItemGroup(placement: .primaryAction) {
+                ToolbarItem(placement: .primaryAction) {
                     let allShown = model.visible.allSatisfy { model.selection.ids.contains($0.id) } && !model.visible.isEmpty
                     Button(allShown ? "Deselect All" : "Select All") {
                         if allShown { model.selection.ids.subtract(model.visible.map(\.id)) } else { model.selectAllVisible() }
                     }
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    BulkEditMenu(count: model.selection.ids.count, isRunning: model.isBulkRunning) {
+                        Button("Monitor", systemImage: "bookmark") { applyEdit(ArtistBulkEdit(monitored: true)) }
+                        Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(ArtistBulkEdit(monitored: false)) }
+                        BulkServerSection(isOneServer: selectedSession != nil) {
+                            Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
+                            Button("Metadata Profile", systemImage: "square.stack") { bulkSheet = .metadataProfile }
+                            Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
+                            Button("Tags", systemImage: "tag") { bulkSheet = .tags }
+                        }
+                        Button("Monitor New Albums", systemImage: "calendar.badge.plus") { bulkSheet = .newAlbums }
+                    }
+                    // Hung on the Edit menu, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+                        Button("Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
+                        Button("Don't Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
+                        Button("Cancel", role: .cancel) { pendingRoot = nil }
+                    }
+                }
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) {
+                    BulkDeleteButton(count: model.selection.ids.count, isRunning: model.isBulkRunning) { bulkSheet = .delete }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button("Done") { withAnimation { model.selection.end() } }
                 }
             } else {
@@ -149,27 +177,6 @@ struct ArtistListScreen: View {
                     }
                 }
             }
-            }
-        }
-        .safeAreaInset(edge: .bottom) {
-            if model.selection.isSelecting {
-                BulkActionButtons(count: model.selection.ids.count, isRunning: model.isBulkRunning, delete: { bulkSheet = .delete }) {
-                    Button("Monitor", systemImage: "bookmark") { applyEdit(ArtistBulkEdit(monitored: true)) }
-                    Button("Unmonitor", systemImage: "bookmark.slash") { applyEdit(ArtistBulkEdit(monitored: false)) }
-                    BulkServerSection(isOneServer: selectedSession != nil) {
-                        Button("Quality Profile", systemImage: "slider.horizontal.3") { bulkSheet = .profile }
-                        Button("Metadata Profile", systemImage: "square.stack") { bulkSheet = .metadataProfile }
-                        Button("Root Folder", systemImage: "folder") { bulkSheet = .rootFolder }
-                        Button("Tags", systemImage: "tag") { bulkSheet = .tags }
-                    }
-                    Button("Monitor New Albums", systemImage: "calendar.badge.plus") { bulkSheet = .newAlbums }
-                }
-                // Hung on the buttons, so the question points at them rather than the top of the screen.
-                .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-                    Button("Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
-                    Button("Don't Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
-                    Button("Cancel", role: .cancel) { pendingRoot = nil }
-                }
             }
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.

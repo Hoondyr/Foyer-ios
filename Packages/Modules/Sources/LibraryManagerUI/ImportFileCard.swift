@@ -13,18 +13,20 @@ struct ImportFileCard: View {
         HStack(alignment: .top, spacing: 12) {
             Button(action: toggle) {
                 Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.title2)
+                    .font(.title3)
                     .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    .frame(minWidth: 32, minHeight: 32)
-                    .contentShape(Rectangle())
+                    .frame(width: 28, height: 28)
+                    // 44-point tap area without widening the icon column.
+                    .contentShape(Rectangle().inset(by: -8))
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(isSelected ? "Deselect \(file.relativePath)" : "Select \(file.relativePath)")
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(file.relativePath)
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(3)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
                 Text(file.matchLine(kind))
                     .font(.subheadline)
                     .foregroundStyle(file.mediaID == nil ? .orange : .primary)
@@ -46,13 +48,7 @@ struct ImportFileCard: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityHint("Edit this file")
-
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
-                .padding(.top, 4)
         }
-        .padding(.vertical, 4)
         .contextMenu {
             Button("Edit", systemImage: "pencil", action: edit)
             Button(isSelected ? "Deselect" : "Select", systemImage: isSelected ? "circle" : "checkmark.circle", action: toggle)
