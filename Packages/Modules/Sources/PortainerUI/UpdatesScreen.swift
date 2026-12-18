@@ -58,6 +58,7 @@ struct UpdatesScreen: View {
             }
         }
         .navigationTitle("Updates")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button("Check Again", systemImage: "arrow.clockwise") {
@@ -99,13 +100,12 @@ struct UpdateRowView: View {
             if row.status == .updateAvailable {
                 if row.link != nil {
                     Button("See What's New", systemImage: "safari", action: seeWhatsNew)
+                        .rowIconButton()
                 }
                 Button("Recreate with Latest Image", systemImage: "arrow.down.circle", action: recreate)
+                    .rowIconButton()
             }
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
         .contextMenu {
             if row.status == .updateAvailable {
                 if row.link != nil {

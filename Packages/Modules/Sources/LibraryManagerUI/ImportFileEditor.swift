@@ -8,6 +8,8 @@ struct ImportFileEditor: View {
     let file: ManualImportFile
     let kind: ImportKind
     let data: ImportPickerData
+    /// Asks the server to check the file again, as the web UI does once a series is picked.
+    let recheck: @MainActor (ManualImportFile) async -> ManualImportFile?
     let onSave: ([ImportEdit]) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -18,11 +20,20 @@ struct ImportFileEditor: View {
     @State private var quality: QualityOption?
     @State private var languageIDs: Set<Int>
     @State private var releaseGroup: String
+    /// The series being matched against the filename, while the server checks it.
+    @State private var matchingID: Int?
+    /// Episodes the server matched, in case the series' episode list hasn't loaded yet.
+    @State private var matchedEpisodes: [ImportEpisode] = []
 
-    init(file: ManualImportFile, kind: ImportKind, data: ImportPickerData, onSave: @escaping ([ImportEdit]) -> Void) {
+    init(
+        file: ManualImportFile, kind: ImportKind, data: ImportPickerData,
+        recheck: @escaping @MainActor (ManualImportFile) async -> ManualImportFile?,
+        onSave: @escaping ([ImportEdit]) -> Void
+    ) {
         self.file = file
         self.kind = kind
         self.data = data
+        self.recheck = recheck
         self.onSave = onSave
         _media = State(initialValue: file.mediaID.map { ImportMediaChoice(id: $0, title: file.mediaTitle ?? "", year: file.mediaYear) })
         _season = State(initialValue: file.seasonNumber)
@@ -57,6 +68,7 @@ struct ImportFileEditor: View {
                                 season = nil
                                 album = nil
                                 episodeIDs = []
+                                if kind == .series { Task { await match(seriesID: choice.id) } }
                             }
                         }
                     } label: {
@@ -91,7 +103,7 @@ struct ImportFileEditor: View {
             .navigationTitle("Edit File")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         onSave(edits)
@@ -116,6 +128,15 @@ struct ImportFileEditor: View {
     @ViewBuilder
     private func seasonAndEpisodes(seriesID: Int) -> some View {
         let seasons = data.seasons(seriesID: seriesID)
+        if matchingID == seriesID {
+            LabeledContent("Episodes") { ProgressView() }
+        } else {
+            seasonPicker(seriesID: seriesID, seasons: seasons)
+        }
+    }
+
+    @ViewBuilder
+    private func seasonPicker(seriesID: Int, seasons: [Int]) -> some View {
         Picker("Season", selection: Binding(get: { season ?? -1 }, set: { newValue in
             guard newValue != season else { return }
             season = newValue
@@ -136,6 +157,33 @@ struct ImportFileEditor: View {
                 LabeledContent("Episodes", value: episodeText(seriesID: seriesID))
             }
         }
+    }
+
+    /// Fills season, episodes, quality, languages and release group from the server's parse of
+    /// the filename for the picked series. Anything the person set meanwhile is kept.
+    private func match(seriesID: Int) async {
+        var asked = file
+        asked.mediaID = seriesID
+        asked.seasonNumber = nil
+        asked.episodes = []
+        matchingID = seriesID
+        defer { if matchingID == seriesID { matchingID = nil } }
+        guard let reply = await recheck(asked), reply.mediaID == seriesID, media?.id == seriesID else { return }
+        if season == nil, let number = reply.seasonNumber {
+            season = number
+            if episodeIDs.isEmpty {
+                matchedEpisodes = reply.episodes
+                episodeIDs = Set(reply.episodes.filter { $0.seasonNumber == number }.map(\.id))
+            }
+        }
+        if quality == nil, (file.qualityID ?? 0) == 0, let raw = reply.quality?["quality"],
+           case let .number(id)? = raw["id"], case let .string(name)? = raw["name"], id != 0 {
+            quality = QualityOption(id: Int(id), name: name, raw: raw)
+        }
+        if languageIDs.isSubset(of: [LanguageOption.unknownID]), !reply.languageIDs.isEmpty {
+            languageIDs = reply.languageIDs
+        }
+        if releaseGroup.isEmpty, let group = reply.releaseGroup { releaseGroup = group }
     }
 
     /// Lidarr: the album, then its tracks. A new album leaves the tracks to the server's re-check.
@@ -177,7 +225,7 @@ struct ImportFileEditor: View {
     /// Where the chosen episodes (or tracks) come from.
     private var episodePool: [ImportEpisode] {
         let loaded = kind == .artist ? editionID.flatMap { data.tracks[$0] } : media.flatMap { data.episodes[$0.id] }
-        return (loaded ?? []) + file.episodes
+        return (loaded ?? []) + matchedEpisodes + file.episodes
     }
 
     private var mediaText: String {
@@ -192,7 +240,7 @@ struct ImportFileEditor: View {
     }
 
     private func episodeText(seriesID: Int) -> String {
-        let all = data.episodes[seriesID] ?? file.episodes
+        let all = data.episodes[seriesID] ?? (matchedEpisodes + file.episodes)
         let numbers = all.filter { episodeIDs.contains($0.id) }.map(\.episodeNumber).sorted()
         return numbers.isEmpty ? "None" : numbers.map { "E\($0)" }.joined(separator: ", ")
     }

@@ -23,8 +23,8 @@ struct MissingEpisodesScreen: View {
     @State private var releaseSearch: ReleaseSearchRequest?
     @State private var confirmSearchAll = false
     @State private var importTarget: SonarrSession?
-    /// Set from the long-press menu, where a navigation link can't push.
-    @State private var opened: MissingSeriesRoute?
+    /// Pushes from the long-press menu, where a navigation link can't push.
+    @Environment(\.libraryPush) private var push
 
     /// Passed on from the library list, so a change made from Missing shows there too.
     let onChange: (Series, UUID) -> Void
@@ -83,17 +83,17 @@ struct MissingEpisodesScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Search All", systemImage: "magnifyingglass") { confirmSearchAll = true }
                     .disabled(list.totalRecords == 0)
+                    // Hung on the button, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Search for all missing episodes?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
+                        Button("Search All") { searchAll() }
+                    } message: {
+                        Text(showsServer
+                            ? "Each Sonarr server searches its indexers for every monitored episode without a file (\(list.totalRecords) in all). This can take a while."
+                            : "Sonarr searches your indexers for every monitored episode without a file (\(list.totalRecords)). This can take a while.")
+                    }
             }
         }
-        .confirmationDialog("Search for all missing episodes?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
-            Button("Search All") { searchAll() }
-        } message: {
-            Text(showsServer
-                ? "Each Sonarr server searches its indexers for every monitored episode without a file (\(list.totalRecords) in all). This can take a while."
-                : "Sonarr searches your indexers for every monitored episode without a file (\(list.totalRecords)). This can take a while.")
-        }
         .navigationDestination(for: MissingSeriesRoute.self) { seriesScreen($0) }
-        .navigationDestination(item: $opened) { seriesScreen($0) }
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
         .sheet(item: $importTarget) { target in
             let client = target.client
@@ -150,8 +150,7 @@ struct MissingEpisodesScreen: View {
             }
             Spacer(minLength: 0)
             Button("Search", systemImage: "magnifyingglass") { search(served) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
+                .rowIconButton()
         }
     }
 
@@ -165,7 +164,7 @@ struct MissingEpisodesScreen: View {
         }
         Button("Unmonitor", systemImage: "bookmark.slash") { unmonitor(served) }
         if episode.series != nil {
-            Button("Open Series", systemImage: "tv") { opened = MissingSeriesRoute(server: served.server.id, id: episode.seriesId) }
+            Button("Open Series", systemImage: "tv") { push(MissingSeriesRoute(server: served.server.id, id: episode.seriesId)) }
         }
     }
 

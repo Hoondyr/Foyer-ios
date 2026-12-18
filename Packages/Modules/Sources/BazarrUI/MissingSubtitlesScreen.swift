@@ -60,7 +60,7 @@ struct MissingSubtitlesScreen: View {
                         Label("Couldn't load more: \(error.userMessage)", systemImage: "xmark.octagon.fill")
                             .foregroundStyle(.red).font(.callout)
                         Spacer()
-                        Button("Retry") { Task { await list.loadMore() } }.buttonStyle(.borderless)
+                        Button("Try Again") { Task { await list.loadMore() } }.buttonStyle(.borderless)
                     }
                 }
             }
@@ -94,8 +94,7 @@ struct MissingSubtitlesScreen: View {
                 }
             }
             Button("Search \(row.title)", systemImage: "magnifyingglass") { search(row) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
+                .rowIconButton()
         }
         .contextMenu {
             Button("Search", systemImage: "magnifyingglass") { search(row) }

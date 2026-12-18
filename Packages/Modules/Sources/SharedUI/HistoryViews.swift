@@ -129,6 +129,7 @@ public struct HistoryRowButton: View {
     let scope: HistoryRowScope
     let select: (HistoryItem) -> Void
     let markFailed: (HistoryItem) -> Void
+    @Environment(\.markFailedHost) private var host
 
     public init(item: HistoryItem, scope: HistoryRowScope, select: @escaping (HistoryItem) -> Void, markFailed: @escaping (HistoryItem) -> Void) {
         self.item = item
@@ -151,6 +152,37 @@ public struct HistoryRowButton: View {
             if item.event.canMarkFailed {
                 Button("Mark as Failed", systemImage: "xmark.circle", role: .destructive) { markFailed(item) }
             }
+        }
+        .modifier(RowMarkFailed(item: item, host: host))
+    }
+}
+
+/// Where a history list keeps its "Mark as failed?" question, so the row it is about can show it.
+struct MarkFailedHost {
+    let pending: Binding<HistoryItem?>
+    let perform: (HistoryItem) async -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var markFailedHost: MarkFailedHost?
+}
+
+/// The question on the row it is about, so on iPhone it points at that row.
+private struct RowMarkFailed: ViewModifier {
+    let item: HistoryItem
+    let host: MarkFailedHost?
+
+    func body(content: Content) -> some View {
+        if let host {
+            content.modifier(MarkFailedDialog(
+                pendingFailure: Binding(
+                    get: { host.pending.wrappedValue?.id == item.id ? host.pending.wrappedValue : nil },
+                    set: { if $0 == nil, host.pending.wrappedValue?.id == item.id { host.pending.wrappedValue = nil } }
+                ),
+                perform: host.perform
+            ))
+        } else {
+            content
         }
     }
 }
@@ -209,14 +241,15 @@ struct HistoryDetailSheet: View {
                         Button("Mark as Failed", role: .destructive) {
                             pendingFailure = item
                         }
+                        // Hung on the button, so the question points at it rather than the top of the sheet.
+                        .modifier(MarkFailedDialog(pendingFailure: $pendingFailure) { item in
+                            if await markFailed(item) { dismiss() }
+                        })
                     }
                 }
             }
             .navigationTitle(item.event.label)
             .navigationBarTitleDisplayMode(.inline)
-            .modifier(MarkFailedDialog(pendingFailure: $pendingFailure) { item in
-                if await markFailed(item) { dismiss() }
-            })
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -272,7 +305,8 @@ private struct HistoryInteractions: ViewModifier {
             .sheet(item: $selected) { item in
                 HistoryDetailSheet(item: item, markFailed: run)
             }
-            .modifier(MarkFailedDialog(pendingFailure: $pendingFailure) { _ = await run($0) })
+            // Each row asks its own question, so it points at that row (see HistoryRowButton).
+            .environment(\.markFailedHost, MarkFailedHost(pending: $pendingFailure) { _ = await run($0) })
     }
 
     private func run(_ item: HistoryItem) async -> Bool {

@@ -51,7 +51,7 @@ public struct ActivityScreen: View {
         .navigationTitle("Activity")
         .toolbar {
             if segment == .history {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Picker("Filter", selection: $filter) {
                             ForEach(HistoryFilter.allCases, id: \.self) { Text($0.title).tag($0) }

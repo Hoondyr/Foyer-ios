@@ -57,7 +57,7 @@ public struct RenameFilesSheet: View {
                         rename(model.selectedIDs)
                         dismiss()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                     .controlSize(.large)
                     .disabled(model.selected.isEmpty)
                     .padding(.bottom, 8)
@@ -66,7 +66,7 @@ public struct RenameFilesSheet: View {
             .navigationTitle("Rename Files")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
             }
             .task {
                 guard case .idle = model.previews else { return }

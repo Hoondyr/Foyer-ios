@@ -19,7 +19,6 @@ struct MovieListScreen: View {
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(AppEnvironment.self) private var environment
-    @State private var listChoice: ListChoice?
     @State private var addTarget: RadarrSession?
     @State private var justAdded: MovieRoute?
     @State private var bulkSheet: MovieBulkSheet?
@@ -28,6 +27,7 @@ struct MovieListScreen: View {
     @Environment(\.librarySwitch) private var librarySwitch
     @Environment(\.isLibrarySectionActive) private var isLibrarySectionActive
     @Environment(\.libraryPopToRoot) private var popToRoot
+    @Environment(\.libraryPush) private var push
     /// Asks the root to try the servers that couldn't be reached again.
     @Environment(\.retryServerConnections) private var retryConnections
     @State private var searchPresented = false
@@ -107,15 +107,10 @@ struct MovieListScreen: View {
             await model.load()
         }
         .navigationTitle("Movies")
-        // The Lists menu uses buttons and this destination: a NavigationLink inside a toolbar
-        // menu doesn't always push.
-        .navigationDestination(item: $listChoice) { choice in
-            switch choice {
-            case .missing:
-                MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
-            case let .extra(id):
-                extraLists.first { $0.id == id }?.content
-            }
+        // The Lists menu uses buttons that push onto the path: a NavigationLink inside a toolbar
+        // menu doesn't always push, and navigationDestination(item:) kept rebuilding Missing.
+        .navigationDestination(for: ExtraListRoute.self) { route in
+            extraLists.first { $0.id == route.id }?.content
         }
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingMoviesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
@@ -153,9 +148,9 @@ struct MovieListScreen: View {
                 } else {
                     // Missing plus lists from add-ons (Bazarr's Missing Subtitles).
                     Menu("Lists", systemImage: "exclamationmark.magnifyingglass") {
-                        Button("Missing", systemImage: "exclamationmark.magnifyingglass") { listChoice = .missing }
+                        Button("Missing", systemImage: "exclamationmark.magnifyingglass") { push(MissingRoute()) }
                         ForEach(lists) { list in
-                            Button(list.title, systemImage: list.systemImage) { listChoice = .extra(list.id) }
+                            Button(list.title, systemImage: list.systemImage) { push(ExtraListRoute(id: list.id)) }
                         }
                     }
                 }
@@ -204,6 +199,12 @@ struct MovieListScreen: View {
                     }
                     Button("Minimum Availability", systemImage: "calendar") { bulkSheet = .availability }
                 }
+                // Hung on the buttons, so the question points at them rather than the top of the screen.
+                .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+                    Button("Move") { if let root = pendingRoot { applyEdit(MovieBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
+                    Button("Don't Move") { if let root = pendingRoot { applyEdit(MovieBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
+                    Button("Cancel", role: .cancel) { pendingRoot = nil }
+                }
             }
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
@@ -220,20 +221,6 @@ struct MovieListScreen: View {
         }
         .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
             bulkSheetView(sheet)
-        }
-        .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-            Button("Move") { if let root = pendingRoot { applyEdit(MovieBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
-            Button("Don't Move") { if let root = pendingRoot { applyEdit(MovieBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
-            Button("Cancel", role: .cancel) { pendingRoot = nil }
-        }
-        .confirmationDialog(
-            "Delete \(pendingDelete?.item.title ?? "movie")?",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { served in
-            Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .onAppear {
@@ -265,6 +252,7 @@ struct MovieListScreen: View {
                         row(served)
                     }
                     .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                    .confirmation("Delete \(served.item.title)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                 }
             }
         }
@@ -294,6 +282,7 @@ struct MovieListScreen: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                        .confirmation("Delete \(served.item.title)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                     }
                 }
             }
@@ -331,11 +320,19 @@ struct MovieListScreen: View {
     }
 
     private func row(_ served: Served<Movie>) -> some View {
-        MovieRow(movie: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil)
+        MovieRow(movie: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil,
+                 isDownloading: model.downloading[served.id] != nil)
     }
 
     private func card(_ served: Served<Movie>, isSelected: Bool?) -> some View {
-        MovieCard(movie: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil)
+        MovieCard(movie: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil,
+                  isDownloading: model.downloading[served.id] != nil)
+    }
+
+    @ViewBuilder
+    private func deleteActions(_ served: Served<Movie>) -> some View {
+        Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
+        Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
     }
 
     /// The long-press menu, the same in the list and the grid.
@@ -434,6 +431,8 @@ struct MovieRow: View {
     let connection: Connection?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// The movie is in the queue: its status reads Downloading in purple, as in Radarr.
+    var isDownloading = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -443,7 +442,7 @@ struct MovieRow: View {
                 Text([movie.year.map(String.init), movie.runtime.flatMap { $0 > 0 ? "\($0) min" : nil }].compactMap { $0 }.joined(separator: " · "))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                MovieFileStatus(movie: movie)
+                MovieFileStatus(movie: movie, isDownloading: isDownloading)
                     .font(.caption)
                 if let serverName {
                     ServerNameLabel(name: serverName)
@@ -461,9 +460,19 @@ struct MovieRow: View {
 /// "1080p · 8.4 GB", "Missing", "Not downloaded" or "Not released".
 struct MovieFileStatus: View {
     let movie: Movie
+    var isDownloading = false
 
     var body: some View {
         let state = MovieFileState(movie)
+        if isDownloading {
+            Text(ActivityStatus.downloading.label).foregroundStyle(ActivityStatus.downloading.color)
+        } else {
+            fileStatus(state)
+        }
+    }
+
+    @ViewBuilder
+    private func fileStatus(_ state: MovieFileState) -> some View {
         switch state {
         case .downloaded:
             let size = movie.movieFile?.size ?? movie.sizeOnDisk ?? 0
@@ -482,6 +491,8 @@ struct MovieCard: View {
     let isSelected: Bool?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// The movie is in the queue: its status reads Downloading in purple, as in Radarr.
+    var isDownloading = false
 
     var body: some View {
         let state = MovieFileState(movie)
@@ -494,7 +505,11 @@ struct MovieCard: View {
             if let serverName {
                 ServerNameLabel(name: serverName)
             }
-            Text(state.cardText).foregroundStyle(state.color)
+            if isDownloading {
+                Text(ActivityStatus.downloading.label).foregroundStyle(ActivityStatus.downloading.color)
+            } else {
+                Text(state.cardText).foregroundStyle(state.color)
+            }
         }
     }
 }
@@ -517,7 +532,7 @@ enum MovieBulkSheet: String, Identifiable {
 }
 
 /// A pick in the Lists menu: Missing, or an add-on's list by id.
-private enum ListChoice: Hashable {
-    case missing
-    case extra(String)
+/// A list an add-on offers next to Missing (Bazarr's Missing Subtitles), by its id.
+private struct ExtraListRoute: Hashable {
+    let id: String
 }

@@ -70,6 +70,7 @@ struct ContainersScreen: View {
             }
         }
         .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $model.search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name, image or stack")
         .modifier(ContainerActionDialogs(pending: $pending) { container, pull in
             await feedback.run("Recreating \(container.name)", success: "Recreated \(container.name)") { () async throws(APIError) in
@@ -103,9 +104,7 @@ struct ContainerRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Circle()
-                .fill(container.state.tint)
-                .frame(width: 9, height: 9)
+            StatusDot(container.state.tint)
                 .accessibilityLabel(container.state.title)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {

@@ -34,7 +34,7 @@ struct AddArtistScreen: View {
             .navigationTitle("Add Artist")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
             }
         }
     }

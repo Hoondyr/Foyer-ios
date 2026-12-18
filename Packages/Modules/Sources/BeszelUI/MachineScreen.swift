@@ -34,6 +34,7 @@ struct MachineScreen: View {
             .padding(.bottom, 24)
         }
         .navigationTitle(machine.name)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 if webPages.isEmpty {

@@ -80,8 +80,8 @@ public struct ImportFolderSheet: View {
             .navigationTitle("Manual Import")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomButtons }
@@ -93,11 +93,6 @@ public struct ImportFolderSheet: View {
                 title: Self.folderName(folder.path), source: .folder(folder.path),
                 onStarted: { importStarted = true }, onImported: onImported, makeImporter: makeImporter
             )
-        }
-        .confirmationDialog("Import everything in this folder?", isPresented: $confirmAutomatic, titleVisibility: .visible) {
-            Button("Import Automatically") { startAutomaticImport() }
-        } message: {
-            Text("\(trimmedPath)\n\n\(serviceName) imports every file it can match, hardlinking or copying it into your library.")
         }
     }
 
@@ -191,7 +186,7 @@ public struct ImportFolderSheet: View {
 
     /// Two full-width buttons, one above the other, so both labels keep the same size.
     private var bottomButtons: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Button {
                 remember(trimmedPath)
                 interactiveFolder = InteractiveFolder(path: trimmedPath)
@@ -203,6 +198,12 @@ public struct ImportFolderSheet: View {
                 Text("Import Automatically").bottomButtonLabel()
             }
             .buttonStyle(.glassProminent)
+            // Hung on the button, so the question points at it rather than the top of the sheet.
+            .confirmationDialog("Import everything in this folder?", isPresented: $confirmAutomatic, titleVisibility: .visible) {
+                Button("Import Automatically") { startAutomaticImport() }
+            } message: {
+                Text("\(trimmedPath)\n\n\(serviceName) imports every file it can match, hardlinking or copying it into your library.")
+            }
         }
         .controlSize(.large)
         .disabled(trimmedPath.isEmpty)

@@ -19,7 +19,6 @@ struct SeriesListScreen: View {
     @State private var successTick = 0
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(AppEnvironment.self) private var environment
-    @State private var listChoice: ListChoice?
     @State private var addTarget: SonarrSession?
     @State private var justAdded: SeriesRoute?
     @State private var bulkSheet: SeriesBulkSheet?
@@ -28,6 +27,7 @@ struct SeriesListScreen: View {
     @Environment(\.librarySwitch) private var librarySwitch
     @Environment(\.isLibrarySectionActive) private var isLibrarySectionActive
     @Environment(\.libraryPopToRoot) private var popToRoot
+    @Environment(\.libraryPush) private var push
     /// Asks the root to try the servers that couldn't be reached again.
     @Environment(\.retryServerConnections) private var retryConnections
     @State private var searchPresented = false
@@ -107,15 +107,10 @@ struct SeriesListScreen: View {
             await model.load()
         }
         .navigationTitle("Series")
-        // The Lists menu uses buttons and this destination: a NavigationLink inside a toolbar
-        // menu doesn't always push.
-        .navigationDestination(item: $listChoice) { choice in
-            switch choice {
-            case .missing:
-                MissingEpisodesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
-            case let .extra(id):
-                extraLists.first { $0.id == id }?.content
-            }
+        // The Lists menu uses buttons that push onto the path: a NavigationLink inside a toolbar
+        // menu doesn't always push, and navigationDestination(item:) kept rebuilding Missing.
+        .navigationDestination(for: ExtraListRoute.self) { route in
+            extraLists.first { $0.id == route.id }?.content
         }
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingEpisodesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
@@ -153,9 +148,9 @@ struct SeriesListScreen: View {
                 } else {
                     // Missing plus lists from add-ons (Bazarr's Missing Subtitles).
                     Menu("Lists", systemImage: "exclamationmark.magnifyingglass") {
-                        Button("Missing", systemImage: "exclamationmark.magnifyingglass") { listChoice = .missing }
+                        Button("Missing", systemImage: "exclamationmark.magnifyingglass") { push(MissingRoute()) }
                         ForEach(lists) { list in
-                            Button(list.title, systemImage: list.systemImage) { listChoice = .extra(list.id) }
+                            Button(list.title, systemImage: list.systemImage) { push(ExtraListRoute(id: list.id)) }
                         }
                     }
                 }
@@ -208,6 +203,12 @@ struct SeriesListScreen: View {
                         Button("Off") { applyEdit(SeriesBulkEdit(seasonFolder: false)) }
                     }
                 }
+                // Hung on the buttons, so the question points at them rather than the top of the screen.
+                .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+                    Button("Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
+                    Button("Don't Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
+                    Button("Cancel", role: .cancel) { pendingRoot = nil }
+                }
             }
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
@@ -224,20 +225,6 @@ struct SeriesListScreen: View {
         }
         .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
             bulkSheetView(sheet)
-        }
-        .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-            Button("Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
-            Button("Don't Move") { if let root = pendingRoot { applyEdit(SeriesBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
-            Button("Cancel", role: .cancel) { pendingRoot = nil }
-        }
-        .confirmationDialog(
-            "Delete \(pendingDelete?.item.title ?? "series")?",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { served in
-            Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .onAppear {
@@ -269,6 +256,7 @@ struct SeriesListScreen: View {
                         row(served)
                     }
                     .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                    .confirmation("Delete \(served.item.title)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                 }
             }
         }
@@ -298,6 +286,7 @@ struct SeriesListScreen: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                        .confirmation("Delete \(served.item.title)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                     }
                 }
             }
@@ -340,11 +329,19 @@ struct SeriesListScreen: View {
     }
 
     private func row(_ served: Served<Series>) -> some View {
-        SeriesRow(series: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil)
+        SeriesRow(series: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil,
+                  downloads: model.downloading[served.id])
     }
 
     private func card(_ served: Served<Series>, isSelected: Bool?) -> some View {
-        SeriesCard(series: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil)
+        SeriesCard(series: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected, serverName: showsServer ? served.server.name : nil,
+                   downloads: model.downloading[served.id])
+    }
+
+    @ViewBuilder
+    private func deleteActions(_ served: Served<Series>) -> some View {
+        Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
+        Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
     }
 
     /// The long-press menu, the same in the list and the grid.
@@ -444,6 +441,9 @@ struct SeriesCard: View {
     let isSelected: Bool?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// New episodes of this series in the queue, if any of it is: the bar turns purple and fills
+    /// with them too, so a show with no files yet still shows its downloads.
+    var downloads: Int?
 
     var body: some View {
         PosterCard(
@@ -456,8 +456,8 @@ struct SeriesCard: View {
                 ServerNameLabel(name: serverName)
             }
             if let stats = series.statistics, stats.episodeCount > 0 {
-                ProgressView(value: Double(stats.episodeFileCount), total: Double(stats.episodeCount))
-                    .tint(SeriesProgressKind(files: stats.episodeFileCount, total: stats.episodeCount, status: series.status, monitored: series.monitored).color)
+                ProgressView(value: Double(min(stats.episodeFileCount + (downloads ?? 0), stats.episodeCount)), total: Double(stats.episodeCount))
+                    .tint(downloads != nil ? ActivityStatus.downloading.color : SeriesProgressKind(files: stats.episodeFileCount, total: stats.episodeCount, status: series.status, monitored: series.monitored).color)
                     .accessibilityLabel("\(stats.episodeFileCount) of \(stats.episodeCount) episodes")
             } else {
                 // Keeps every card the same height.
@@ -472,6 +472,9 @@ struct SeriesRow: View {
     let connection: Connection?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// New episodes of this series in the queue, if any of it is: the bar turns purple and fills
+    /// with them too, so a show with no files yet still shows its downloads.
+    var downloads: Int?
 
     private var progress: (files: Int, total: Int)? {
         guard let stats = series.statistics, stats.episodeCount > 0 else { return nil }
@@ -494,10 +497,11 @@ struct SeriesRow: View {
                 }
                 if let progress {
                     HStack(spacing: 8) {
-                        ProgressView(value: Double(progress.files), total: Double(progress.total))
-                            .tint(SeriesProgressKind(files: progress.files, total: progress.total, status: series.status, monitored: series.monitored).color)
+                        ProgressView(value: Double(min(progress.files + (downloads ?? 0), progress.total)), total: Double(progress.total))
+                            .tint(downloads != nil ? ActivityStatus.downloading.color : SeriesProgressKind(files: progress.files, total: progress.total, status: series.status, monitored: series.monitored).color)
                             .frame(maxWidth: 120)
-                        Text("\(progress.files)/\(progress.total)")
+                        // Like Sonarr's "1/12 (+2 downloading)", shortened.
+                        Text("\(progress.files)/\(progress.total)" + (downloads.map { $0 > 0 ? " +\($0)" : "" } ?? ""))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
@@ -532,7 +536,7 @@ enum SeriesBulkSheet: String, Identifiable {
 }
 
 /// A pick in the Lists menu: Missing, or an add-on's list by id.
-private enum ListChoice: Hashable {
-    case missing
-    case extra(String)
+/// A list an add-on offers next to Missing (Bazarr's Missing Subtitles), by its id.
+private struct ExtraListRoute: Hashable {
+    let id: String
 }

@@ -35,3 +35,34 @@ public struct ServerClient<Client: Sendable>: Sendable {
         self.client = client
     }
 }
+
+/// Which items on the ticked servers have anything in the download queue, for the Library's purple
+/// "downloading" look, with how many new pieces (such as episodes without a file yet) each is getting.
+/// Servers are asked together; one that doesn't answer adds nothing.
+public func queuedItems<Client: Sendable, Record>(
+    on servers: [ServerClient<Client>],
+    queue: @escaping @Sendable (Client) async throws(APIError) -> [Record],
+    item: @escaping @Sendable (Record) -> Int?,
+    newPiece: @escaping @Sendable (Record) -> Int? = { _ in nil }
+) async -> [ServedID: Int] {
+    await withTaskGroup(of: [ServedID: Set<Int>].self) { group in
+        for server in servers {
+            group.addTask {
+                let records: [Record]
+                do { records = try await queue(server.client) } catch { return [:] }
+                var pieces: [ServedID: Set<Int>] = [:]
+                for record in records {
+                    guard let id = item(record) else { continue }
+                    let key = ServedID(server: server.tag.id, item: id)
+                    pieces[key, default: []].formUnion([newPiece(record)].compactMap { $0 })
+                }
+                return pieces
+            }
+        }
+        var all: [ServedID: Int] = [:]
+        for await batch in group {
+            for (key, pieces) in batch { all[key] = pieces.count }
+        }
+        return all
+    }
+}

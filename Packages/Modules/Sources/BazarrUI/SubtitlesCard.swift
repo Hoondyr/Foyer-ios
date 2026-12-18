@@ -93,7 +93,7 @@ struct SubtitlesCard: View {
                 .foregroundStyle(.red)
                 .font(.callout)
             Spacer()
-            Button("Retry") { Task { await model.load() } }
+            Button("Try Again") { Task { await model.load() } }
                 .buttonStyle(.borderless)
         }
     }
@@ -132,8 +132,7 @@ struct SubtitlesCard: View {
             LanguageBadges(forced: language.forced, hi: language.hi)
             Spacer()
             Button("Search \(language.name)", systemImage: "magnifyingglass") { search(language) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
+                .rowIconButton()
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(language.name) missing")

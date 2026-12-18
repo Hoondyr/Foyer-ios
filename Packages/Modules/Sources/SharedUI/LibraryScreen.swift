@@ -35,6 +35,10 @@ extension EnvironmentValues {
     @Entry public var isLibrarySectionActive = true
     /// Goes up each time the Library tab is tapped while shown; the shown section returns to its list.
     @Entry public var libraryPopToRoot = 0
+    /// Set by a Library root: pushes a route onto its navigation path. Menu buttons use this
+    /// instead of `navigationDestination(item:)`, whose screen SwiftUI kept rebuilding once a
+    /// row on it pushed a route onto the path (Missing reloaded over and over).
+    @Entry public var libraryPush: @MainActor (any Hashable) -> Void = { _ in }
 }
 
 /// The Library tab: one service at a time, with a switch at the top of its list. Every opened

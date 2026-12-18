@@ -176,6 +176,7 @@ struct LidarrLibraryRoot: View {
                         // stays until the new servers answer instead of the whole screen blanking.
                         .id(shownKey)
                         .environment(\.retryServerConnections) { connectRetry += 1 }
+                        .environment(\.libraryPush) { path.append($0) }
                 } else if let error {
                     ContentUnavailableView(errorTitle, systemImage: "exclamationmark.triangle", description: Text(error.userMessage))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)

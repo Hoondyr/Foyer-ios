@@ -54,7 +54,7 @@ struct ImportFileCard: View {
         }
         .padding(.vertical, 4)
         .contextMenu {
-            Button("Edit…", systemImage: "pencil", action: edit)
+            Button("Edit", systemImage: "pencil", action: edit)
             Button(isSelected ? "Deselect" : "Select", systemImage: isSelected ? "circle" : "checkmark.circle", action: toggle)
         }
     }

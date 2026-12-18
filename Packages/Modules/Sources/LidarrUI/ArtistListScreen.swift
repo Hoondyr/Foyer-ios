@@ -163,6 +163,12 @@ struct ArtistListScreen: View {
                     }
                     Button("Monitor New Albums", systemImage: "calendar.badge.plus") { bulkSheet = .newAlbums }
                 }
+                // Hung on the buttons, so the question points at them rather than the top of the screen.
+                .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
+                    Button("Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
+                    Button("Don't Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
+                    Button("Cancel", role: .cancel) { pendingRoot = nil }
+                }
             }
         }
         // Leaving the tab ends Select mode, so stale picks can't be deleted later. Sheets don't trigger this.
@@ -179,20 +185,6 @@ struct ArtistListScreen: View {
         }
         .sheet(item: $bulkSheet, onDismiss: { if pendingRoot != nil { askMove = true } }) { sheet in
             bulkSheetView(sheet)
-        }
-        .confirmationDialog("Move files to the new folder?", isPresented: $askMove, titleVisibility: .visible) {
-            Button("Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: true)) }; pendingRoot = nil }
-            Button("Don't Move") { if let root = pendingRoot { applyEdit(ArtistBulkEdit(rootFolderPath: root, moveFiles: false)) }; pendingRoot = nil }
-            Button("Cancel", role: .cancel) { pendingRoot = nil }
-        }
-        .confirmationDialog(
-            "Delete \(pendingDelete?.item.artistName ?? "artist")?",
-            isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { served in
-            Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .onAppear {
@@ -232,6 +224,7 @@ struct ArtistListScreen: View {
                         row(served)
                     }
                     .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                    .confirmation("Delete \(served.item.artistName)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                 }
             }
         }
@@ -261,6 +254,7 @@ struct ArtistListScreen: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu { menu(for: served) } preview: { preview(for: served) }
+                        .confirmation("Delete \(served.item.artistName)?", for: served, pending: $pendingDelete) { deleteActions($0) }
                     }
                 }
             }
@@ -282,12 +276,13 @@ struct ArtistListScreen: View {
     }
 
     private func row(_ served: Served<Artist>) -> some View {
-        ArtistRow(artist: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil)
+        ArtistRow(artist: served.item, connection: session(for: served.server.id)?.connection, serverName: showsServer ? served.server.name : nil,
+                  isDownloading: model.downloading[served.id] != nil)
     }
 
     private func card(_ served: Served<Artist>, isSelected: Bool?) -> some View {
         ArtistCard(artist: served.item, connection: session(for: served.server.id)?.connection, isSelected: isSelected,
-                   serverName: showsServer ? served.server.name : nil)
+                   serverName: showsServer ? served.server.name : nil, isDownloading: model.downloading[served.id] != nil)
     }
 
     @ViewBuilder
@@ -339,6 +334,12 @@ struct ArtistListScreen: View {
             model.lastActionError = nil
             feedback.report(outcome, verb: "Updated", singular: "artist", plural: "artists")
         }
+    }
+
+    @ViewBuilder
+    private func deleteActions(_ served: Served<Artist>) -> some View {
+        Button("Delete", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: false) } } }
+        Button("Delete and Remove Files", role: .destructive) { Task { await run { await model.delete(served.id, deleteFiles: true) } } }
     }
 
     /// The long-press menu, the same in the list and the grid.
@@ -394,6 +395,8 @@ struct ArtistCard: View {
     var isSelected: Bool?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// Something of this artist is in the queue: the bar turns purple.
+    var isDownloading = false
 
     var body: some View {
         PosterCard(
@@ -406,7 +409,7 @@ struct ArtistCard: View {
                 ServerNameLabel(name: serverName)
             }
             if let stats = artist.statistics, stats.trackCount > 0 {
-                ArtistProgressBar(artist: artist, stats: stats)
+                ArtistProgressBar(artist: artist, stats: stats, isDownloading: isDownloading)
             } else {
                 // Keeps every card the same height.
                 ProgressView(value: 0).hidden()
@@ -420,6 +423,8 @@ struct ArtistRow: View {
     let connection: Connection?
     /// Shown when several servers are ticked.
     var serverName: String?
+    /// Something of this artist is in the queue: the bar turns purple.
+    var isDownloading = false
 
     private var facts: String {
         var parts: [String] = []
@@ -446,7 +451,7 @@ struct ArtistRow: View {
                 }
                 if let stats = artist.statistics, stats.trackCount > 0 {
                     HStack(spacing: 8) {
-                        ArtistProgressBar(artist: artist, stats: stats)
+                        ArtistProgressBar(artist: artist, stats: stats, isDownloading: isDownloading)
                             .frame(maxWidth: 120)
                         Text("\(stats.trackFileCount)/\(stats.trackCount)")
                             .font(.caption)
@@ -467,10 +472,11 @@ struct ArtistRow: View {
 struct ArtistProgressBar: View {
     let artist: Artist
     let stats: ArtistStatistics
+    var isDownloading = false
 
     var body: some View {
         ProgressView(value: Double(min(stats.trackFileCount, stats.trackCount)), total: Double(stats.trackCount))
-            .tint(ArtistProgressKind(files: stats.trackFileCount, total: stats.trackCount, status: artist.status, monitored: artist.monitored).color)
+            .tint(isDownloading ? ActivityStatus.downloading.color : ArtistProgressKind(files: stats.trackFileCount, total: stats.trackCount, status: artist.status, monitored: artist.monitored).color)
             .accessibilityLabel("\(stats.trackFileCount) of \(stats.trackCount) tracks")
     }
 }

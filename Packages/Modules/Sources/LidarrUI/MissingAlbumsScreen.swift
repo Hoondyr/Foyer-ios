@@ -24,8 +24,8 @@ struct MissingAlbumsScreen: View {
     @State private var releaseSearch: ReleaseSearchRequest?
     @State private var confirmSearchAll = false
     @State private var importTarget: LidarrSession?
-    /// Set from the long-press menu, where a navigation link can't push.
-    @State private var opened: MissingAlbumRoute?
+    /// Pushes from the long-press menu, where a navigation link can't push.
+    @Environment(\.libraryPush) private var push
 
     init(sessions: [LidarrSession], connectFailures: [ServerFailure] = []) {
         self.sessions = sessions
@@ -71,17 +71,17 @@ struct MissingAlbumsScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Search All", systemImage: "magnifyingglass") { confirmSearchAll = true }
                     .disabled(list.totalRecords == 0)
+                    // Hung on the button, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Search for all missing albums?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
+                        Button("Search All") { searchAll() }
+                    } message: {
+                        Text(showsServer
+                            ? "Each Lidarr server searches its indexers for every monitored album without files (\(list.totalRecords) in all). This can take a while."
+                            : "Lidarr searches your indexers for every monitored album without files (\(list.totalRecords)). This can take a while.")
+                    }
             }
         }
-        .confirmationDialog("Search for all missing albums?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
-            Button("Search All") { searchAll() }
-        } message: {
-            Text(showsServer
-                ? "Each Lidarr server searches its indexers for every monitored album without files (\(list.totalRecords) in all). This can take a while."
-                : "Lidarr searches your indexers for every monitored album without files (\(list.totalRecords)). This can take a while.")
-        }
         .navigationDestination(for: MissingAlbumRoute.self) { albumScreen($0) }
-        .navigationDestination(item: $opened) { albumScreen($0) }
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
         .sheet(item: $importTarget) { target in
             let client = target.client
@@ -119,8 +119,7 @@ struct MissingAlbumsScreen: View {
                 }
                 Spacer(minLength: 0)
                 Button("Search", systemImage: "magnifyingglass") { search(served) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                    .rowIconButton()
             }
         }
         .contextMenu {
@@ -131,7 +130,7 @@ struct MissingAlbumsScreen: View {
                 }
             }
             Button("Unmonitor", systemImage: "bookmark.slash") { unmonitor(served) }
-            Button("Open Album", systemImage: "square.stack") { opened = MissingAlbumRoute(server: served.server.id, id: album.id) }
+            Button("Open Album", systemImage: "square.stack") { push(MissingAlbumRoute(server: served.server.id, id: album.id)) }
         }
     }
 

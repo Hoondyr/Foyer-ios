@@ -5,16 +5,20 @@ import TestSupport
 @testable import LibraryManagerCore
 
 @Suite struct ManualImportModelTests {
+    /// The fixture with its clean file ticked, as after the person ticks it.
     func model() throws -> ManualImportModel {
-        ManualImportModel(kind: .series, files: try importFiles("manualimport-sonarr"))
+        var model = ManualImportModel(kind: .series, files: try importFiles("manualimport-sonarr"))
+        model.toggle(mainPath)
+        return model
     }
 
     var mainPath: String { "/downloads/The.Expanse.S01E05E06.1080p/The.Expanse.S01E05E06.1080p.mkv" }
     var samplePath: String { "/downloads/The.Expanse.S01E05E06.1080p/sample.mkv" }
 
-    @Test func cleanFilesStartSelected() throws {
-        let model = try model()
-        #expect(model.selection == [mainPath])
+    /// Nothing starts ticked, as in Sonarr's own Manual Import (the person, 2026-12-14).
+    @Test func nothingStartsSelected() throws {
+        let model = ManualImportModel(kind: .series, files: try importFiles("manualimport-sonarr"))
+        #expect(model.selection.isEmpty)
         // Hardlink/Copy is chosen at first (the person, 2026-12-12); Move is the other choice.
         #expect(model.mode == .copy)
     }
@@ -211,8 +215,78 @@ import TestSupport
         var files = try importFiles("manualimport-radarr")
         files[0].mediaID = nil
         files[0].rejections = []
-        let model = ManualImportModel(kind: .movie, files: files)
+        var model = ManualImportModel(kind: .movie, files: files)
+        model.selectAll()
         #expect(!model.canImport)
         #expect(model.blockReason == "Pick a movie for 1 file")
+    }
+
+    // MARK: Big folders, search and order
+
+    /// A file as Sonarr sends it from a folder of over 100 files: not parsed at all.
+    func unparsed(_ name: String) throws -> ManualImportFile {
+        let json = """
+        {"path": "/downloads/\(name)", "relativePath": "\(name)", "size": 1,
+         "quality": {"quality": {"id": 0, "name": "Unknown"}, "revision": {"version": 1, "real": 0, "isRepack": false}},
+         "languages": [{"id": 0, "name": "Unknown"}], "rejections": []}
+        """
+        return try JSONDecoder.server.decode(ManualImportFile.self, from: Data(json.utf8))
+    }
+
+    @Test func shownFilesAreInNameOrder() throws {
+        let names = ["[whomst] Blue Box - S01E20.mkv", "Apothecary S02E22.mkv", "apothecary S02E01.mkv", "Blue Box - S01E3.mkv", "Blue Box - S01E10.mkv"]
+        let model = ManualImportModel(kind: .series, files: try names.map(unparsed))
+        #expect(model.shownFiles(matching: "").map(\.relativePath) == [
+            "[whomst] Blue Box - S01E20.mkv", "apothecary S02E01.mkv", "Apothecary S02E22.mkv", "Blue Box - S01E3.mkv", "Blue Box - S01E10.mkv",
+        ])
+    }
+
+    @Test func searchMatchesNameAndSeries() throws {
+        var model = try model()
+        model.apply(.media(id: 9, title: "Foundation", year: 2021), to: [samplePath])
+        #expect(model.shownFiles(matching: "expanse").map(\.path) == [mainPath])
+        #expect(model.shownFiles(matching: "found").map(\.path) == [samplePath])
+        #expect(model.shownFiles(matching: "  ").count == 2)
+    }
+
+    @Test func selectAllCanTakeJustTheShownFiles() throws {
+        var model = try model()
+        model.selectNone()
+        model.select(model.shownFiles(matching: "sample"))
+        #expect(model.selection == [samplePath])
+    }
+
+    @Test func recheckReplacesUnknownQualityAndLanguage() throws {
+        let file = try unparsed("The.Expanse.S01E05E06.1080p.mkv")
+        var model = ManualImportModel(kind: .series, files: [file])
+        model.apply(.media(id: 1, title: "The Expanse", year: 2015), to: [file.path])
+        // Sonarr's re-check once a series is picked: the filename parsed for that series.
+        let json: JSONValue = .object([
+            "path": .string(file.path), "size": .number(1),
+            "series": .object(["id": .number(1), "title": .string("The Expanse")]),
+            "seasonNumber": .number(1),
+            "episodes": .array([105, 106].map { .object(["id": .number(Double($0)), "seasonNumber": .number(1), "episodeNumber": .number(Double($0 - 100))]) }),
+            "quality": .object(["quality": .object(["id": .number(3), "name": .string("WEBDL-1080p")])]),
+            "languages": .array([.object(["id": .number(1), "name": .string("English")])]),
+            "rejections": .array([]),
+        ])
+        let reply = try JSONDecoder.server.decode(ManualImportFile.self, from: JSONEncoder().encode(json))
+        model.merge(rechecked: [reply])
+        let merged = model.files[0]
+        #expect(merged.qualityName == "WEBDL-1080p")
+        #expect(merged.languageNames == ["English"])
+        #expect(merged.seasonNumber == 1)
+        #expect(merged.episodes.map(\.id) == [105, 106])
+        #expect(model.selection == [file.path])
+    }
+
+    @Test func recheckKeepsAPickedQualityAndLanguage() throws {
+        var model = try model()
+        let option = QualityOption(id: 7, name: "Bluray-1080p", raw: .object(["id": .number(7), "name": .string("Bluray-1080p")]))
+        model.apply(.quality(option), to: [mainPath])
+        model.apply(.languages([LanguageOption(id: 2, name: "French")]), to: [mainPath])
+        model.merge(rechecked: [try importFiles("manualimport-sonarr")[0]])
+        #expect(model.files[0].qualityName == "Bluray-1080p")
+        #expect(model.files[0].languageNames == ["French"])
     }
 }

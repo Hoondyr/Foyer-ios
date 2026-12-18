@@ -26,6 +26,7 @@ public struct ManualImportScreen: View {
     @State private var bulk: BulkField?
     @State private var confirmProblems = false
     @State private var isImporting = false
+    @State private var query = ""
 
     public init(
         title: String,
@@ -55,7 +56,7 @@ public struct ManualImportScreen: View {
         }
         .sheet(item: $editing) { file in
             if let model = state.value, let data {
-                ImportFileEditor(file: file, kind: model.kind, data: data) { edits in
+                ImportFileEditor(file: file, kind: model.kind, data: data, recheck: recheck) { edits in
                     Task { await applyAndRecheck(edits, to: [file.id]) }
                 }
             }
@@ -64,16 +65,6 @@ public struct ManualImportScreen: View {
             if let model = state.value, let data {
                 NavigationStack { bulkPicker(field, model: model, data: data) }
             }
-        }
-        .confirmationDialog(
-            problemTitle,
-            isPresented: $confirmProblems,
-            titleVisibility: .visible
-        ) {
-            Button("Import Anyway", role: .destructive) { Task { await startImport() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(problemList)
         }
     }
 
@@ -85,7 +76,7 @@ public struct ManualImportScreen: View {
             ProgressView("Finding files…").frame(maxWidth: .infinity, maxHeight: .infinity)
         case let .failed(error, previous: .none):
             ContentUnavailableView {
-                Label("Can't Load Files", systemImage: "exclamationmark.triangle")
+                Label("Couldn't Load Files", systemImage: "exclamationmark.triangle")
             } description: {
                 Text("\(error.userMessage)\n\nManual import needs Sonarr v4, Radarr v5 or Lidarr v2. For older servers, use the web UI.")
             } actions: {
@@ -107,9 +98,10 @@ public struct ManualImportScreen: View {
     }
 
     private func fileList(_ model: ManualImportModel) -> some View {
-        List {
+        let shown = model.shownFiles(matching: query)
+        return List {
             Section {
-                ForEach(model.files) { file in
+                ForEach(shown) { file in
                     ImportFileCard(
                         file: file,
                         kind: model.kind,
@@ -119,12 +111,24 @@ public struct ManualImportScreen: View {
                     )
                 }
             } header: {
-                Text("\(model.files.count == 1 ? "1 file" : "\(model.files.count) files") · \(model.selection.count) selected")
+                Text(headerText(model, shown: shown.count))
             }
         }
+        .overlay {
+            if shown.isEmpty, !query.isEmpty { ContentUnavailableView.search(text: query) }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search Files")
         .listSectionSpacing(12)
         .contentMargins(.top, 4, for: .scrollContent)
         .safeAreaInset(edge: .bottom) { bottomBar(model) }
+    }
+
+    /// "136 files · 3 selected", or "12 of 136 files · 3 selected" while searching.
+    private func headerText(_ model: ManualImportModel, shown: Int) -> String {
+        let total = model.files.count
+        let files = total == 1 ? "1 file" : "\(total) files"
+        let count = query.isEmpty ? files : "\(shown) of \(files)"
+        return "\(count) · \(model.selection.count) selected"
     }
 
     /// Floating glass buttons with no bar behind them, styled like the folder sheet's.
@@ -177,42 +181,56 @@ public struct ManualImportScreen: View {
             }
             .buttonStyle(.glassProminent)
             .disabled(!model.canImport || isImporting)
+            // Hung on the button, so the question points at it rather than the top of the sheet.
+            .confirmationDialog(problemTitle, isPresented: $confirmProblems, titleVisibility: .visible) {
+                Button("Import Anyway", role: .destructive) { Task { await startImport() } }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(problemList)
+            }
         }
         .controlSize(.large)
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
-            Button("Close") { dismiss() }
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { dismiss() }
         }
         if let model = state.value, !model.files.isEmpty {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Section {
-                        Button("Select All", systemImage: "checkmark.circle") { update { $0.selectAll() }; feedback.selection() }
+                        // While searching, Select All ticks the files the search shows.
+                        Button(query.isEmpty ? "Select All" : "Select Shown", systemImage: "checkmark.circle") {
+                            update { model in
+                                let shown = model.shownFiles(matching: query)
+                                model.select(shown)
+                            }
+                            feedback.selection()
+                        }
                         Button("Select None", systemImage: "circle") { update { $0.selectNone() }; feedback.selection() }
                     }
                     Section("Set for Selected") {
                         switch model.kind {
                         case .series:
-                            Button("Series…", systemImage: "tv") { bulk = .media }
-                            Button("Season…", systemImage: "number") { bulk = .season }
+                            Button("Series", systemImage: "tv") { bulk = .media }
+                            Button("Season", systemImage: "number") { bulk = .season }
                                 .disabled(sharedSeriesID(model) == nil)
                         case .movie:
-                            Button("Movie…", systemImage: "film") { bulk = .media }
+                            Button("Movie", systemImage: "film") { bulk = .media }
                         case .artist:
                             Button("Artist", systemImage: "music.mic") { bulk = .media }
                             Button("Album", systemImage: "square.stack") { bulk = .album }
                                 .disabled(sharedSeriesID(model) == nil)
                         }
-                        Button("Quality…", systemImage: "sparkles.tv") { bulk = .quality }
+                        Button("Quality", systemImage: "sparkles.tv") { bulk = .quality }
                         if model.kind != .artist {
-                            Button("Languages…", systemImage: "globe") { bulk = .languages }
+                            Button("Languages", systemImage: "globe") { bulk = .languages }
                         }
                     }
                     .disabled(model.selection.isEmpty)
                 } label: {
-                    Label("Select", systemImage: "checklist")
+                    Label("Select", systemImage: "checkmark.circle")
                 }
             }
         }
@@ -228,7 +246,7 @@ public struct ManualImportScreen: View {
             MediaPickerList(kind: model.kind, data: data, selectedID: nil) { choice in
                 Task { await applyAndRecheck([.media(id: choice.id, title: choice.title, year: choice.year)], to: ids) }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { bulk = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { bulk = nil } } }
         case .season:
             if let seriesID = sharedSeriesID(model) {
                 BulkSeasonPicker(data: data, seriesID: seriesID) { season in
@@ -240,13 +258,13 @@ public struct ManualImportScreen: View {
                 AlbumPickerList(data: data, artistID: artistID, selectedID: nil) { album in
                     Task { await applyAndRecheck([.album(id: album.id, title: album.title)], to: ids) }
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { bulk = nil } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { bulk = nil } } }
             }
         case .quality:
             QualityPickerList(data: data, selectedID: nil) { quality in
                 Task { await applyAndRecheck([.quality(quality)], to: ids) }
             }
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { bulk = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { bulk = nil } } }
         case .languages:
             BulkLanguagePicker(data: data) { languages in
                 Task { await applyAndRecheck([.languages(languages)], to: ids) }
@@ -290,6 +308,12 @@ public struct ManualImportScreen: View {
         } catch {
             state = .failed(error, previous: state.value)
         }
+    }
+
+    /// The server's check of one file, for the editor to fill in a match. nil if it fails.
+    private func recheck(_ file: ManualImportFile) async -> ManualImportFile? {
+        guard let importer else { return nil }
+        return try? await importer.reprocess([file]).first
     }
 
     /// Applies the edits, then asks the server to re-check the changed files.
@@ -378,7 +402,7 @@ private struct BulkSeasonPicker: View {
         }
         .navigationTitle("Season")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } } }
         .task { await data.loadEpisodes(seriesID: seriesID) }
     }
 }
@@ -394,7 +418,7 @@ private struct BulkLanguagePicker: View {
     var body: some View {
         LanguagePickerList(data: data, selection: $selection)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Set") {
                         onDone((data.languages ?? []).filter { selection.contains($0.id) })

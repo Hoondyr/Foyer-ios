@@ -57,7 +57,9 @@ actor FakeRadarr: RadarrServicing {
         if let queueDetailsFailure { throw queueDetailsFailure }
         return queueDetailsReply
     }
-    func queue() async throws(APIError) -> [RadarrQueueRecord] { try record("queue"); return [] }
+    var queueReply: [RadarrQueueRecord] = []
+    func set(queue: [RadarrQueueRecord]) { queueReply = queue }
+    func queue() async throws(APIError) -> [RadarrQueueRecord] { try record("queue"); return queueReply }
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) { try record("remove") }
     func qualityProfiles() async throws(APIError) -> [QualityProfile] { try record("profiles"); return [] }
     func rootFolders() async throws(APIError) -> [RootFolder] { try record("folders"); return [] }

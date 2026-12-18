@@ -89,7 +89,9 @@ actor FakeSonarr: SonarrServicing {
         if let queueDetailsFailure { throw queueDetailsFailure }
         return queueDetailsReply
     }
-    func queue() async throws(APIError) -> [SonarrQueueRecord] { try record("queue"); return [] }
+    var queueReply: [SonarrQueueRecord] = []
+    func set(queue: [SonarrQueueRecord]) { queueReply = queue }
+    func queue() async throws(APIError) -> [SonarrQueueRecord] { try record("queue"); return queueReply }
     func removeQueueItem(id: Int, blocklist: Bool) async throws(APIError) { try record("remove-queue") }
     func qualityProfiles() async throws(APIError) -> [QualityProfile] { try record("profiles"); return [] }
     func rootFolders() async throws(APIError) -> [RootFolder] { try record("folders"); return [] }

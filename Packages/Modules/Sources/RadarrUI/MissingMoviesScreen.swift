@@ -22,8 +22,8 @@ struct MissingMoviesScreen: View {
     @State private var releaseSearch: ReleaseSearchRequest?
     @State private var confirmSearchAll = false
     @State private var importTarget: RadarrSession?
-    /// Set from the long-press menu, where a navigation link can't push.
-    @State private var opened: MissingMovieRoute?
+    /// Pushes from the long-press menu, where a navigation link can't push.
+    @Environment(\.libraryPush) private var push
 
     /// Passed on from the library list, so a change made from Missing shows there too.
     let onChange: (Movie, UUID) -> Void
@@ -82,17 +82,17 @@ struct MissingMoviesScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 Button("Search All", systemImage: "magnifyingglass") { confirmSearchAll = true }
                     .disabled(list.totalRecords == 0)
+                    // Hung on the button, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Search for all missing movies?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
+                        Button("Search All") { searchAll() }
+                    } message: {
+                        Text(showsServer
+                            ? "Each Radarr server searches its indexers for every monitored movie without a file (\(list.totalRecords) in all). This can take a while."
+                            : "Radarr searches your indexers for every monitored movie without a file (\(list.totalRecords)). This can take a while.")
+                    }
             }
         }
-        .confirmationDialog("Search for all missing movies?", isPresented: $confirmSearchAll, titleVisibility: .visible) {
-            Button("Search All") { searchAll() }
-        } message: {
-            Text(showsServer
-                ? "Each Radarr server searches its indexers for every monitored movie without a file (\(list.totalRecords) in all). This can take a while."
-                : "Radarr searches your indexers for every monitored movie without a file (\(list.totalRecords)). This can take a while.")
-        }
         .navigationDestination(for: MissingMovieRoute.self) { movieScreen($0) }
-        .navigationDestination(item: $opened) { movieScreen($0) }
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
         .sheet(item: $importTarget) { target in
             let client = target.client
@@ -140,8 +140,7 @@ struct MissingMoviesScreen: View {
                 }
                 Spacer(minLength: 0)
                 Button("Search", systemImage: "magnifyingglass") { search(served) }
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
+                    .rowIconButton()
             }
         }
         .contextMenu {
@@ -152,7 +151,7 @@ struct MissingMoviesScreen: View {
                 }
             }
             Button("Unmonitor", systemImage: "bookmark.slash") { unmonitor(served) }
-            Button("Open Movie", systemImage: "film") { opened = MissingMovieRoute(server: served.server.id, id: movie.id) }
+            Button("Open Movie", systemImage: "film") { push(MissingMovieRoute(server: served.server.id, id: movie.id)) }
         }
     }
 

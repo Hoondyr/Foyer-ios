@@ -78,7 +78,7 @@ struct SeriesDetailScreen: View {
                             }
                             .disabled(!model.canToggleSeason(number))
                             if model.fileSeasons.contains(where: { $0.seasonNumber == number }) {
-                                Button("Season Files", systemImage: "doc.on.doc") { filesScope = FilesScope(season: number) }
+                                Button("Season Files", systemImage: "folder") { filesScope = FilesScope(season: number) }
                             }
                             ForEach(addOns.indices, id: \.self) { index in
                                 Button("Season \(addOns[index].title)", systemImage: addOns[index].systemImage) {
@@ -170,7 +170,7 @@ struct SeriesDetailScreen: View {
                     Button("Search Monitored", systemImage: "magnifyingglass") {
                         startSearch(series.title) { () async throws(APIError) -> Int? in try await session.client.searchSeries(id: series.id) }
                     }
-                    Menu("More", systemImage: "ellipsis.circle") {
+                    MoreMenu {
                         Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(series) }
                         Button("Edit", systemImage: "pencil") { editing = true }
                         ForEach(addOns.indices, id: \.self) { index in
@@ -179,7 +179,7 @@ struct SeriesDetailScreen: View {
                             }
                         }
                         if model.fileCount > 0 {
-                            Button("Files", systemImage: "doc.on.doc") { filesScope = FilesScope(season: nil) }
+                            Button("Files", systemImage: "folder") { filesScope = FilesScope(season: nil) }
                             Button("Rename Files", systemImage: "pencil.and.list.clipboard") {
                                 let client = session.client
                                 renaming = RenameRequest { () async throws(APIError) -> [RenamePreview] in try await client.renamePreview(seriesID: series.id) }
@@ -187,12 +187,13 @@ struct SeriesDetailScreen: View {
                         }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
+                    // Hung on the menu, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Delete \(model.series.value?.title ?? "series")?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { Task { await delete(files: false) } }
+                        Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
+                    }
                 }
             }
-        }
-        .confirmationDialog("Delete \(model.series.value?.title ?? "series")?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { Task { await delete(files: false) } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }
@@ -470,8 +471,8 @@ private struct SeasonHeader: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: toggleExpanded)
             HStack(spacing: 18) {
-                Button("Search season", systemImage: "magnifyingglass", action: search)
-                Button("Interactive search", systemImage: "list.bullet.rectangle", action: interactiveSearch)
+                Button("Search Season", systemImage: "magnifyingglass", action: search)
+                Button("Interactive Search", systemImage: "list.bullet.rectangle", action: interactiveSearch)
                 if let season {
                     Button(season.monitored ? "Unmonitor season" : "Monitor season", systemImage: season.monitored ? "bookmark.fill" : "bookmark.slash", action: toggle)
                         .foregroundStyle(isEffectivelyMonitored ? Color.orange : Color.secondary)

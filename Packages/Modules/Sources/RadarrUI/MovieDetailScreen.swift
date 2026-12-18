@@ -146,7 +146,7 @@ struct MovieDetailScreen: View {
                     Button("Interactive Search", systemImage: "list.bullet.rectangle") {
                         releaseSearch = ReleaseSearchRequest(MovieReleaseSearch(client: session.client, movie: movie))
                     }
-                    Menu("More", systemImage: "ellipsis.circle") {
+                    MoreMenu {
                         Button("Refresh & Scan", systemImage: "arrow.clockwise") { refreshAndScan(movie) }
                         Button("Edit", systemImage: "pencil") { editing = true }
                         if !model.files.isEmpty {
@@ -157,12 +157,13 @@ struct MovieDetailScreen: View {
                         }
                         Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
+                    // Hung on the menu, so the question points at it rather than the top of the screen.
+                    .confirmationDialog("Delete \(model.movie.value?.title ?? "movie")?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) { Task { await delete(files: false) } }
+                        Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
+                    }
                 }
             }
-        }
-        .confirmationDialog("Delete \(model.movie.value?.title ?? "movie")?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { Task { await delete(files: false) } }
-            Button("Delete and Remove Files", role: .destructive) { Task { await delete(files: true) } }
         }
         .sensoryFeedback(.success, trigger: successTick)
         .sheet(item: $releaseSearch) { InteractiveSearchScreen(search: $0.search) }

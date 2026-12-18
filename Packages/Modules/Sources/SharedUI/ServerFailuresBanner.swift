@@ -14,7 +14,7 @@ public struct ServerFailuresBanner: View {
         if !failures.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(failures, id: \.server.id) { failure in
-                    Label("Couldn't reach \(failure.server.name): \(failure.error.userMessage)", systemImage: "xmark.circle.fill")
+                    Label("Couldn't reach \(failure.server.name): \(failure.error.userMessage)", systemImage: "xmark.octagon.fill")
                         .font(.footnote)
                         .foregroundStyle(.red)
                 }

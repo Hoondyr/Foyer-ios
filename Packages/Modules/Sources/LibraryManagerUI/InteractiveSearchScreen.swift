@@ -50,17 +50,6 @@ public struct InteractiveSearchScreen: View {
                     .presentationDetents([.medium, .large])
             }
         }
-        .confirmationDialog(
-            "Grab a rejected release?",
-            isPresented: Binding(get: { confirmRejected != nil }, set: { if !$0 { confirmRejected = nil } }),
-            titleVisibility: .visible,
-            presenting: confirmRejected
-        ) { release in
-            Button("Grab Anyway") { Task { await grab(release, confirmed: true) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { release in
-            Text(release.rejections.joined(separator: "\n"))
-        }
         .onChange(of: filter) { feedback.selection() }
         .onChange(of: sortField) { feedback.selection() }
         .onChange(of: descending) { feedback.selection() }
@@ -101,6 +90,13 @@ public struct InteractiveSearchScreen: View {
                         grabState: grabs.state(release.id),
                         grab: { Task { await grab(release, confirmed: false) } }
                     )
+                    // Hung on the card, so the question points at the release it grabs.
+                    .confirmation("Grab a rejected release?", for: release, pending: $confirmRejected) { release in
+                        Button("Grab Anyway") { Task { await grab(release, confirmed: true) } }
+                        Button("Cancel", role: .cancel) {}
+                    } message: { release in
+                        Text(release.rejections.joined(separator: "\n"))
+                    }
                 } header: {
                     // The count rides on the first card's header instead of its own empty section.
                     if release.id == shown.first?.id {
@@ -137,7 +133,7 @@ public struct InteractiveSearchScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
+        ToolbarItem(placement: .confirmationAction) {
             Button("Done") { dismiss() }
         }
         ToolbarItemGroup(placement: .primaryAction) {

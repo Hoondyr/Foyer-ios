@@ -121,6 +121,16 @@ public struct LanguageOption: Decodable, Identifiable, Hashable, Sendable {
     public static func forFiles(_ all: [LanguageOption]) -> [LanguageOption] {
         all.filter { $0.id >= 0 }
     }
+
+    /// "Unknown" (id 0) means no language, so it can't sit next to a real one: ticking a
+    /// language drops Unknown, and ticking Unknown drops the rest.
+    public static let unknownID = 0
+
+    public static func toggling(_ id: Int, in selection: Set<Int>) -> Set<Int> {
+        if selection.contains(id) { return selection.subtracting([id]) }
+        if id == unknownID { return [id] }
+        return selection.subtracting([unknownID]).union([id])
+    }
 }
 
 /// A file the server found for a download, with its current match. Quality and languages stay
@@ -211,6 +221,16 @@ public struct ManualImportFile: Decodable, Identifiable, Hashable, Sendable {
     public var qualityName: String {
         if case let .string(name)? = quality?["quality"]?["name"] { return name }
         return "Unknown"
+    }
+
+    public var qualityID: Int? {
+        if case let .number(id)? = quality?["quality"]?["id"] { return Int(id) }
+        return nil
+    }
+
+    public var languageIDs: Set<Int> {
+        guard case let .array(items) = languages else { return [] }
+        return Set(items.compactMap { (item: JSONValue) -> Int? in if case let .number(id)? = item["id"] { Int(id) } else { nil } })
     }
 
     public var languageNames: [String] {

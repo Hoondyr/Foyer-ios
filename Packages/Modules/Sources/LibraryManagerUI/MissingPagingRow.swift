@@ -20,7 +20,7 @@ public struct MissingPagingRow<Item: Identifiable & Sendable>: View where Item.I
                     Text(error.userMessage).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                 }
                 Spacer()
-                Button("Retry") { Task { await list.loadMore() } }
+                Button("Try Again") { Task { await list.loadMore() } }
                     .buttonStyle(.borderless)
             }
         } else if list.hasMore {

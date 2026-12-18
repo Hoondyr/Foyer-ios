@@ -45,21 +45,18 @@ public struct BulkActionButtons<EditMenu: View>: View {
     }
 
     public var body: some View {
-        HStack(spacing: 12) {
+        FloatingButtons {
             Menu {
                 editMenu
             } label: {
-                Label("Edit \(count)", systemImage: "slider.horizontal.3")
+                Label("Edit \(count)", systemImage: "pencil")
             }
             // Plain glass like Done and Select All: red stays the only accent, on Delete.
             .buttonStyle(.glass)
             Button("Delete \(count)", systemImage: "trash", role: .destructive, action: delete)
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .floatingDestructive()
         }
-        .controlSize(.large)
         .disabled(count == 0 || isRunning)
-        .padding(.bottom, 8)
     }
 }
 
@@ -105,7 +102,7 @@ public struct BulkChoiceSheet<Option: Hashable & Sendable>: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } } }
             .task {
                 guard options == nil else { return }
                 do throws(APIError) { options = try await load() } catch { self.error = error }
@@ -143,8 +140,9 @@ public struct BulkTagsSheet: View {
                     .padding(.vertical, 8)
                 }
                 .navigationTitle("Tags")
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Apply") {
                             apply(selection.sorted(), mode)
@@ -200,7 +198,7 @@ public struct BulkDeleteSheet: View {
             }
             .navigationTitle(prompt?.title ?? "Delete")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isDeleting) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() }.disabled(isDeleting) } }
             .safeAreaInset(edge: .bottom) {
                 Button(titles.count == 1 ? "Delete \(noun.capitalized)" : "Delete \(titles.count) \(nounPlural.capitalized)", systemImage: "trash", role: .destructive) {
                     isDeleting = true
@@ -210,8 +208,7 @@ public struct BulkDeleteSheet: View {
                         if deleted { dismiss() }
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .floatingDestructive()
                 .controlSize(.large)
                 .disabled(isDeleting || titles.isEmpty)
                 .padding(.bottom, 8)
