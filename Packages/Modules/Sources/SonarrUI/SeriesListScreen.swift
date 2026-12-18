@@ -111,9 +111,11 @@ struct SeriesListScreen: View {
         // menu doesn't always push, and navigationDestination(item:) kept rebuilding Missing.
         .navigationDestination(for: ExtraListRoute.self) { route in
             extraLists.first { $0.id == route.id }?.content
+                .popsOnLibraryReselect()
         }
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingEpisodesScreen(sessions: sessions, connectFailures: connectFailures, onChange: { model.replace($0, on: $1) }, onDelete: { Task { await model.load() } })
+                .popsOnLibraryReselect()
         }
         .navigationDestination(for: SeriesRoute.self) { route in
             detail(route)
