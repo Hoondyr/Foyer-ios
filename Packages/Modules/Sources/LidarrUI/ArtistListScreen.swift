@@ -96,6 +96,7 @@ struct ArtistListScreen: View {
         .navigationDestination(item: $justAdded) { route in detail(route) }
         .navigationDestination(for: MissingRoute.self) { _ in
             MissingAlbumsScreen(sessions: sessions, connectFailures: connectFailures)
+                .popsOnLibraryReselect()
         }
         .sheet(item: $addTarget) { target in
             AddArtistScreen(session: target) { artist in

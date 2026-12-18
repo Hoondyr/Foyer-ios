@@ -393,6 +393,7 @@ These record what was actually built or agreed after the design above. Where the
 
 **12b, several servers at once** (branch `feat/multi-server`, plan `docs/superpowers/plans/2026-12-11-parity-12b-multi-server.md`):
 - *(The person, 2026-12-11)* Tapping the Library tab while it's already open goes back to the Series or Movies list, as other apps' tabs do.
+- *(Reported after testing, 2026-12-18)* It didn't from Missing or Missing Subtitles opened from the toolbar (a series opened from them did go back). Those screens now close themselves on the tap as well (`popsOnLibraryReselect()`). Plan `docs/superpowers/plans/2026-12-18-library-tab-pop.md`, branch `fix/library-tab-pop`.
 - The server button in Series and Movies is a menu of ticks: tick several servers to see them as one list. Its label is the server's name, or "2 Servers" with several. The last ticked server can't be unticked. The menu stays open while ticking. Ticks are saved per section (`sonarr.tickedInstances`, `radarr.tickedInstances`); the single server picked before ticks existed carries over.
 - The same show or movie on two servers is two rows. Rows and cards show the server name only when several servers are ticked; equal sort values are ordered by server name.
 - A ticked server that can't be reached doesn't block the others: the list shows what answered, with "Couldn't reach X: reason" and an X at the top. Only when every ticked server fails does the screen show the error.
