@@ -15,6 +15,10 @@ struct SSHTransport: TerminalTransport {
     /// The address to use, asked at each connect: the active route (the fallback when away),
     /// so Reconnect after a network change dials the right one.
     let address: @Sendable @MainActor () -> URL
+    /// Typed into the shell once it's ready (a temporary terminal for `sudo`, Servers S6b).
+    /// Only on the first connect: a reconnect after a reboot must never reboot again.
+    var command: String? = nil
+    let commandSent = Flag()
 
     var key: String { Self.key(for: instance) }
     static func key(for instance: ServiceInstance) -> String { "ssh.\(instance.id.uuidString)" }
@@ -47,6 +51,9 @@ struct SSHTransport: TerminalTransport {
             try await client.withPTY(request) { inbound, outbound in
                 await events.ready()
                 let writer = Unchecked(outbound)
+                if let command, commandSent.takeFirst() {
+                    try await writer.value.write(ByteBuffer(string: command + "\n"))
+                }
                 let output = Unchecked(inbound)
                 try await withThrowingTaskGroup(of: Void.self) { group in
                     group.addTask {
@@ -148,6 +155,13 @@ final class Flag: @unchecked Sendable {
     private var value = false
     func set() { lock.withLock { value = true } }
     var isSet: Bool { lock.withLock { value } }
+    /// True only for the first caller.
+    func takeFirst() -> Bool {
+        lock.withLock {
+            defer { value = true }
+            return !value
+        }
+    }
 }
 
 /// Citadel and NIO SSH types that aren't marked Sendable, handed between tasks that use them

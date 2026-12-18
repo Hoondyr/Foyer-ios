@@ -56,7 +56,26 @@ public struct SSHModule: ServiceModule {
             order: .terminal, destination: AnyView(SSHScreens.terminal(instance: instance)),
             accessory: AnyView(SessionCountBadge(key: SSHTransport.key(for: instance))),
             menu: AnyView(SessionMenuItems(key: SSHTransport.key(for: instance)))
+        ), MachineTile(
+            id: "ssh.tools.\(instance.id)", key: "tools", title: "Tools", systemImage: "wrench.and.screwdriver",
+            badge: nil, troubled: false, order: .tools, destination: AnyView(ToolsScreen(instance: instance))
         )]
+    }
+
+    /// Reboot and Shut Down (Servers S6b): each asks first, then opens a terminal running `sudo`.
+    @MainActor public func machineActions(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineAction] {
+        [
+            MachineAction(
+                id: "ssh.reboot.\(instance.id)", title: "Reboot", systemImage: "restart",
+                confirmMessage: "Foyer opens a terminal on \(instance.name) to run \(Power.reboot.command). Type your password there.",
+                destination: AnyView(SSHScreens.commandTerminal(instance: instance, command: Power.reboot.command))
+            ),
+            MachineAction(
+                id: "ssh.shutdown.\(instance.id)", title: "Shut Down", systemImage: "power",
+                confirmMessage: "Foyer opens a terminal on \(instance.name) to run \(Power.shutDown.command). Type your password there.",
+                destination: AnyView(SSHScreens.commandTerminal(instance: instance, command: Power.shutDown.command))
+            ),
+        ]
     }
 
     @MainActor public func liveMetrics(for instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) -> AsyncStream<LiveReading>? {
@@ -109,6 +128,8 @@ struct SSHMachineScreen: View {
         }
         .refreshable { await footer?.refresh() }
         .navigationTitle(machine.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .machineActionsMenu()
     }
 }
 
@@ -118,16 +139,27 @@ enum SSHScreens {
     static func terminal(instance: ServiceInstance) -> some View {
         SSHTerminalEntry(instance: instance)
     }
+
+    /// A new terminal that types `command` once connected (`sudo` actions: the password is
+    /// typed there, never stored).
+    @MainActor
+    static func commandTerminal(instance: ServiceInstance, command: String) -> some View {
+        SSHTerminalEntry(instance: instance, command: command)
+    }
 }
 
 /// The host's terminal, at the address the app is using for it now (the fallback when away).
 struct SSHTerminalEntry: View {
     let instance: ServiceInstance
+    var command: String? = nil
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
         let environment = environment
         let instance = instance
-        TerminalLauncher(transport: SSHTransport(instance: instance, address: { environment.activeRoutes[instance.id] ?? instance.baseURL }))
+        TerminalLauncher(
+            transport: SSHTransport(instance: instance, address: { environment.activeRoutes[instance.id] ?? instance.baseURL }, command: command),
+            fresh: command != nil
+        )
     }
 }

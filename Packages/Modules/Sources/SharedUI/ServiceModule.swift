@@ -82,6 +82,9 @@ public protocol ServiceModule {
     /// on screen (SSH reads them every 3 seconds). The stream ends when the task reading it is
     /// cancelled. `address` gives the address the app uses now (the fallback when away).
     @MainActor func liveMetrics(for instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) -> AsyncStream<LiveReading>?
+    /// Actions in the machine screen's More menu, such as SSH's Reboot and Shut Down. Each asks
+    /// first, then opens its screen (a terminal running `sudo`).
+    @MainActor func machineActions(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineAction]
     /// Long-press entries on a machine card, such as Containers.
     @MainActor func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut]
 
@@ -124,6 +127,8 @@ extension ServiceModule {
     @MainActor public func machineTiles(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineTile] { [] }
 
     @MainActor public func machineShortcuts(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineShortcut] { [] }
+
+    @MainActor public func machineActions(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> [MachineAction] { [] }
 
     @MainActor public func liveMetrics(for instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) -> AsyncStream<LiveReading>? { nil }
 
@@ -176,4 +181,6 @@ public struct MachineShortcut {
 extension EnvironmentValues {
     /// Tiles other modules add to the machine screen being shown (Portainer's Containers and Stacks).
     @Entry public var machineTiles: [MachineTile] = []
+    /// The More menu's actions for the machine screen being shown (SSH's Reboot and Shut Down).
+    @Entry public var machineActions: [MachineAction] = []
 }

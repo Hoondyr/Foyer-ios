@@ -224,6 +224,7 @@ public struct ServersScreen: View {
             screen
                 .environment(\.machineTiles, tiles(for: machine))
                 .environment(\.machineWebPages, webPages(for: machine))
+                .environment(\.machineActions, actions(for: machine))
         } else {
             ContentUnavailableView("Server Removed", systemImage: "server.rack")
         }
@@ -234,6 +235,14 @@ public struct ServersScreen: View {
         card.joined.flatMap { part -> [MachineTile] in
             guard let instance = instance(for: part), let module = environment.registry.module(for: instance.kindID) else { return [] }
             return module.machineTiles(for: part, instance: instance, context: environment.context)
+        }
+    }
+
+    /// More menu actions from the card and the machines joined to it (SSH's Reboot and Shut Down).
+    private func actions(for card: MachineSummary) -> [MachineAction] {
+        ([card] + card.joined).flatMap { part -> [MachineAction] in
+            guard let instance = instance(for: part), let module = environment.registry.module(for: instance.kindID) else { return [] }
+            return module.machineActions(for: part, instance: instance, context: environment.context)
         }
     }
 

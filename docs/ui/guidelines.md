@@ -111,6 +111,11 @@ One symbol per action. Use these, and add new ones here when you add an action.
 | Text Size (terminal) | `textformat.size` |
 | Leave Without Closing (terminal) | `arrow.uturn.backward` |
 | New terminal session | `plus` |
+| Tools (server tools tile) | `wrench.and.screwdriver` |
+| Processes | `cpu` |
+| System Updates, Upgrade All | `arrow.down.circle` |
+| Kill / Force Kill (a process) | `xmark.circle` / `bolt.circle` |
+| Reboot / Shut Down (a machine) | `restart` / `power` |
 
 ## 7. Type
 

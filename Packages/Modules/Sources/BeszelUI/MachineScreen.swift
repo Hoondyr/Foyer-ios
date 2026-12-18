@@ -50,6 +50,7 @@ struct MachineScreen: View {
                 }
             }
         }
+        .machineActionsMenu()
         .task { await model.load() }
         .refreshable {
             await model.load()

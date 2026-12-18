@@ -76,14 +76,17 @@ public struct SessionCountBadge: View {
 /// SSH stuttered more than other screens).
 public struct TerminalLauncher: View {
     let transport: any TerminalTransport
+    /// Always a new session (a temporary terminal that runs a command), never the last one.
+    let fresh: Bool
     @State private var session: TerminalSession?
     @Environment(\.dismiss) private var dismiss
     private var sessions: TerminalSessions { .shared }
 
     static let textSizes: [CGFloat] = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24]
 
-    public init(transport: any TerminalTransport) {
+    public init(transport: any TerminalTransport, fresh: Bool = false) {
         self.transport = transport
+        self.fresh = fresh
     }
 
     private var mine: [TerminalSession] { sessions.sessions.filter { $0.key == transport.key } }
@@ -119,7 +122,7 @@ public struct TerminalLauncher: View {
                 return
             }
             try? await Task.sleep(for: .milliseconds(350))
-            show(sessions.reopen(transport, shown: true))
+            show(fresh ? sessions.open(transport, shown: true) : sessions.reopen(transport, shown: true))
         }
         .onDisappear {
             if sessions.shown == session?.id { sessions.shown = nil }
