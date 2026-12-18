@@ -63,7 +63,11 @@
 - [x] Replace Done and the bottom buttons with `SheetCancelButton` and the Import menu; the automatic-import confirmation hangs on the menu.
 - [x] Commit.
 
-### Task 4: Guide, check, build
+### Task 4: Rename Files sheet
+
+- [x] `RenameFilesSheet.swift`: bottom button becomes `Button("Rename")` in `.confirmationAction` (accessibility label `buttonTitle`, disabled when nothing is ticked, shown once previews load); subtitle "N of M selected".
+
+### Task 5: Guide, check, build
 
 - [x] `docs/ui/guidelines.md`: section 2 gets an "Action sheet" row (X leading; More and the action's verb trailing, Manual Import); section 3's floating-buttons row drops Import.
 - [x] `python3 scripts/ui_check.py` with no errors.

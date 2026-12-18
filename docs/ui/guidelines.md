@@ -27,7 +27,7 @@ A sheet's top bar has one button on each side at most.
 |---|---|---|
 | Edit or create (changes are lost if you leave) | Cancel | Save / Add / Apply / Deploy (the verb of the change) |
 | Read-only or browse (nothing to lose) | nothing | Done |
-| Action sheet (a list you pick from, then one action runs: Manual Import and its folder sheet) | Cancel | More (`ellipsis`) for options and selection, then the action's verb (Import). When there are two ways to run it, the verb is a `Menu` of both (the folder sheet's Import: Interactive Import, Import Automatically). The verb shows a spinner while it starts, and any "are you sure" hangs on it. *(Approved 2026-12-18: replaces the floating bottom buttons on both.)* |
+| Action sheet (a list you pick from, then one action runs: Manual Import, its folder sheet, Rename Files) | Cancel | More (`ellipsis`) for options and selection, then the action's verb (Import). When there are two ways to run it, the verb is a `Menu` of both (the folder sheet's Import: Interactive Import, Import Automatically). The verb shows a spinner while it starts, and any "are you sure" hangs on it. *(Approved 2026-12-18: replaces the floating bottom buttons on both.)* |
 | Edit sheet with unsaved changes | Cancel asks first ("Discard Changes" / "Keep Editing") and `.interactiveDismissDisabled()` | as above |
 
 **Look of these buttons** (the person, 2026-12-18): **Cancel is an X icon** in every sheet: `Button("Cancel", systemImage: "xmark", role: .cancel)` in `.cancellationAction`, so VoiceOver still says "Cancel". The confirm button stays a **word** (Save, Add, Apply, Deploy, Generate), because the word says what will happen. Done on read-only sheets stays the word "Done".
@@ -45,7 +45,7 @@ Use this table to choose a button's style. If the case isn't listed, use the sys
 |---|---|---|---|
 | Toolbar | system default | system | icon only (section 1) |
 | Floating bottom buttons (bulk Edit/Delete) | secondary: `.glass`; primary: `.glassProminent`; destructive: `.glassProminent` + `.tint(.red)` *(approved 2026-12-18: replaces `.borderedProminent` on red Delete so all floating buttons are glass)* | `.controlSize(.large)` | no bar or blur behind; `padding(.horizontal)` and `padding(.bottom, 8)`; `HStack(spacing: 12)` side by side, `VStack(spacing: 12)` stacked |
-| Big action inside a sheet's content (Delete N in the delete sheet, Rename) | as floating buttons | `.large`, full width | |
+| Big action inside a sheet's content (Delete N in the delete sheet) | as floating buttons | `.large`, full width | |
 | Empty or error state action (`ContentUnavailableView` actions) | `.borderedProminent` | regular | one button; "Try Again" |
 | Inline action inside a list row or card (Manual Import on a queue row, a row's Search) | icon + text: `.bordered`, `.controlSize(.small)`; icon only: `.borderless`, `.labelStyle(.iconOnly)`, `.font(.title3)` | small / title3 | never `.large` in a row |
 | Grab button on a release card | `.borderedProminent`, `.large`, full width | | the one exception: the card *is* the action |
