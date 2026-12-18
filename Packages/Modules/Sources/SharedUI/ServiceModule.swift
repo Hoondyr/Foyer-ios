@@ -62,6 +62,12 @@ public protocol ServiceModule {
 
     /// Extra sections for this kind's server editor (Lidarr: the Deezer art switch).
     @MainActor func serverSettings() -> AnyView?
+    /// For an `.sshKey` kind: the form's key section, bound to the saved secret (the key's id).
+    @MainActor func signInSection(secret: Binding<String>) -> AnyView?
+    /// Rows this module adds to Settings, such as SSH Keys.
+    @MainActor func settingsLinks() -> [SettingsLink]
+    /// Shown above the tab bar on every screen, such as the open terminal sessions button.
+    @MainActor func appOverlay() -> AnyView?
 
     // Servers tab hooks (Beszel, later Portainer and SSH).
     /// The server's machines for the Servers tab, or nil when the kind has none.
@@ -101,6 +107,12 @@ extension ServiceModule {
 
     @MainActor public func serverSettings() -> AnyView? { nil }
 
+    @MainActor public func signInSection(secret: Binding<String>) -> AnyView? { nil }
+
+    @MainActor public func settingsLinks() -> [SettingsLink] { [] }
+
+    @MainActor public func appOverlay() -> AnyView? { nil }
+
     public func machineSource(for instance: ServiceInstance, context: ServiceContext) -> (any MachineSource)? { nil }
 
     @MainActor public func machineScreen(for machine: MachineSummary, instance: ServiceInstance, context: ServiceContext) -> AnyView? { nil }
@@ -124,6 +136,21 @@ public struct InstanceLoadKey: Hashable {
         self.instance = instance
         self.revision = revision
         self.route = route
+    }
+}
+
+/// A row in Settings that opens a module's own screen (SSH Keys).
+public struct SettingsLink: Identifiable {
+    public let id: String
+    public let title: String
+    public let systemImage: String
+    public let destination: AnyView
+
+    public init(id: String, title: String, systemImage: String, destination: AnyView) {
+        self.id = id
+        self.title = title
+        self.systemImage = systemImage
+        self.destination = destination
     }
 }
 

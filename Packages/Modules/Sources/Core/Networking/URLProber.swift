@@ -46,6 +46,7 @@ public struct HTTPProber: URLProber {
 
     /// Asks `<baseURL>/<rule.path>` and accepts only the reply the rule expects.
     public func check(_ baseURL: URL, rule: ProbeRule, timeout: Duration) async -> ProbeResult {
+        if rule.expect == .tcpConnect { return await TCPProbe.check(baseURL, timeout: timeout) }
         let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
         var request = URLRequest(url: baseURL.appending(path: rule.path), timeoutInterval: seconds)
         request.httpMethod = "GET"
@@ -86,6 +87,8 @@ extension HTTPProber {
             struct Status: Decodable { let Version: String }
             guard let status = try? JSONDecoder().decode(Status.self, from: data) else { return false }
             return !status.Version.isEmpty
+        case .tcpConnect:
+            return false
         }
     }
 }

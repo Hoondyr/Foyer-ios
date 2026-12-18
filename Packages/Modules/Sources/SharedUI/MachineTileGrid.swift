@@ -31,6 +31,11 @@ public struct MachineTileGrid: View {
                                     store.update { $0.hide(tile.key) }
                                 }
                                 Button("Edit Tiles", systemImage: "square.grid.2x2") { editing = true }
+                                // A tile's own items, such as Close Session, are destructive: last, after a divider.
+                                if let menu = tile.menu {
+                                    Divider()
+                                    menu
+                                }
                             }
                     }
                 }
@@ -115,6 +120,9 @@ private struct MachineTileView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
+        .overlay(alignment: .topTrailing) {
+            if let accessory = tile.accessory { accessory.padding(8) }
+        }
         .foyerCard()
         .contentShape(.rect(cornerRadius: 16))
     }

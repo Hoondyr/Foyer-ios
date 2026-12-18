@@ -50,6 +50,23 @@ public protocol PortainerServicing: Sendable {
     /// The registry's current digest for "name:tag", asked through the Docker host, signed in
     /// with `auth` (Docker's `X-Registry-Auth`) for a private registry.
     func registryDigest(env: Int, reference: String, auth: String?) async throws(APIError) -> String
+    // Console
+    /// Starts a shell in the container and says where its WebSocket is.
+    func openConsole(env: Int, id: String) async throws(APIError) -> ExecConsole
+    func resizeExec(env: Int, exec: String, cols: Int, rows: Int) async throws(APIError)
+}
+
+/// A shell started in a container: Portainer's WebSocket for it, and the token to open it with.
+public struct ExecConsole: Hashable, Sendable {
+    public let exec: String
+    public let url: URL
+    public let apiKey: String
+
+    public init(exec: String, url: URL, apiKey: String) {
+        self.exec = exec
+        self.url = url
+        self.apiKey = apiKey
+    }
 }
 
 extension PortainerServicing {
@@ -106,6 +123,38 @@ public struct PortainerClient: PortainerServicing {
             Self.json(.post, "api/docker/\(env)/containers/\(id)/recreate", body: Body(PullImage: pullImage), as: Reply.self),
             on: connection
         ).Id
+    }
+
+    /// An interactive shell in the container (bash when it has one), for the console.
+    public func createExec(env: Int, id: String) async throws(APIError) -> String {
+        struct Body: Encodable, Sendable {
+            let AttachStdin = true, AttachStdout = true, AttachStderr = true, Tty = true
+            let Cmd = ["/bin/sh", "-c", "command -v bash >/dev/null && exec bash || exec sh"]
+        }
+        struct Reply: Decodable, Sendable { let Id: String }
+        return try await http.send(Self.json(.post, Self.docker(env, "containers/\(id)/exec"), body: Body(), as: Reply.self), on: connection).Id
+    }
+
+    /// Tells the console's shell its window size.
+    public func resizeExec(env: Int, exec: String, cols: Int, rows: Int) async throws(APIError) {
+        _ = try await http.send(Endpoint.empty(.post, Self.docker(env, "exec/\(exec)/resize"), query: [
+            .init(name: "h", value: String(rows)), .init(name: "w", value: String(cols)),
+        ]), on: connection)
+    }
+
+    /// Portainer's WebSocket for an exec: `ws` or `wss` like the server's address.
+    public func execWebSocketURL(env: Int, exec: String) -> URL? {
+        let url = connection.baseURL.appending(path: "api/websocket/exec")
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        components.scheme = components.scheme == "https" ? "wss" : "ws"
+        components.queryItems = [.init(name: "id", value: exec), .init(name: "endpointId", value: String(env))]
+        return components.url
+    }
+
+    public func openConsole(env: Int, id: String) async throws(APIError) -> ExecConsole {
+        let exec = try await createExec(env: env, id: id)
+        guard let url = execWebSocketURL(env: env, exec: exec) else { throw .invalidURL(connection.baseURL.absoluteString) }
+        return ExecConsole(exec: exec, url: url, apiKey: connection.apiKey)
     }
 
     public func rename(env: Int, id: String, to name: String) async throws(APIError) {

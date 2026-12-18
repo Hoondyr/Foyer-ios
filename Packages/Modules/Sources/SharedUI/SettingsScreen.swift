@@ -26,10 +26,12 @@ public struct SettingsScreen: View {
                                     InstanceRow(instance: instance, kind: kind)
                                 }
                                 .tint(.primary)
-                                Button("Open Web UI", systemImage: "safari") {
-                                    openURL(environment.activeRoutes[instance.id] ?? instance.baseURL)
+                                if kind.signIn != .sshKey {
+                                    Button("Open Web UI", systemImage: "safari") {
+                                        openURL(environment.activeRoutes[instance.id] ?? instance.baseURL)
+                                    }
+                                    .rowIconButton()
                                 }
-                                .rowIconButton()
                             }
                             .contextMenu {
                                 Button("Edit", systemImage: "pencil") { editing = .edit(instance, kind) }
@@ -55,6 +57,19 @@ public struct SettingsScreen: View {
                         systemImage: "server.rack",
                         description: Text("Add Sonarr, Radarr or another service to get started.")
                     )
+                }
+            }
+
+            let links = environment.registry.settingsLinks
+            if !links.isEmpty {
+                Section {
+                    ForEach(links) { link in
+                        NavigationLink {
+                            link.destination
+                        } label: {
+                            Label(link.title, systemImage: link.systemImage)
+                        }
+                    }
                 }
             }
 

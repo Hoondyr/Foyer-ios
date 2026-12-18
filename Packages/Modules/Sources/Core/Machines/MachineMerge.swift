@@ -48,7 +48,7 @@ public struct MachineLinks: RawRepresentable, Hashable, Sendable {
     }
 }
 
-/// Puts each Docker machine on its metrics machine's card.
+/// Puts each Docker machine on its metrics machine's card, and each SSH host on its picked card.
 public enum MachineMerge {
     /// Hand links first; then, for the rest, a Docker machine joins the first free metrics machine
     /// with the same name (case-insensitive), then the same host, then whose name or host is the
@@ -93,6 +93,20 @@ public enum MachineMerge {
             if let pick { join(pick, docker) }
         }
 
-        return MachinesModel.sorted(cards + dockers.filter { !taken.contains($0.id) })
+        var all = cards + dockers.filter { !taken.contains($0.id) }
+        for ssh in machines.filter({ $0.role == .ssh }) {
+            let target: Int? = switch ssh.pick {
+            case .none: nil
+            case let .machine(id): all.firstIndex { $0.id == id || $0.joined.contains { $0.id == id } }
+            case .automatic: all.firstIndex { $0.role == .metrics && same($0.host, ssh.host) }
+                ?? all.firstIndex { $0.role != .ssh && same($0.host, ssh.host) }
+            }
+            if let target {
+                all[target].joined.append(ssh)
+            } else {
+                all.append(ssh)
+            }
+        }
+        return MachinesModel.sorted(all)
     }
 }

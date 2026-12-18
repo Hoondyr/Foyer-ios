@@ -34,6 +34,8 @@ targets:
         product: BeszelUI
       - package: Modules
         product: PortainerUI
+      - package: Modules
+        product: SSHUI
     info:
       path: App/Info.plist
       properties:

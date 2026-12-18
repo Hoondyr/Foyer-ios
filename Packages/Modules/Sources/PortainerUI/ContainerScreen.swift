@@ -2,6 +2,7 @@ import Core
 import PortainerCore
 import SharedUI
 import SwiftUI
+import TerminalUI
 
 /// One container: state, live use, ports, settings, logs and actions.
 struct ContainerScreen: View {
@@ -45,6 +46,13 @@ struct ContainerScreen: View {
                         LogsScreen(env: env, id: model.id, name: details.name, client: client)
                     } label: {
                         Label("Logs", systemImage: "text.alignleft")
+                    }
+                    if details.state == .running {
+                        NavigationLink {
+                            TerminalLauncher(transport: ConsoleTransport(client: client, env: env, container: model.id, name: details.name))
+                        } label: {
+                            Label("Console", systemImage: "terminal")
+                        }
                     }
                 }
                 if !details.environment.isEmpty {

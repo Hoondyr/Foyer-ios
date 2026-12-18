@@ -103,3 +103,65 @@ import Testing
         #expect(MachineMerge.merge([only], links: MachineLinks()) == [only])
     }
 }
+
+@Suite struct SSHMachineMergeTests {
+    let hub = UUID()
+    let sshServer = UUID()
+
+    func beszel(_ name: String, host: String? = nil) -> MachineSummary {
+        MachineSummary(id: MachineID(server: hub, key: name), name: name, host: host, status: .up, kindID: "beszel", serverName: "Hub")
+    }
+
+    func ssh(host: String, pick: MachinePick) -> MachineSummary {
+        MachineSummary(id: MachineID(server: sshServer, key: "ssh"), name: "My SSH", host: host, status: .up, kindID: "ssh",
+                       serverName: "My SSH", role: .ssh, pick: pick)
+    }
+
+    @Test func sshJoinsPickedMachine() {
+        let merged = MachineMerge.merge([beszel("nas", host: "10.0.0.2"), beszel("pi", host: "10.0.0.3"),
+                                         ssh(host: "10.0.0.2", pick: .machine(MachineID(server: hub, key: "pi")))], links: MachineLinks())
+        #expect(merged.count == 2)
+        #expect(merged.first { $0.name == "pi" }?.joined.map(\.role) == [.ssh])
+        #expect(merged.first { $0.name == "nas" }?.joined.isEmpty == true)
+    }
+
+    @Test func sshWithoutMachineHasOwnCard() {
+        let merged = MachineMerge.merge([beszel("nas", host: "10.0.0.2"), ssh(host: "10.0.0.2", pick: .none)], links: MachineLinks())
+        #expect(merged.count == 2)
+        #expect(merged.contains { $0.role == .ssh && $0.joined.isEmpty })
+        #expect(merged.first { $0.name == "nas" }?.joined.isEmpty == true)
+    }
+
+    @Test func defaultMachineMatchesHost() {
+        let merged = MachineMerge.merge([beszel("nas", host: "NAS.local"), beszel("pi", host: "pi.local"), ssh(host: "nas.local", pick: .automatic)],
+                                        links: MachineLinks())
+        #expect(merged.count == 2)
+        #expect(merged.first { $0.name == "nas" }?.joined.map(\.kindID) == ["ssh"])
+        let alone = MachineMerge.merge([beszel("pi", host: "pi.local"), ssh(host: "nas.local", pick: .automatic)], links: MachineLinks())
+        #expect(alone.count == 2)
+    }
+
+    @Test func savedPickRoundTrips() {
+        let id = MachineID(server: hub, key: "abc")
+        #expect(MachinePick(saved: MachinePick.machine(id).saved) == .machine(id))
+        #expect(MachinePick(saved: nil) == .automatic)
+        #expect(MachinePick(saved: "") == MachinePick.none)
+    }
+}
+
+@Suite struct SSHAddressTests {
+    @Test func buildsAnSSHURL() {
+        #expect(SSHAddress.url(address: "nas.local", username: "me")?.absoluteString == "ssh://me@nas.local:22")
+        #expect(SSHAddress.url(address: "ssh://root@10.0.0.2:2222/", username: "me")?.absoluteString == "ssh://me@10.0.0.2:2222")
+        #expect(SSHAddress.url(address: "http://nas.local", username: "me") == nil)
+        #expect(SSHAddress.url(address: "nas.local", username: " ") == nil)
+        #expect(SSHAddress.url(address: "nas.local:70000", username: "me") == nil)
+    }
+
+    @Test func readsTheParts() throws {
+        let url = try #require(SSHAddress.url(address: "nas.local:2222", username: "me"))
+        #expect(SSHAddress.parts(of: url) == SSHAddress.Parts(username: "me", host: "nas.local", port: 2222))
+        #expect(SSHAddress.formAddress(url) == "nas.local:2222")
+        #expect(SSHAddress.formAddress(try #require(SSHAddress.url(address: "nas.local", username: "me"))) == "nas.local")
+    }
+}

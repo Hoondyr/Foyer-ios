@@ -180,4 +180,38 @@ private actor Asked {
         #expect(await fake.calls.contains("recreate alpha pull=true"))
         #expect(await fake.count("digest") == 4)
     }
+
+    /// UserDefaults of its own, so saved results don't leak between tests.
+    func defaults() -> UserDefaults {
+        let name = "ImageUpdateCacheTests.\(UUID().uuidString)"
+        return UserDefaults(suiteName: name)!
+    }
+
+    @Test func savedResultsSurviveANewCache() {
+        let defaults = defaults()
+        let date = Date(timeIntervalSince1970: 1_000_000)
+        ImageUpdateCache(defaults: defaults).store(["c1": .updateAvailable, "c2": .upToDate], server: server, env: 3, at: date)
+        let again = ImageUpdateCache(defaults: defaults).results(server: server, env: 3)
+        #expect(again?.statuses == ["c1": .updateAvailable, "c2": .upToDate])
+        #expect(again?.date == date)
+    }
+
+    @Test func oldResultsStillCount() {
+        let cache = ImageUpdateCache(defaults: defaults())
+        let now = Date.now
+        cache.store(["c1": .updateAvailable], server: server, env: 3, at: now.addingTimeInterval(-3 * 3600))
+        #expect(cache.results(server: server, env: 3)?.statuses["c1"] == .updateAvailable)
+        #expect(!cache.isFresh(server: server, env: 3, maxAge: 3600, now: now))
+        #expect(cache.isFresh(server: server, env: 3, maxAge: 4 * 3600, now: now))
+        #expect(!cache.isFresh(server: server, env: 4, maxAge: 3600, now: now))
+    }
+
+    @Test func refreshRunsOnceWhenDue() async {
+        let fake = await fake()
+        let cache = ImageUpdateCache(defaults: defaults())
+        await cache.refreshIfDue(server: server, env: 3, client: fake, credentials: { [] })
+        await cache.refreshIfDue(server: server, env: 3, client: fake, credentials: { [] })
+        #expect(await fake.count("digest") == 2)
+        #expect(cache.results(server: server, env: 3)?.statuses["alpha"] == .updateAvailable)
+    }
 }

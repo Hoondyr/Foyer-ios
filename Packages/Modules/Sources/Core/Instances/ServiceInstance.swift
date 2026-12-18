@@ -12,8 +12,11 @@ public struct ServiceInstance: Codable, Hashable, Sendable, Identifiable {
     public var fallbackURL: URL?
     /// Servers of other kinds this one serves, by kind id (a Bazarr server's Sonarr and Radarr).
     public var links: [String: UUID]?
+    /// SSH: the card it joins, as `MachinePick.saved`.
+    public var machine: String?
 
-    public init(id: UUID = UUID(), kindID: String, name: String, baseURL: URL, isEnabled: Bool = true, fallbackURL: URL? = nil, links: [String: UUID]? = nil) {
+    public init(id: UUID = UUID(), kindID: String, name: String, baseURL: URL, isEnabled: Bool = true, fallbackURL: URL? = nil, links: [String: UUID]? = nil,
+                machine: String? = nil) {
         self.id = id
         self.kindID = kindID
         self.name = name
@@ -21,5 +24,6 @@ public struct ServiceInstance: Codable, Hashable, Sendable, Identifiable {
         self.isEnabled = isEnabled
         self.fallbackURL = fallbackURL
         self.links = links
+        self.machine = machine
     }
 }
