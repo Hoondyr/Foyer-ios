@@ -50,8 +50,10 @@ public final class SessionList {
         }
     }
 
+    /// Sessions open for one place, for the red count on its Terminal tile. The one on screen
+    /// (`excluding`) isn't counted, so the tile doesn't show 1 while its terminal opens.
     public func count(forKey key: String, excluding shown: UUID? = nil) -> Int {
-        sessions.filter { $0.key == key }.count // RED stub
+        sessions.filter { $0.key == key && $0.id != shown }.count
     }
 
     /// The sessions connected or connecting, noted when the app goes to the background.
