@@ -20,6 +20,12 @@ extension MachineSummary {
     /// This card with live numbers laid over Beszel's: the reading for the card itself, else for
     /// an SSH host joined to it. A value the reading doesn't have keeps Beszel's.
     public func applyingLive(_ readings: [MachineID: LiveReading]) -> MachineSummary {
-        self // RED stub
+        let reading = readings[id] ?? joined.lazy.filter { $0.role == .ssh }.compactMap { readings[$0.id] }.first
+        guard let reading else { return self }
+        var copy = self
+        copy.cpu = reading.cpu ?? cpu
+        copy.memory = reading.memory ?? memory
+        copy.temperature = reading.temperature ?? temperature
+        return copy
     }
 }
