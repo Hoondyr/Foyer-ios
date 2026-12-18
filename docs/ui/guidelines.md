@@ -1,6 +1,6 @@
 # Foyer UI guidelines
 
-**Status:** draft for the person's review (2026-12-18). Rules marked *(proposed)* change how some screens look today and need the person's OK before code follows them. Everything else is already how most of the app works, written down.
+**Status:** approved by the person on 2026-12-18. New rules are added as decisions are made; a rule the person hasn't approved yet is marked "(proposed)" in italics.
 
 Every new screen, and every change to an existing one, follows this file. Run the `foyer-ui-check` skill (`.claude/skills/foyer-ui-check/`) before you send a test build with UI changes. If a rule here and a later entry in the parity spec's "Decisions made while building" differ, the newer one wins, and this file is updated to match.
 
@@ -8,13 +8,13 @@ The app should feel like Apple made it. So the first rule is: **use the system c
 
 ## 1. Navigation bars and toolbars
 
-- Tab roots (Library, Activity, Calendar, Servers, Settings) have a large title. Every pushed screen and every sheet uses `.navigationBarTitleDisplayMode(.inline)`. *(proposed: the Portainer and Beszel screens pushed from the Servers tab have large titles today, while the arr screens pushed from Library are inline.)*
+- Tab roots (Library, Activity, Calendar, Servers, Settings) have a large title. Every pushed screen and every sheet uses `.navigationBarTitleDisplayMode(.inline)`. *(Approved 2026-12-18: the Portainer and Beszel screens pushed from the Servers tab have large titles today, while the arr screens pushed from Library are inline.)*
 - Detail screens for series, movies, artists and albums show no title in the bar (the header shows it). Keep the empty `.principal` item so the back button's long-press history still names the screen.
 - Toolbar buttons are **icons only**, written as `Button("Name", systemImage: "…")` or `Label("Name", systemImage: "…")` so VoiceOver reads the name. Never a bare `Image(systemName:)` in a toolbar.
 - **Order, leading side:** server tick menu (`ServerTickMenu`) when there are several servers, then the Missing / Lists button on library tabs.
 - **Order, trailing side** (`.primaryAction`, left to right): the screen's main action (Monitor toggle, + Add), then Select, then Sort and Filter, then **More** last.
 - **At most three trailing items.** Anything more goes into More.
-- **More menu:** `Menu("More", systemImage: "ellipsis")`. Always named "More", never "Actions". *(proposed: `ellipsis` instead of `ellipsis.circle`, because the bar's glass already draws the circle and `ellipsis.circle` draws a second ring inside it.)*
+- **More menu:** `Menu("More", systemImage: "ellipsis")`. Always named "More", never "Actions". *(Approved 2026-12-18: `ellipsis` instead of `ellipsis.circle`, because the bar's glass already draws the circle and `ellipsis.circle` draws a second ring inside it.)*
 - **Filter icon:** `line.3.horizontal.decrease.circle`, and the `.fill` variant while a filter other than All is on.
 - **Select mode:** the Select button is `checkmark.circle`. While selecting, the trailing items become Select All / Deselect All and Done (text), and everything else hides.
 - No `.bottomBar` toolbars. Bottom actions float (section 3).
@@ -43,7 +43,7 @@ Use this table to choose a button's style. If the case isn't listed, use the sys
 | Where | Style | Size | Notes |
 |---|---|---|---|
 | Toolbar | system default | system | icon only (section 1) |
-| Floating bottom buttons (bulk Edit/Delete, Import, folder sheet) | secondary: `.glass`; primary: `.glassProminent`; destructive: `.glassProminent` + `.tint(.red)` *(proposed: replaces `.borderedProminent` on red Delete so all floating buttons are glass)* | `.controlSize(.large)` | no bar or blur behind; `padding(.horizontal)` and `padding(.bottom, 8)`; `HStack(spacing: 12)` side by side, `VStack(spacing: 12)` stacked |
+| Floating bottom buttons (bulk Edit/Delete, Import, folder sheet) | secondary: `.glass`; primary: `.glassProminent`; destructive: `.glassProminent` + `.tint(.red)` *(approved 2026-12-18: replaces `.borderedProminent` on red Delete so all floating buttons are glass)* | `.controlSize(.large)` | no bar or blur behind; `padding(.horizontal)` and `padding(.bottom, 8)`; `HStack(spacing: 12)` side by side, `VStack(spacing: 12)` stacked |
 | Big action inside a sheet's content (Delete N in the delete sheet, Rename) | as floating buttons | `.large`, full width | |
 | Empty or error state action (`ContentUnavailableView` actions) | `.borderedProminent` | regular | one button; "Try Again" |
 | Inline action inside a list row or card (Manual Import on a queue row, a row's Search) | icon + text: `.bordered`, `.controlSize(.small)`; icon only: `.borderless`, `.labelStyle(.iconOnly)`, `.font(.title3)` | small / title3 | never `.large` in a row |
