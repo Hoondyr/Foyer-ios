@@ -92,14 +92,56 @@ public struct CronSchedule: Hashable, Sendable {
     var dayOfWeekRestricted: Bool { !(fields.count == 5 && fields[4].hasPrefix("*")) }
 
     public var description: String {
-        "" // RED stub
+        if isReboot { return "At startup" }
+        let f = fields
+        let single = { (text: String) -> Int? in Int(text) }
+        if f.allSatisfy({ $0 == "*" }) { return "Every minute" }
+        if f[0].hasPrefix("*/"), f[1...].allSatisfy({ $0 == "*" }), let n = Int(f[0].dropFirst(2)) {
+            return n == 1 ? "Every minute" : "Every \(n) minutes"
+        }
+        guard let minute = single(f[0]) else { return f.joined(separator: " ") }
+        if f[1...].allSatisfy({ $0 == "*" }) { return "Every hour at :" + Self.two(minute) }
+        guard let hour = single(f[1]) else { return f.joined(separator: " ") }
+        let time = Self.two(hour) + ":" + Self.two(minute)
+        if f[2] == "*", f[3] == "*", f[4] == "*" { return "Every day at \(time)" }
+        if f[2] == "*", f[3] == "*", weekdays.count == 1, let day = weekdays.first, !f[4].contains(where: { ",-/*".contains($0) }) {
+            return "Every \(Self.weekdayWords[day]) at \(time)"
+        }
+        if let day = single(f[2]), f[3] == "*", f[4] == "*" { return "Monthly on day \(day) at \(time)" }
+        return f.joined(separator: " ")
     }
 
     private static func two(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
 
     /// The next run strictly after `date`, or nil for `@reboot` (or nothing within a year).
     public func nextRun(after date: Date, calendar: Calendar) -> Date? {
-        nil // RED stub
+        guard !isReboot else { return nil }
+        let start = date.addingTimeInterval(60)
+        let firstDay = calendar.startOfDay(for: start)
+        let sortedHours = hours.sorted()
+        let sortedMinutes = minutes.sorted()
+        for offset in 0...366 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: firstDay) else { continue }
+            let parts = calendar.dateComponents([.month, .day, .weekday], from: day)
+            guard let month = parts.month, let dayOfMonth = parts.day, let weekday = parts.weekday, months.contains(month) else { continue }
+            let domMatch = days.contains(dayOfMonth)
+            let dowMatch = weekdays.contains(weekday - 1)
+            let dayMatches: Bool
+            switch (dayOfMonthRestricted, dayOfWeekRestricted) {
+            case (true, true): dayMatches = domMatch || dowMatch
+            case (true, false): dayMatches = domMatch
+            case (false, true): dayMatches = dowMatch
+            case (false, false): dayMatches = true
+            }
+            guard dayMatches else { continue }
+            for hour in sortedHours {
+                for minute in sortedMinutes {
+                    guard let candidate = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) else { continue }
+                    if candidate > date { return candidate }
+                }
+            }
+        }
+        return nil
     }
 }
 
@@ -142,7 +184,9 @@ public struct Crontab: Hashable, Sendable {
     public var lines: [CrontabLine]
 
     public init(parsing text: String) {
-        lines = [] // RED stub
+        var raw = text.components(separatedBy: "\n")
+        if raw.last == "" { raw.removeLast() }
+        lines = raw.map(CrontabLine.parse)
     }
 
     /// Always ends with a newline (cron ignores a last line without one).
@@ -157,8 +201,10 @@ public struct Crontab: Hashable, Sendable {
         }
     }
 
+    /// Whether `job` is still on its line, unchanged: the check before writing an edit or a
+    /// delete made from an older copy.
     public func holds(_ job: CrontabJob) -> Bool {
-        false // RED stub
+        jobs.contains(job)
     }
 
     public func replacing(index: Int, schedule: String, command: String) -> Crontab {
@@ -201,10 +247,31 @@ public enum CronCommands {
 
     /// Replaces the whole crontab with `crontab`.
     public static func write(_ crontab: Crontab) -> String {
-        "" // RED stub
+        "crontab - <<'FOYER_CRONTAB'\n" + crontab.text + "FOYER_CRONTAB\n"
     }
 
     public static func parseSystem(_ output: String) -> [SystemCronJob] {
-        [] // RED stub
+        var file = ""
+        var jobs: [SystemCronJob] = []
+        for (index, raw) in output.split(separator: "\n").enumerated() {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.hasPrefix("@@file ") {
+                file = String(line.dropFirst(7))
+                continue
+            }
+            guard !line.isEmpty, !line.hasPrefix("#") else { continue }
+            let id = "\(file):\(index)"
+            if line.hasPrefix("@") {
+                let parts = line.split(maxSplits: 2, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
+                if parts.count == 3, let schedule = CronSchedule(parts[0]) {
+                    jobs.append(SystemCronJob(file: file, schedule: schedule, user: parts[1], command: parts[2], id: id))
+                }
+                continue
+            }
+            let parts = line.split(maxSplits: 6, omittingEmptySubsequences: true, whereSeparator: \.isWhitespace).map(String.init)
+            guard parts.count == 7, let schedule = CronSchedule(parts[0..<5].joined(separator: " ")) else { continue }
+            jobs.append(SystemCronJob(file: file, schedule: schedule, user: parts[5], command: parts[6], id: id))
+        }
+        return jobs
     }
 }

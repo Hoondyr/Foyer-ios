@@ -23,7 +23,19 @@ public enum AuthorizedKeys {
     ]
 
     public static func parse(_ text: String) -> [AuthorizedKey] {
-        [] // RED stub
+        text.split(separator: "\n", omittingEmptySubsequences: false).enumerated().compactMap { index, raw in
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty, !line.hasPrefix("#") else { return nil }
+            var fields = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+            var options: String?
+            if let first = fields.first, !types.contains(first) {
+                options = first
+                fields.removeFirst()
+            }
+            guard fields.count >= 2, types.contains(fields[0]), let fingerprint = fingerprint(ofBlob: fields[1]) else { return nil }
+            return AuthorizedKey(line: index + 1, options: options, type: fields[0], blob: fields[1],
+                                 comment: fields.dropFirst(2).joined(separator: " "), fingerprint: fingerprint)
+        }
     }
 
     public static func fingerprint(ofBlob blob: String) -> String? {
@@ -34,11 +46,17 @@ public enum AuthorizedKeys {
 
     /// The base64 part of an OpenSSH public key line.
     public static func blob(ofPublicKey publicKey: String) -> String? {
-        nil // RED stub
+        let fields = publicKey.split(separator: " ").map(String.init)
+        guard let index = fields.firstIndex(where: { types.contains($0) }), index + 1 < fields.count else { return nil }
+        return fields[index + 1]
     }
 
     /// Every line without that key; written back with `cat >` so the file keeps its permissions.
+    /// Only when grep ran (exit 0 or 1): a grep error must never empty the file. Ends with
+    /// `@@exit <status>`.
     public static func removeCommand(blob: String) -> String {
-        "" // RED stub
+        "grep -vF -- \(InstallCommand.quoted(blob)) ~/.ssh/authorized_keys > ~/.ssh/.authorized_keys.foyer; "
+            + "[ $? -le 1 ] && cat ~/.ssh/.authorized_keys.foyer > ~/.ssh/authorized_keys; status=$?; "
+            + "rm -f ~/.ssh/.authorized_keys.foyer; echo \"@@exit $status\""
     }
 }

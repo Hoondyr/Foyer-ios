@@ -20,12 +20,16 @@ public enum Tmux {
     public static let listWithCheckCommand = "command -v tmux >/dev/null 2>&1 || echo @@none; " + listCommand
 
     public static func parse(_ output: String) -> [TmuxSession] {
-        [] // RED stub
+        output.split(whereSeparator: \.isNewline).compactMap { line in
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            guard fields.count == 3, !fields[0].isEmpty, let windows = Int(fields[1]), let attached = Int(fields[2]) else { return nil }
+            return TmuxSession(name: fields[0], windows: windows, attached: attached)
+        }
     }
 
     /// Attaches, or starts the session when it isn't running (so a reconnect always lands in it).
     public static func attachCommand(_ name: String) -> String {
-        "" // RED stub
+        "tmux new-session -A -s " + InstallCommand.quoted(name)
     }
 
     public static func killCommand(_ name: String) -> String {
@@ -38,10 +42,13 @@ public enum Tmux {
 
     /// tmux refuses `.` and `:` in names.
     public static func isValidName(_ name: String) -> Bool {
-        true // RED stub
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        return !trimmed.isEmpty && !trimmed.contains(".") && !trimmed.contains(":")
     }
 
     public static func nextName(existing: [String]) -> String {
-        "" // RED stub
+        var number = 1
+        while existing.contains("foyer-\(number)") { number += 1 }
+        return "foyer-\(number)"
     }
 }

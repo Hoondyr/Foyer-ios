@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-servers-design.md`: "Server tools over SSH", the "tmux direction for S6c" and "S6c design, 2026-12-18".
 
-**Status:** planned 2026-12-18. Branch `feat/servers-s6`, after S6b's merge.
+**Status:** built 2026-12-18 on `feat/servers-s6` (RED pushed; GREEN, review and test build next).
 
 ## Global Constraints
 - No new dependencies.

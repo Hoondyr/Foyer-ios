@@ -329,6 +329,12 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **Cron Jobs:** the user's crontab: each job's schedule in words ("Every day at 03:00") and its next run; Add, Edit, Delete (asks first); a schedule helper with presets (every N minutes, hourly, daily, weekly, monthly) or a custom five-field schedule. Comments and variables in the crontab are kept as they are. System cron (`/etc/crontab`, `/etc/cron.d`) is shown read-only.
 - **Systemd and System Logs** (S6c2) as in "Server tools over SSH". Root actions try `sudo -n` quietly first; if the server wants a password, they open a terminal like Upgrade All.
 
+### S6c1 builder's calls, 2026-12-18
+- **Removing a key never empties the file by accident:** the file is rewritten only when `grep -v` ran (exit 0 or 1). A read error leaves it alone.
+- **Cron saves read first:** each save reads the crontab again. An edit or delete applies only if that line still holds the same job; otherwise "The crontab changed on the server. Try again." A new job is added to the end of the fresh copy.
+- **tmux stays lower case** in titles ("New tmux Session"). The UI check knows it (`LOWERCASE_NAMES`).
+- **Rename a tmux session** uses an alert with a text field, like Rename Container.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.
