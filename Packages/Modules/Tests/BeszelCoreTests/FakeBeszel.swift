@@ -11,10 +11,15 @@ actor FakeBeszel: BeszelServicing {
     var held: Set<ChartRange> = []
     private var waiting: [ChartRange: CheckedContinuation<Void, Never>] = [:]
     private(set) var statsCalls: [ChartRange] = []
+    var latest: StatsRecord?
+    var latestError: APIError?
+    private(set) var latestCalls = 0
 
     func setSystems(_ systems: [BeszelSystem]) { systemList = systems }
     func setStats(_ records: [StatsRecord], for range: ChartRange) { statsByRange[range] = records }
     func failStats(_ error: APIError?) { statsError = error }
+    func setLatest(_ record: StatsRecord?) { latest = record }
+    func failLatest(_ error: APIError?) { latestError = error }
     func hold(_ range: ChartRange) { held.insert(range) }
     func release(_ range: ChartRange) { held.remove(range); waiting.removeValue(forKey: range)?.resume() }
     func isWaiting(_ range: ChartRange) -> Bool { waiting[range] != nil }
@@ -27,6 +32,12 @@ actor FakeBeszel: BeszelServicing {
         if held.contains(range) { await withCheckedContinuation { waiting[range] = $0 } }
         if let statsError { throw statsError }
         return statsByRange[range] ?? []
+    }
+
+    func latestStats(system: String) async throws(APIError) -> StatsRecord? {
+        latestCalls += 1
+        if let latestError { throw latestError }
+        return latest
     }
 
     func containerStats(system: String, range: ChartRange, now: Date) async throws(APIError) -> [ContainerStatsRecord] { [] }

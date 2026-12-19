@@ -14,6 +14,10 @@ private struct FakeModule: ServiceModule {
     func testConnection(baseURL: URL, apiKey: String, context: ServiceContext) async throws(APIError) -> String { "1.0" }
 }
 
+private struct NoConnections: ConnectionProvider {
+    func connection(for instance: ServiceInstance) async throws(APIError) -> Connection { throw .timedOut }
+}
+
 @MainActor
 @Suite struct ServiceRegistryTests {
     let sonarr = ServiceKind(id: "sonarr", displayName: "Sonarr", systemImage: "tv", defaultPort: 8989)
@@ -28,5 +32,11 @@ private struct FakeModule: ServiceModule {
     @Test func kindsKeepRegistrationOrder() {
         let registry = ServiceRegistry(modules: [FakeModule(kind: radarr), FakeModule(kind: sonarr)])
         #expect(registry.kinds == [radarr, sonarr])
+    }
+
+    @Test func homeCardsDefaultToNone() {
+        let registry = ServiceRegistry(modules: [FakeModule(kind: sonarr)])
+        let instance = ServiceInstance(kindID: "sonarr", name: "Sonarr", baseURL: URL(string: "http://s")!)
+        #expect(registry.homeCards(instances: [instance], context: ServiceContext(http: HTTPClient(), connections: NoConnections())).isEmpty)
     }
 }

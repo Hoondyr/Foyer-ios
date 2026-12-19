@@ -53,6 +53,42 @@ import TestSupport
     }
 }
 
+@Suite struct BeszelDiskSizeTests {
+    let hub = ServerTag(id: UUID(), name: "Home Beszel")
+
+    @Test func machinesFillDiskSizes() async throws {
+        var info = SystemInfo(cpu: 10, diskPercent: 19.2)
+        info.extraDiskPercent = ["media": 71]
+        let fake = FakeBeszel()
+        await fake.setSystems([BeszelSystem(id: "s1", name: "nas", status: .up, info: info)])
+        await fake.setLatest(record(1) {
+            $0.diskTotalGB = 250
+            $0.diskUsedGB = 48
+            $0.extraDisks = ["media": ExtraDisk(totalGB: 10000, usedGB: 7100)]
+        })
+        let nas = try #require(try await BeszelMachines(server: hub, client: fake).machines().first)
+        #expect(nas.disks == [
+            DiskUsage(name: "Root", percent: 19.2, usedGB: 48, totalGB: 250),
+            DiskUsage(name: "media", percent: 71, usedGB: 7100, totalGB: 10000),
+        ])
+    }
+
+    @Test func machinesKeepPercentWhenStatsFail() async throws {
+        let fake = FakeBeszel()
+        await fake.setSystems([BeszelSystem(id: "s1", name: "nas", status: .up, info: SystemInfo(cpu: 10, diskPercent: 19.2))])
+        await fake.failLatest(.timedOut)
+        let nas = try #require(try await BeszelMachines(server: hub, client: fake).machines().first)
+        #expect(nas.disks == [DiskUsage(name: "Root", percent: 19.2)])
+    }
+
+    @Test func downMachineSkipsStatsCall() async throws {
+        let fake = FakeBeszel()
+        await fake.setSystems([BeszelSystem(id: "s1", name: "nas", status: .down)])
+        _ = try await BeszelMachines(server: hub, client: fake).machines()
+        #expect(await fake.latestCalls == 0)
+    }
+}
+
 @Suite struct ChartSeriesTests {
     @Test func memoryPercentPrefersBytes() {
         let records = [record(1) { $0.memoryBytes = [100, 25, 10, 0]; $0.memoryPercent = 90 }, record(2) { $0.memoryPercent = 40 }]
