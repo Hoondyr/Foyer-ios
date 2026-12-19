@@ -343,6 +343,14 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **Round 2 approved, 2026-12-19** (the person: "looks great … otherwise all good"), with one change: **no Leave Without Closing in a tmux terminal's 3-dot menu**, since Back already leaves the tmux session running. Ships with the S6c2 build (the person: "then fold that change into it").
 - **Later, not now:** a per-server setting to make New Terminal start tmux by default (option 3 in the brainstorm).
 
+## Decisions made while building S6c2 (Systemd, System Logs)
+- **Filtering units:** a toolbar Filter menu (Active, Failed, Inactive, Masked with counts, and System / User Units) instead of tappable count chips, with the counts as a line above the list. Chips stay reserved for badges (UI guide).
+- **Masked units** offer only Unmask. Template units (`foo@.service`) are left out of the list.
+- **When systemctl can't list units** (it ran but failed), the screen says "Couldn't Read Units" with its error, rather than an empty list.
+- **Unit actions** run `sudo -n` quietly; when the server wants a password they offer "Run With Sudo?", which opens a terminal like Upgrade All. Destructive actions (Stop, Disable, Mask) ask first.
+- **Follow** in Journal Logs and System Logs is one live `journalctl -f` stream, not polling. Whether to use sudo is decided once when the logs load, so following doesn't fill the auth log. It keeps the last 2000 lines.
+- **Partial access:** when journalctl says it can't see every message (no sudo and not in the systemd-journal group), a note at the top says so.
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.
