@@ -148,10 +148,15 @@ public struct DiskUsage: Hashable, Sendable {
     public let name: String
     /// 0 to 100.
     public let percent: Double
+    /// Sizes when the source knows them (Beszel's latest stats), for Home's Storage card.
+    public var usedGB: Double?
+    public var totalGB: Double?
 
-    public init(name: String, percent: Double) {
+    public init(name: String, percent: Double, usedGB: Double? = nil, totalGB: Double? = nil) {
         self.name = name
         self.percent = percent
+        self.usedGB = usedGB
+        self.totalGB = totalGB
     }
 }
 

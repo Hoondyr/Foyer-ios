@@ -74,6 +74,7 @@ struct LazyBeszelClient: BeszelServicing {
     func systems() async throws(APIError) -> [BeszelSystem] { try await client().systems() }
     func details(system: String) async throws(APIError) -> SystemDetails? { try await client().details(system: system) }
     func stats(system: String, range: ChartRange, now: Date) async throws(APIError) -> [StatsRecord] { try await client().stats(system: system, range: range, now: now) }
+    func latestStats(system: String) async throws(APIError) -> StatsRecord? { try await client().latestStats(system: system) }
     func containerStats(system: String, range: ChartRange, now: Date) async throws(APIError) -> [ContainerStatsRecord] {
         try await client().containerStats(system: system, range: range, now: now)
     }

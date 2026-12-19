@@ -12,10 +12,22 @@ public struct BeszelMachines: MachineSource {
     }
 
     public func machines() async throws(APIError) -> [MachineSummary] {
-        try await client.systems().map { Self.summary($0, server: server) }
+        let systems = try await client.systems()
+        let client = client
+        // Drive sizes come from each up system's newest stats record; a failed fetch keeps
+        // the percentages alone.
+        let latest = await withTaskGroup(of: (String, StatsRecord?).self) { group in
+            for system in systems where system.status == .up {
+                group.addTask { (system.id, try? await client.latestStats(system: system.id)) }
+            }
+            return await group.reduce(into: [String: StatsRecord]()) { result, pair in
+                if let record = pair.1 { result[pair.0] = record }
+            }
+        }
+        return systems.map { Self.summary($0, server: server, latest: latest[$0.id]?.stats) }
     }
 
-    static func summary(_ system: BeszelSystem, server: ServerTag) -> MachineSummary {
+    static func summary(_ system: BeszelSystem, server: ServerTag, latest: SystemStats? = nil) -> MachineSummary {
         let isUp = system.status == .up
         return MachineSummary(
             id: MachineID(server: server.id, key: system.id),
@@ -25,7 +37,7 @@ public struct BeszelMachines: MachineSource {
             cpu: isUp ? system.info.cpu : nil,
             memory: isUp ? system.info.memoryPercent : nil,
             disk: isUp ? system.info.diskPercent : nil,
-            disks: isUp ? disks(system.info) : [],
+            disks: isUp ? disks(system.info, latest: latest) : [],
             temperature: isUp ? system.info.temperature : nil,
             uptime: isUp ? system.info.uptime : nil,
             lastSeen: system.updated,
@@ -35,11 +47,11 @@ public struct BeszelMachines: MachineSource {
     }
 
     /// The main disk as "Root", then the agent's other disks by name.
-    static func disks(_ info: SystemInfo) -> [DiskUsage] {
-        let root = info.diskPercent.map { [DiskUsage(name: "Root", percent: $0)] } ?? []
+    static func disks(_ info: SystemInfo, latest: SystemStats? = nil) -> [DiskUsage] {
+        let root = info.diskPercent.map { [DiskUsage(name: "Root", percent: $0, usedGB: latest?.diskUsedGB, totalGB: latest?.diskTotalGB)] } ?? []
         let others = info.extraDiskPercent
             .sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
-            .map { DiskUsage(name: $0.key, percent: $0.value) }
+            .map { DiskUsage(name: $0.key, percent: $0.value, usedGB: latest?.extraDisks[$0.key]?.usedGB, totalGB: latest?.extraDisks[$0.key]?.totalGB) }
         return root + others
     }
 }

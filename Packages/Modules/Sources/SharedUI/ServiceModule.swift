@@ -91,6 +91,10 @@ public protocol ServiceModule {
     /// Version, update and health warnings for the Overview's status board, or nil when the
     /// kind can't tell (the row then shows reachability only).
     func statusSource(for instance: ServiceInstance, context: ServiceContext) -> (any ServiceStatusSource)?
+
+    /// Cards this module adds to Home (later: Tracearr's Now Playing), given every enabled
+    /// server of its kind. Each card states its slot; see `HomeCard`.
+    @MainActor func homeCards(for instances: [ServiceInstance], context: ServiceContext) -> [HomeCard]
 }
 
 extension ServiceModule {
@@ -133,6 +137,8 @@ extension ServiceModule {
     @MainActor public func liveMetrics(for instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) -> AsyncStream<LiveReading>? { nil }
 
     public func statusSource(for instance: ServiceInstance, context: ServiceContext) -> (any ServiceStatusSource)? { nil }
+
+    @MainActor public func homeCards(for instances: [ServiceInstance], context: ServiceContext) -> [HomeCard] { [] }
 }
 
 /// What a library tab reloads on: the chosen instance and the store's revision, so a new

@@ -7,6 +7,8 @@ public protocol BeszelServicing: Sendable {
     /// Nil when the hub has no details for the system yet.
     func details(system: String) async throws(APIError) -> SystemDetails?
     func stats(system: String, range: ChartRange, now: Date) async throws(APIError) -> [StatsRecord]
+    /// The newest one-minute stats record, for drive sizes on Home.
+    func latestStats(system: String) async throws(APIError) -> StatsRecord?
     func containerStats(system: String, range: ChartRange, now: Date) async throws(APIError) -> [ContainerStatsRecord]
     func containers(system: String) async throws(APIError) -> [BeszelContainer]
     func alerts(system: String) async throws(APIError) -> [BeszelAlert]
@@ -43,6 +45,12 @@ public struct BeszelClient: BeszelServicing {
         try await records("system_stats", filter: Self.rangeFilter(system: system, range: range, now: now), query: [.init(name: "sort", value: "created")])
     }
 
+    public func latestStats(system: String) async throws(APIError) -> StatsRecord? {
+        let filter = "\(Self.systemFilter(system)) && type='\(ChartRange.hour.rawValue)'"
+        let items: [StatsRecord] = try await records("system_stats", filter: filter, perPage: 1, query: [.init(name: "sort", value: "-created")])
+        return items.first
+    }
+
     public func containerStats(system: String, range: ChartRange, now: Date) async throws(APIError) -> [ContainerStatsRecord] {
         try await records("container_stats", filter: Self.rangeFilter(system: system, range: range, now: now), query: [.init(name: "sort", value: "created")])
     }
@@ -71,8 +79,8 @@ public struct BeszelClient: BeszelServicing {
     // MARK: - Requests
 
     /// One page of up to 500 records: enough for a week of 2-hour points or an hour of 1-minute ones.
-    private func records<Item: Decodable & Sendable>(_ collection: String, filter: String? = nil, query: [URLQueryItem] = []) async throws(APIError) -> [Item] {
-        var items: [URLQueryItem] = [.init(name: "page", value: "1"), .init(name: "perPage", value: "500"), .init(name: "skipTotal", value: "1")]
+    private func records<Item: Decodable & Sendable>(_ collection: String, filter: String? = nil, perPage: Int = 500, query: [URLQueryItem] = []) async throws(APIError) -> [Item] {
+        var items: [URLQueryItem] = [.init(name: "page", value: "1"), .init(name: "perPage", value: "\(perPage)"), .init(name: "skipTotal", value: "1")]
         if let filter { items.append(.init(name: "filter", value: filter)) }
         items += query
         return try await send(Self.endpoint(.get, "api/collections/\(collection)/records", query: items, as: RecordList<Item>.self)).items
