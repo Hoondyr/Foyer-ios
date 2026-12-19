@@ -1,6 +1,6 @@
 # Home tab: design
 
-**Status:** draft for the person's review, 2026-12-19 (thread "Design an at-a-glance Home tab"). Not built yet.
+**Status:** draft for the person's review, 2026-12-19 (thread "Design an at-a-glance Home tab"). Not built yet. To be built on `feat/home` after Servers S6c2 merges and before S7 (the person agreed, 2026-12-19), so Home and the Servers work never change the same files at once.
 
 ## Why
 
@@ -13,6 +13,8 @@ The person wants a tab that is useful at a glance. When they open the app, one s
 3. **Drive capacity is on Home**, from Beszel. The person confirmed that Beszel sees the drives they care about, so Sonarr and Radarr's own disk-space numbers are not used.
 4. **Services add their own Home cards** (approach 2, below). Home's built-in cards use the same mechanism, so a later service such as qBittorrent or Tracearr adds a card without editing Home.
 5. **Now Playing is planned for Tracearr.** When Tracearr is built, its module adds a Now Playing card near the top of Home that shows only while something is playing (see "Later cards").
+6. **One machine keeps its tiles inline** (the person, 2026-12-19, keeping the 2026-12-13 rule): with exactly one machine, the Machines card shows that machine's tile grid right on Home instead of a single card.
+7. **Every card on Home can be moved** (the person, 2026-12-19): an Edit Home sheet reorders and hides Home cards, the same way Edit Tiles already works for machine tiles. Machine tiles keep their Edit Tiles sheet, and Quick Links keep drag to reorder.
 
 ## What Home shows
 
@@ -59,7 +61,7 @@ Services     ● Sonarr 42 ms  ● Radarr 38 ms …
 
 ### Machines
 - The same machine cards as the Servers tab today (`ServersScreen`'s cards, `MachinesModel`, live SSH numbers while on screen), in a two-column grid. Tapping one pushes its machine screen with all its tiles (Terminal, Containers, Processes…). Long-press shortcuts stay.
-- The one-machine special case goes away. With one machine, Home shows its card like any other. *(My call: Home is now the single screen.)*
+- **With one machine**, the card shows that machine's header and tile grid inline (today's one-machine screen, `machineScreen(only)` and its tiles), instead of a single card to tap. `MachineFooter` is no longer needed, because the other cards already follow on Home.
 - Hidden when no machine source is set up.
 
 ### Warnings, Quick Links, Services
@@ -87,6 +89,7 @@ Services     ● Sonarr 42 ms  ● Radarr 38 ms …
   It gets every enabled instance of the module's kind, like `librarySection`.
 - Built-in cards (Upcoming, Downloading, Storage, Machines, Warnings, Quick Links, Services) come from SharedUI, because they gather from many services. They are listed in one place, `HomeScreen`, as `HomeCard`s with fixed slots.
 - Slots, spaced so later cards can fit between them: Now Playing 50, Upcoming 100, Downloading 200, Storage 300, Machines 400, Warnings 500, Quick Links 600, Services 700. A module card states its own slot.
+- **Edit Home** (the toolbar More menu, `ellipsis`, then "Edit Home", icon `square.grid.2x2`, matching Edit Tiles): a sheet with a `List` of every card that could show (all built-in cards and every module card), each with a toggle to show or hide it, and drag handles to reorder. Footer: "Turn cards on or off and drag them into order." The sheet is read-only in the guide's sense (changes apply at once, Done on the right), the same as `EditTilesSheet`. It reuses `TileLayout`'s order and hidden logic, stored under its own key (`home.layout`). A card the person has never placed, such as a new module's card, goes in at its slot's position relative to the cards around it. *(My call.)*
 - Each card loads its own data and hides itself when it has nothing to show (for example, Downloading with an empty queue).
 - **Pull to refresh** reloads every card. Each card registers a refresh action with a shared refresher, the way `OverviewRefresher` works today. Each card also keeps its own timer while Home is on screen: queue 5 s, machines 30 s, status 30 s, calendar on appear and on pull.
 - **When a server fails** (away from home, a server down, a timeout): one `ServerFailuresBanner` at the top of Home lists the servers that didn't answer, as Servers and Library do today. A card that loaded before keeps showing its last data. A card that never loaded hides once its first try fails, so nothing jumps. Each card reports its failures to the shared banner, so `HomeCard` stays view-only. *(My call.)*
@@ -97,6 +100,7 @@ Services     ● Sonarr 42 ms  ● Radarr 38 ms …
 - `RootView`: the Servers tab becomes `Tab("Home", systemImage: "house", value: "home")`, placed first. The app opens on Home. *(My call: a home tab is where the app starts.)*
 - Tapping Home while it shows pops back to the top of Home (today's `serversPopToRoot`, renamed `homePopToRoot`).
 - Cards need to switch tabs (See All, a queue row). A new environment action, `selectTab: (String) -> Void`, set by `RootView`, does this.
+- Home's toolbar: Add Link (`plus`, as on Overview today), then More with Edit Home, plus Choose Drives when Storage shows.
 - The Machines | Overview switch, `ServersTab`, `OverviewScreen` and the `servers.section` setting are removed. Their parts are reused as cards. The empty state "No Servers" goes away. With nothing set up at all, Home shows Quick Links (its + tile) and a line pointing to Settings.
 - The UI guide's tab-root list (section 1) changes Servers to Home, in the same commit as the code.
 
@@ -108,7 +112,7 @@ Services     ● Sonarr 42 ms  ● Radarr 38 ms …
 ## Goals, non-goals, anti-goals
 
 - **Goal:** one look answers what's coming, what's downloading, and whether anything is broken or filling up.
-- **Non-goals:** managing downloads, editing machines, or full calendar browsing from Home. Those stay in their tabs and screens. An Edit Home sheet (hide or reorder cards) is not in this phase; slots make it easy later.
+- **Non-goals:** managing downloads, editing machines, or full calendar browsing from Home. Those stay in their tabs and screens. Dragging cards around on Home itself is not planned; ordering happens in the Edit Home sheet, as it does for machine tiles.
 - **Anti-goals:** a slow or jumpy Home. Cards must not shift around while loading. Each card keeps its space with a placeholder until its first answer, then shows or hides once. A Home that needs setup before it's useful is also an anti-goal, so the defaults show everything.
 
 ## Constraints
