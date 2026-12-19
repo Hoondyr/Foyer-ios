@@ -198,7 +198,8 @@ public struct TerminalLauncher: View {
             Button("Save") {
                 if let session { Task { await rename(session, to: newName) } }
             }
-            .disabled(!(session?.transport.isValidName(newName) ?? false))
+            .disabled(!(session.map { $0.transport.isValidName(newName)
+                && newName.trimmingCharacters(in: .whitespaces) != $0.transport.currentName } ?? false))
         }
     }
 

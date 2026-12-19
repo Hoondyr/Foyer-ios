@@ -158,10 +158,10 @@ The person tested S6c1 ("looks good but…") and chose "Picker when there's a ch
 - Tests: `terminalPickerNumbersTerminals`, `terminalPickerNeeded`, `pastedKeyLine` (with name, without name keeps comment, options prefix refused as unknown type, garbage refused).
 
 ### Task 6: the picker and the tile
-- `MachineTile` gains `chooser: (@MainActor (_ open: @escaping @MainActor (AnyView) -> Void) -> AnyView?)?`. When set, the grid's tile is a Button: the chooser's view (if non-nil) shows as a sheet (medium and large detents); nil pushes `destination`. `open` dismisses the sheet and pushes the view.
+- `MachineTile` gains `chooser: (@MainActor (_ open: @escaping @MainActor (AnyView) -> Void) -> AnyView?)?`. When set, the grid's tile is a Button: the chooser's view (if non-nil) shows as a sheet (medium and large detents); nil pushes `destination`. `open` dismisses the sheet and pushes the view in the sheet's `onDismiss` (a second tap meanwhile is ignored).
 - `TmuxStore` keeps each host's sessions (not only the count) and whether tmux is installed.
-- `SSHTerminalPicker` (SSHUI) is the sheet. Rows open `SSHScreens.terminal(instance:session:)` for a chosen open terminal (`TerminalLauncher` gains `initial: TerminalSession?`), `tmuxTerminal` for tmux, a fresh terminal for New Terminal, and `nextName` for New tmux Session. Long-press a tmux row: Close tmux Session (asks first).
-- `SessionMenuItems` becomes: one terminal, "Close Session"; more, a `Menu("Close", systemImage: "xmark.circle")` with each terminal, a Divider and "Close All". SSH adds a tmux section (`SSHTerminalMenu`) whose items set `TmuxStore.pendingClose`; the confirmation hangs on `SSHTerminalBadge` (inside the tile).
+- `SSHTerminalPicker` (SSHUI) is the sheet. Rows open `SSHScreens.terminal(instance:session:)` for a chosen open terminal (`TerminalLauncher` gains `initial: UUID?`), `tmuxTerminal` for tmux, a fresh terminal for New Terminal, and `nextName` for New tmux Session. Long-press a tmux row: Close tmux Session (asks first).
+- `SessionMenuItems` becomes: one terminal, "Close Session"; more, a `Menu("Close Sessions", systemImage: "xmark.circle")` with each terminal, a Divider and "Close All". SSH adds a tmux section (`SSHTerminalMenu`) whose items set `TmuxStore.pendingClose`; the confirmation hangs on `SSHTerminalBadge` (inside the tile).
 
 ### Task 7: Rename in the tmux terminal, Paste a Public Key
 - `TerminalTransport` gains `renameTitle: String?` (default nil; SSH: "Rename tmux Session" when tmux is set) and `renamed(to:) async throws -> any TerminalTransport` (default throws). The launcher shows an alert with a text field (`Tmux.isValidName`), then closes the local session and opens the renamed one.

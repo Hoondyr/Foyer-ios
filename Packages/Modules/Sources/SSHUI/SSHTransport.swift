@@ -77,7 +77,12 @@ struct SSHTransport: TerminalTransport {
         guard let tmux else { throw RenameUnsupported() }
         let client = SSHCommandClient(instance: instance, address: address)
         defer { Task { await client.close() } }
-        let output = try await client.run(Tmux.renameCommand(tmux, to: name) + " 2>&1; echo \"@@exit $?\"", dropOnError: false)
+        let output: String
+        do {
+            output = try await client.run(Tmux.renameCommand(tmux, to: name) + " 2>&1; echo \"@@exit $?\"", dropOnError: false)
+        } catch {
+            throw Failure.tmux(SSHCommandClient.message(for: error, instance: instance))
+        }
         let lines = output.split(whereSeparator: \.isNewline).map(String.init)
         guard lines.last == "@@exit 0" else {
             throw Failure.tmux(lines.filter { !$0.hasPrefix("@@exit") }.joined(separator: " "))

@@ -141,5 +141,10 @@ import Testing
         #expect(AuthorizedKeys.line(fromPasted: "no-pty " + key, name: "") == nil)
         #expect(AuthorizedKeys.line(fromPasted: "ssh-ed25519 not*base64", name: "") == nil)
         #expect(AuthorizedKeys.line(fromPasted: "hello", name: "") == nil)
+        // A name can't add a second line.
+        #expect(AuthorizedKeys.line(fromPasted: key, name: "a\nb") == "ssh-ed25519 \(Self.testKey) a b")
+        // The blob must hold a key of the type it's labelled with.
+        #expect(AuthorizedKeys.line(fromPasted: "ssh-rsa \(Self.testKey)", name: "") == nil)
+        #expect(AuthorizedKeys.line(fromPasted: "ssh-ed25519 AAAA", name: "") == nil)
     }
 }

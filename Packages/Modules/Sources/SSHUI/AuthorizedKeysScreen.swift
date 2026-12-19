@@ -277,9 +277,9 @@ private struct PasteKeySheet: View {
                         ProgressView()
                     } else {
                         Button("Add") {
-                            guard let line else { return }
+                            guard let line, !saving else { return }
+                            saving = true
                             Task {
-                                saving = true
                                 failure = await add(line)
                                 saving = false
                                 if failure == nil { dismiss() }

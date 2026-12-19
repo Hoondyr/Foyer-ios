@@ -10,6 +10,7 @@ public struct MachineTileGrid: View {
     /// A tile's chooser on screen (the Terminal picker), and the screen it opened.
     @State private var choosing: Shown?
     @State private var pushed: Shown?
+    @State private var pendingPush: Shown?
 
     /// A view to show, by identity (`AnyView` isn't Hashable).
     struct Shown: Identifiable, Hashable {
@@ -54,7 +55,10 @@ public struct MachineTileGrid: View {
         .sheet(isPresented: $editing) {
             EditTilesSheet(tiles: tiles, store: store)
         }
-        .sheet(item: $choosing) { shown in
+        .sheet(item: $choosing, onDismiss: {
+            pushed = pendingPush
+            pendingPush = nil
+        }) { shown in
             shown.view
                 .presentationDetents([.medium, .large])
         }
@@ -68,11 +72,13 @@ public struct MachineTileGrid: View {
         if let chooser = tile.chooser {
             Button {
                 let open: @MainActor (AnyView) -> Void = { view in
-                    // The sheet goes down first, so the push isn't lost under it.
-                    let wasChoosing = choosing != nil
-                    choosing = nil
-                    Task { @MainActor in
-                        if wasChoosing { try? await Task.sleep(for: .milliseconds(350)) }
+                    // Pushed once the sheet has gone (onDismiss), so the push isn't lost under it.
+                    // A second tap while it goes down is ignored.
+                    guard pendingPush == nil else { return }
+                    if choosing != nil {
+                        pendingPush = Shown(view: view)
+                        choosing = nil
+                    } else {
                         pushed = Shown(view: view)
                     }
                 }

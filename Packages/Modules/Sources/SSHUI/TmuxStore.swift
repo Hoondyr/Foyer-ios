@@ -46,6 +46,9 @@ final class TmuxStore {
         var failure: String?
         do {
             _ = try await client.run(Tmux.closeCommand(name), dropOnError: false)
+            // A Foyer terminal attached to it would only show "Disconnected", and come back if
+            // a new session got the same name.
+            TerminalSessions.shared.closeAll(forKey: SSHTransport(instance: instance, address: address, tmux: name).key)
         } catch {
             failure = SSHCommandClient.message(for: error, instance: instance)
         }
@@ -62,13 +65,15 @@ struct SSHTerminalBadge: View {
     let instance: ServiceInstance
     @Environment(AppEnvironment.self) private var environment
     @Environment(FeedbackCenter.self) private var feedback
+    /// The name in the question, kept while the dialog animates away.
+    @State private var asking = ""
 
     var body: some View {
         let store = TmuxStore.shared
         SessionCountBadge(key: SSHTransport.key(for: instance), extra: store.count(for: instance.id))
             .task { await store.refresh(instance: instance, address: environment.sshAddress(for: instance)) }
             .confirmationDialog(
-                "Close \(store.pendingClose?.name ?? "")?",
+                "Close \(asking)?",
                 isPresented: Binding(
                     get: { store.pendingClose?.instance == instance.id },
                     set: { if !$0, store.pendingClose?.instance == instance.id { store.pendingClose = nil } }
@@ -87,6 +92,9 @@ struct SSHTerminalBadge: View {
                 }
             } message: { _ in
                 Text("It stops on the server, with anything still running in it.")
+            }
+            .onChange(of: store.pendingClose) { _, pending in
+                if let pending, pending.instance == instance.id { asking = pending.name }
             }
     }
 }
@@ -159,6 +167,8 @@ struct SSHTerminalPicker: View {
                                     Task {
                                         if let failure = await store.close(pending.name, instance: instance, address: environment.sshAddress(for: instance)) {
                                             feedback.fail(failure)
+                                        } else {
+                                            feedback.succeed("Closed \(pending.name)")
                                         }
                                     }
                                 }
@@ -186,6 +196,7 @@ struct SSHTerminalPicker: View {
                 ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
             }
             .task { await store.refresh(instance: instance, address: environment.sshAddress(for: instance)) }
+            .feedbackBanner()
         }
     }
 
