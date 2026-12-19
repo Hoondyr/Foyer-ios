@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** built 2026-12-19, review fixes done (Follow is one live stream), test build sent; waiting for the person's test. Count chips became a Filter menu (see the spec's S6c2 decisions). Branch `feat/servers-s6`, after S6c1's merge. The S6c1 change "no Leave Without Closing in tmux terminals" (commit cd3b2b9) ships in this build (the person: "then fold that change into it").
+**Status:** done. Approved 2026-12-19 (the person: "looks great") and merged into main. Count chips became a Filter menu (see the spec's S6c2 decisions). Branch `feat/servers-s6`, after S6c1's merge. The S6c1 change "no Leave Without Closing in tmux terminals" (commit cd3b2b9) ships in this build (the person: "then fold that change into it").
 
 **Goal:** Two more Tools on SSH hosts: Systemd (units, their state, actions, journal, unit file) and System Logs (the journal by source and level, searchable, live).
 

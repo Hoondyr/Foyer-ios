@@ -349,6 +349,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **When systemctl can't list units** (it ran but failed), the screen says "Couldn't Read Units" with its error, rather than an empty list.
 - **Unit actions** run `sudo -n` quietly; when the server wants a password they offer "Run With Sudo?", which opens a terminal like Upgrade All. Destructive actions (Stop, Disable, Mask) ask first.
 - **Follow** in Journal Logs and System Logs is one live `journalctl -f` stream, not polling. Whether to use sudo is decided once when the logs load, so following doesn't fill the auth log. It keeps the last 2000 lines.
+- **Approved 2026-12-19** (the person: "looks great") and merged into main.
 - **Partial access:** when journalctl says it can't see every message (no sudo and not in the systemd-journal group), a note at the top says so.
 
 ## Left to the builder
