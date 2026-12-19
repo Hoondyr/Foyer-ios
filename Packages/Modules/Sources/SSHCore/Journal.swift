@@ -94,11 +94,40 @@ public enum Journal {
     /// The journal as JSON lines. Not root: `sudo -n` first, so a server that allows it shows every
     /// log without asking, else the user's own view. Following passes the last cursor.
     public static func command(source: JournalSource, range: JournalRange, after cursor: String?, limit: Int = 500, asRoot: Bool) -> String {
-        "" // RED stub
+        var call = "journalctl -o json --no-pager" + source.arguments
+        if let cursor {
+            call += " --after-cursor=" + InstallCommand.quoted(cursor)
+        } else {
+            call += " -n \(limit)" + range.arguments
+        }
+        if case .unit(_, user: true) = source {
+            // A user unit's journal is the user's own; sudo would read root's.
+        } else if !asRoot {
+            call = "{ sudo -n \(call) 2>/dev/null || \(call) 2>/dev/null; }"
+        }
+        return "command -v journalctl >/dev/null 2>&1 || echo @@none; " + call + "; true"
     }
 
     public static func parse(_ output: String) -> JournalRead {
-        JournalRead(entries: [], unavailable: false) // RED stub
+        var entries: [JournalEntry] = []
+        var unavailable = false
+        for line in output.split(whereSeparator: \.isNewline) {
+            if line == "@@none" {
+                unavailable = true
+                continue
+            }
+            guard line.first == "{", let data = line.data(using: .utf8),
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let cursor = object["__CURSOR"] as? String else { continue }
+            let micros = (object["__REALTIME_TIMESTAMP"] as? String).flatMap(Double.init) ?? 0
+            let priority = (object["PRIORITY"] as? String).flatMap(Int.init) ?? 6
+            let identifier = (object["SYSLOG_IDENTIFIER"] as? String) ?? (object["_COMM"] as? String)
+                ?? ((object["_TRANSPORT"] as? String) == "kernel" ? "kernel" : "")
+            let pid = ((object["_PID"] as? String) ?? (object["SYSLOG_PID"] as? String)).flatMap(Int.init)
+            entries.append(JournalEntry(cursor: cursor, date: Date(timeIntervalSince1970: micros / 1_000_000), priority: priority,
+                                        identifier: identifier, pid: pid, message: message(object["MESSAGE"])))
+        }
+        return JournalRead(entries: entries, unavailable: unavailable)
     }
 
     /// A string, or bytes when the line wasn't valid UTF-8 (journalctl then prints an array).
@@ -111,10 +140,14 @@ public enum Journal {
     }
 
     public static func counts(_ entries: [JournalEntry]) -> (warnings: Int, errors: Int) {
-        (0, 0) // RED stub
+        (entries.filter { $0.priority <= 4 }.count, entries.filter(\.isError).count)
     }
 
     public static func filtered(_ entries: [JournalEntry], level: JournalLevel, search: String) -> [JournalEntry] {
-        [] // RED stub
+        let query = search.trimmingCharacters(in: .whitespaces).lowercased()
+        return entries.filter { entry in
+            if let max = level.maxPriority, entry.priority > max { return false }
+            return query.isEmpty || entry.message.lowercased().contains(query) || entry.identifier.lowercased().contains(query)
+        }
     }
 }
