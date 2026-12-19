@@ -189,7 +189,7 @@ struct SSHTerminalPicker: View {
         }
     }
 
-    private func row(_ title: String, detail: String? = nil, systemImage: String, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, detail: String? = nil, systemImage: String, action: @escaping @MainActor () -> Void) -> some View {
         Button(action: action) {
             HStack {
                 Label(title, systemImage: systemImage)

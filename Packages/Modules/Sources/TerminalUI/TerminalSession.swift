@@ -75,7 +75,9 @@ public protocol TerminalTransport: Sendable {
 }
 
 /// A transport that has nothing to rename.
-public struct RenameUnsupported: Error {}
+public struct RenameUnsupported: Error {
+    public init() {}
+}
 
 extension TerminalTransport {
     public func withoutCommand() -> any TerminalTransport { self }
