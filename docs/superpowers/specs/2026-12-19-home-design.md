@@ -129,4 +129,12 @@ Services     ● Sonarr 42 ms  ● Radarr 38 ms …
 - How the machine grid adapts on iPad (adaptive columns, as Quick Links do).
 
 ## Decisions made while building
-- (none yet)
+- Card titles use `.headline`, like the sections already on Overview. The status board keeps its on-screen name, "Status".
+- Machine cards stay one column on iPhone (adaptive, from 320 points, on iPad), because the card is built full width with its disk bars.
+- Downloading shows nothing until its first answer. It is hidden whenever the queue is empty, so a placeholder would mostly flash and vanish.
+- Upcoming and the queue are loaded by Home itself, not by their cards. Their data survives the page switching between the card list and the one-machine screen, and the Activity badge updates even when Downloading is hidden in Edit Home. The queue polls only while Home shows and the app is active.
+- A Machines card whose first load fails shows nothing; the banner at the top names the server.
+- With one machine, Home passes the cards before Machines (`MachineFooter.lead`), the cards after it (`content`) and Home's More items (`menu`) to the machine's screen. Module machine screens use `.machineScreenChrome(title:)`, which gives the title "Home" (large) there and merges Home's items into the machine's More menu.
+- Choose Drives lives in Home's More menu (not a menu on the card's header).
+- Edit Home saves the whole visible order when a card is moved; cards not on the list (a server switched off) keep their saved place after it.
+- Drive sizes come from each up machine's newest one-minute stats record (`latestStats`), one extra call per machine each time machines load. If that fails, the bar shows the percentage.

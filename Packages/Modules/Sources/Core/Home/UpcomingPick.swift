@@ -28,10 +28,10 @@ public enum UpcomingPick {
         case 0: return "Today"
         case 1: return "Tomorrow"
         default:
-            var style = Date.FormatStyle(date: .omitted, time: .omitted, locale: calendar.locale ?? .current, calendar: calendar,
-                                         timeZone: calendar.timeZone).weekday(.abbreviated)
-            if days < 2 || days > 6 { style = style.day() }
-            return date.formatted(style)
+            let weekday = date.formatted(Date.FormatStyle(locale: calendar.locale ?? .current, calendar: calendar, timeZone: calendar.timeZone)
+                .weekday(.abbreviated))
+            // Built by hand: the locale's own weekday-and-day pattern can put the day first.
+            return days < 7 ? weekday : "\(weekday) \(calendar.component(.day, from: date))"
         }
     }
 }

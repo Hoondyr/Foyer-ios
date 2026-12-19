@@ -30,6 +30,8 @@ public struct HomeScreen: View {
     @State private var refresher = HomeRefresher()
     @State private var failures = HomeFailures()
     @State private var overview = OverviewHost()
+    @State private var upcoming = UpcomingHost()
+    @State private var queue = QueueHost()
     @State private var layout = HomeLayoutStore.shared
     @State private var addLink = 0
     @State private var editingHome = false
@@ -65,7 +67,10 @@ public struct HomeScreen: View {
                 model = MachinesModel(sources: sources.map { (server: ServerTag(id: $0.instance.id, name: $0.instance.name), source: $0.source) })
                 loadedFor = reloadKey
             }
-            refresher.register("machines") { await model.load() }
+            refresher.register("machines") {
+                await model.load()
+                failures.report("machines", model.failures)
+            }
             // Beszel's agents report about once a minute; every 30 seconds keeps cards fresh.
             while !Task.isCancelled {
                 await model.load()
@@ -80,6 +85,19 @@ public struct HomeScreen: View {
             while !Task.isCancelled {
                 await current.load()
                 try? await Task.sleep(for: .seconds(30))
+            }
+        }
+        .task(id: overviewKey) {
+            refresher.register("upcoming") { await upcoming.load(environment: environment, failures: failures) }
+            await upcoming.load(environment: environment, failures: failures)
+        }
+        // The queue every 5 seconds while Home shows and the app is active, as Activity polls.
+        .task(id: QueueKey(servers: overviewKey, running: onScreen && scenePhase == .active)) {
+            refresher.register("downloading") { await queue.load(environment: environment, failures: failures, downloadingCount: $downloadingCount) }
+            guard onScreen, scenePhase == .active else { return }
+            while !Task.isCancelled {
+                await queue.load(environment: environment, failures: failures, downloadingCount: $downloadingCount)
+                try? await Task.sleep(for: .seconds(5))
             }
         }
         .onAppear { onScreen = true }
@@ -102,11 +120,11 @@ public struct HomeScreen: View {
         let modules = instances.compactMap { environment.registry.module(for: $0.kindID).map { module in (module, $0) } }
         if modules.contains(where: { $0.0.calendarSource(for: $0.1, context: environment.context) != nil }) {
             cards.append(HomeCard(id: "upcoming", title: "Upcoming", systemImage: "calendar", slot: 100,
-                                  content: UpcomingCard(refresher: refresher, failures: failures)))
+                                  content: UpcomingCard(host: upcoming)))
         }
         if modules.contains(where: { $0.0.activitySource(for: $0.1, context: environment.context) != nil }) {
             cards.append(HomeCard(id: "downloading", title: "Downloading", systemImage: "arrow.down.circle", slot: 200,
-                                  content: DownloadingCard(refresher: refresher, failures: failures, downloadingCount: $downloadingCount)))
+                                  content: DownloadingCard(host: queue)))
         }
         if !sources.isEmpty {
             cards.append(HomeCard(id: "storage", title: "Storage", systemImage: "internaldrive", slot: 300,
@@ -184,11 +202,9 @@ public struct HomeScreen: View {
             switch model.machines {
             case .idle, .loading(previous: nil):
                 ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
-            case let .failed(error, previous: nil):
-                ContentUnavailableView(
-                    "Couldn't Load Machines", systemImage: "xmark.octagon",
-                    description: Text(error.userMessage)
-                )
+            case .failed(_, previous: nil):
+                // The banner at the top says which server failed.
+                EmptyView()
             default:
                 let machines = mergedMachines
                 if machines.isEmpty {
@@ -232,6 +248,11 @@ public struct HomeScreen: View {
         environment.enabledInstances().map {
             InstanceLoadKey(instance: $0, revision: environment.instances.revision, route: environment.routeRevision(for: $0.id))
         }
+    }
+
+    private struct QueueKey: Hashable {
+        let servers: [InstanceLoadKey]
+        let running: Bool
     }
 
     private struct LiveKey: Hashable {
