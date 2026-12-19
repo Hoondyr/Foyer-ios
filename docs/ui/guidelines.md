@@ -123,6 +123,14 @@ One symbol per action. Use these, and add new ones here when you add an action.
 | Close tmux Session | `xmark.circle` |
 | Authorized Keys, a Foyer key | `key` (the "Foyer: name" badge `key.fill`) |
 | Cron Jobs | `clock.badge` |
+| Systemd, System Units | `gearshape.2` |
+| User Units | `person` |
+| System Logs | `doc.text.magnifyingglass` |
+| Journal Logs | `list.bullet.rectangle` |
+| Unit File | `doc.plaintext` |
+| Follow / Stop Following (live logs) | `play.circle` / `pause.circle` |
+| Start / Stop / Restart / Reload (a unit) | `play.fill` / `stop.fill` / `arrow.clockwise` / `arrow.triangle.2.circlepath` |
+| Enable / Disable / Mask / Unmask (a unit) | `checkmark.circle` / `circle.slash` / `eye.slash` / `eye` |
 
 A tile can ask before it opens: the Terminal tile shows a short sheet (Open, tmux, New Terminal, New tmux Session) only when there is something to choose between, and otherwise opens straight away (`MachineTile.chooser`, the person, 2026-12-19). Open terminals are called "Terminal 1", "Terminal 2" everywhere (the picker, the terminal's More menu, the tile's Close Sessions menu).
 

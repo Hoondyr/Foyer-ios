@@ -69,6 +69,7 @@ struct SSHTransport: TerminalTransport {
     }
 
     var renameTitle: String? { tmux == nil ? nil : "Rename tmux Session" }
+    var offersLeaveWithoutClosing: Bool { tmux == nil }
     var currentName: String { tmux ?? title }
     func isValidName(_ name: String) -> Bool { Tmux.isValidName(name) }
 

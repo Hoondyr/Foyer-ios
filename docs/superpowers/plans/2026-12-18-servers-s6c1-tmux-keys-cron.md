@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-servers-design.md`: "Server tools over SSH", the "tmux direction for S6c" and "S6c design, 2026-12-18".
 
-**Status:** built and reviewed 2026-12-18 on `feat/servers-s6`; review fixes done test-first; test build sent 2026-12-19 (run 50412156532). Waiting on the person.
+**Status:** done. Round 2 approved 2026-12-19 ("looks great"); the tested build (aac9ec7) merged into main 2026-12-19. Removing Leave Without Closing from tmux terminals ships with S6c2 (the person: "then fold that change into it").
 
 ## Global Constraints
 - No new dependencies.

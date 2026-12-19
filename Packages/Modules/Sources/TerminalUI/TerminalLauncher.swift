@@ -84,8 +84,9 @@ public struct SessionCountBadge: View {
 
 /// Opens a place's terminal from a tile or shortcut: its last session, or a new one.
 /// Back closes the session (the person, 2026-12-14). The More menu (the person, 2026-12-18)
-/// has the session switcher, New Session, Text Size and Leave Without Closing, which goes back
-/// and keeps the session open for the Terminal tile's count.
+/// has the session switcher, New Terminal, Text Size and Leave Without Closing (not for tmux,
+/// whose Back already keeps it running), which goes back and keeps the session open for the
+/// Terminal tile's count.
 ///
 /// The bar, title and black background are there from the first frame; the terminal itself is
 /// made just after the push animation, so the screen slides in smoothly (the person: opening
@@ -267,7 +268,9 @@ public struct TerminalLauncher: View {
                     }
                 }
             }
-            Button("Leave Without Closing", systemImage: "arrow.uturn.backward") { dismiss() }
+            if current.transport.offersLeaveWithoutClosing {
+                Button("Leave Without Closing", systemImage: "arrow.uturn.backward") { dismiss() }
+            }
             if let title = current.transport.renameTitle {
                 Button(title, systemImage: "pencil") {
                     newName = current.transport.currentName
