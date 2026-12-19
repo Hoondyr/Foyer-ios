@@ -51,8 +51,15 @@ public enum AuthorizedKeys {
         return fields[index + 1]
     }
 
+    /// A pasted public key as one authorized_keys line: `type blob`, then `name` when given, else
+    /// the pasted comment. Nil when it isn't a key Foyer can read.
     public static func line(fromPasted text: String, name: String) -> String? {
-        nil // RED stub
+        let first = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        let fields = first.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard fields.count >= 2, types.contains(fields[0]), fingerprint(ofBlob: fields[1]) != nil else { return nil }
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let comment = trimmedName.isEmpty ? fields.dropFirst(2).joined(separator: " ") : trimmedName
+        return ([fields[0], fields[1]] + (comment.isEmpty ? [] : [comment])).joined(separator: " ")
     }
 
     /// Every line without that key, via a fresh `mktemp` file; written back with `cat >` so the
