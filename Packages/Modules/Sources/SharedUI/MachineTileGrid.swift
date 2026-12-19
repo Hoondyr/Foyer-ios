@@ -7,6 +7,17 @@ public struct MachineTileGrid: View {
     let tiles: [MachineTile]
     @State private var store = TileLayoutStore.shared
     @State private var editing = false
+    /// A tile's chooser on screen (the Terminal picker), and the screen it opened.
+    @State private var choosing: Shown?
+    @State private var pushed: Shown?
+
+    /// A view to show, by identity (`AnyView` isn't Hashable).
+    struct Shown: Identifiable, Hashable {
+        let id = UUID()
+        let view: AnyView
+        static func == (a: Shown, b: Shown) -> Bool { a.id == b.id }
+        func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    }
 
     public init(tiles: [MachineTile]) {
         self.tiles = tiles
@@ -24,8 +35,7 @@ public struct MachineTileGrid: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(arranged.shown) { tile in
-                        NavigationLink { tile.destination } label: { MachineTileView(tile: tile) }
-                            .buttonStyle(.plain)
+                        link(tile)
                             .contextMenu {
                                 Button("Hide \(tile.title)", systemImage: "eye.slash") {
                                     store.update { $0.hide(tile.key) }
@@ -43,6 +53,41 @@ public struct MachineTileGrid: View {
         }
         .sheet(isPresented: $editing) {
             EditTilesSheet(tiles: tiles, store: store)
+        }
+        .sheet(item: $choosing) { shown in
+            shown.view
+                .presentationDetents([.medium, .large])
+        }
+        .navigationDestination(item: $pushed) { shown in
+            shown.view
+        }
+    }
+
+    /// A plain link, or, for a tile with a chooser, a button that asks the chooser first.
+    @ViewBuilder private func link(_ tile: MachineTile) -> some View {
+        if let chooser = tile.chooser {
+            Button {
+                let open: @MainActor (AnyView) -> Void = { view in
+                    // The sheet goes down first, so the push isn't lost under it.
+                    let wasChoosing = choosing != nil
+                    choosing = nil
+                    Task { @MainActor in
+                        if wasChoosing { try? await Task.sleep(for: .milliseconds(350)) }
+                        pushed = Shown(view: view)
+                    }
+                }
+                if let view = chooser(open) {
+                    choosing = Shown(view: view)
+                } else {
+                    pushed = Shown(view: tile.destination)
+                }
+            } label: {
+                MachineTileView(tile: tile)
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink { tile.destination } label: { MachineTileView(tile: tile) }
+                .buttonStyle(.plain)
         }
     }
 }

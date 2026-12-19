@@ -110,7 +110,9 @@ One symbol per action. Use these, and add new ones here when you add an action.
 | In progress (connecting) | a `ProgressView`, never an icon |
 | Text Size (terminal) | `textformat.size` |
 | Leave Without Closing (terminal) | `arrow.uturn.backward` |
-| New terminal session | `plus` |
+| New Terminal (a new terminal session) | `plus` |
+| Paste a Public Key, Paste | `doc.on.clipboard` |
+| Rename tmux Session | `pencil` |
 | Tools (server tools tile) | `wrench.and.screwdriver` |
 | Processes | `cpu` |
 | System Updates, Upgrade All | `arrow.down.circle` |
@@ -121,6 +123,8 @@ One symbol per action. Use these, and add new ones here when you add an action.
 | Close tmux Session | `xmark.circle` |
 | Authorized Keys, a Foyer key | `key` (the "Foyer: name" badge `key.fill`) |
 | Cron Jobs | `clock.badge` |
+
+A tile can ask before it opens: the Terminal tile shows a short sheet (Open, tmux, New Terminal, New tmux Session) only when there is something to choose between, and otherwise opens straight away (`MachineTile.chooser`, the person, 2026-12-19). Open terminals are called "Terminal 1", "Terminal 2" everywhere (the picker, the terminal's More menu, the tile's Close Sessions menu).
 
 ## 7. Type
 

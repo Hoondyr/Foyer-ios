@@ -144,3 +144,27 @@
 - Update the spec, the roadmap and this plan's status, then copy them to the project files. The UI guide gets the new icons.
 - Run `ui_check`, then one opus review using the Review Focus above. Fix Critical and Important findings test-first; minors go to `deferred-issues.md`.
 - Send the test build with this list: tmux from the terminal menu and from Tools; leave a tmux session and come back to it; Close tmux Session; Authorized Keys add and remove; add, edit and delete a cron job; the system cron list; the machine screen without its web button.
+
+---
+
+## Round 2 (2026-12-19): terminal picker, per-terminal Close, tmux Rename, paste any key
+
+The person tested S6c1 ("looks good but…") and chose "Picker when there's a choice". Decisions are in the spec's "S6c1 round 2" section. Same branch, `feat/servers-s6`.
+
+### Task 5: SSHCore pieces, tested (`ServerTools2Tests`)
+- `TerminalPicker.terminals(in list: [SessionInfo], key: String) -> [(id: UUID, title: String)]`: the plain terminals for that key, in order, titled "Terminal 1", "Terminal 2" …
+- `TerminalPicker.isNeeded(openTerminals: Int, tmuxSessions: Int) -> Bool`: true when either is more than 0.
+- `AuthorizedKeys.line(fromPasted text: String, name: String) -> String?`: the first line's `type blob`, then the name if not empty, else the pasted comment; nil when the type is unknown or the blob isn't base64 (`fingerprint(ofBlob:)` is nil).
+- Tests: `terminalPickerNumbersTerminals`, `terminalPickerNeeded`, `pastedKeyLine` (with name, without name keeps comment, options prefix refused as unknown type, garbage refused).
+
+### Task 6: the picker and the tile
+- `MachineTile` gains `chooser: (@MainActor (_ open: @escaping @MainActor (AnyView) -> Void) -> AnyView?)?`. When set, the grid's tile is a Button: the chooser's view (if non-nil) shows as a sheet (medium and large detents); nil pushes `destination`. `open` dismisses the sheet and pushes the view.
+- `TmuxStore` keeps each host's sessions (not only the count) and whether tmux is installed.
+- `SSHTerminalPicker` (SSHUI) is the sheet. Rows open `SSHScreens.terminal(instance:session:)` for a chosen open terminal (`TerminalLauncher` gains `initial: TerminalSession?`), `tmuxTerminal` for tmux, a fresh terminal for New Terminal, and `nextName` for New tmux Session. Long-press a tmux row: Close tmux Session (asks first).
+- `SessionMenuItems` becomes: one terminal, "Close Session"; more, a `Menu("Close", systemImage: "xmark.circle")` with each terminal, a Divider and "Close All". SSH adds a tmux section (`SSHTerminalMenu`) whose items set `TmuxStore.pendingClose`; the confirmation hangs on `SSHTerminalBadge` (inside the tile).
+
+### Task 7: Rename in the tmux terminal, Paste a Public Key
+- `TerminalTransport` gains `renameTitle: String?` (default nil; SSH: "Rename tmux Session" when tmux is set) and `renamed(to:) async throws -> any TerminalTransport` (default throws). The launcher shows an alert with a text field (`Tmux.isValidName`), then closes the local session and opens the renamed one.
+- `AuthorizedKeysScreen`'s `+` menu gains "Paste a Public Key" (`doc.on.clipboard`), opening `PasteKeySheet` (Cancel / Add). Add is disabled until `AuthorizedKeys.line(fromPasted:name:)` is non-nil; a blob already listed shows "This key is already on the server" instead.
+
+### Task 8: ui_check, docs, review, test build.

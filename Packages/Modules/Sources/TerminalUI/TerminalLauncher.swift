@@ -24,7 +24,9 @@ public struct TerminalLifecycle: View {
     }
 }
 
-/// Close Sessions for a Terminal tile's long-press menu; nothing when none are open.
+/// Close for a Terminal tile's long-press menu; nothing when none are open. One terminal:
+/// Close Session. More: a Close menu with each terminal, then Close All (the person, 2026-12-19:
+/// "an option of which terminals to close not just close all").
 /// No extra question: the person asked for a quick way, and the long press is the deliberate step.
 public struct SessionMenuItems: View {
     let key: String
@@ -34,10 +36,21 @@ public struct SessionMenuItems: View {
     }
 
     public var body: some View {
-        let count = TerminalSessions.shared.count(forKey: key)
-        if count > 0 {
-            Button(count == 1 ? "Close Session" : "Close \(count) Sessions", systemImage: "xmark.circle", role: .destructive) {
-                TerminalSessions.shared.closeAll(forKey: key)
+        let sessions = TerminalSessions.shared
+        let open = TerminalPicker.terminals(in: sessions.list.sessions, key: key)
+        if open.count == 1 {
+            Button("Close Session", systemImage: "xmark.circle", role: .destructive) {
+                sessions.closeAll(forKey: key)
+            }
+        } else if open.count > 1 {
+            Menu("Close Sessions", systemImage: "xmark.circle") {
+                ForEach(open, id: \.id) { terminal in
+                    Button(terminal.title, systemImage: "terminal") { sessions.close(id: terminal.id) }
+                }
+                Divider()
+                Button("Close All", systemImage: "xmark.circle", role: .destructive) {
+                    sessions.closeAll(forKey: key)
+                }
             }
         }
     }
@@ -81,19 +94,24 @@ public struct TerminalLauncher: View {
     let transport: any TerminalTransport
     /// Always a new session (a temporary terminal that runs a command), never the last one.
     let fresh: Bool
+    /// An open session to show (picked in the Terminal tile's picker), instead of the last one.
+    let initial: UUID?
     @State private var session: TerminalSession?
     @State private var askingToClose = false
     @State private var related: [TerminalChoice] = []
     @State private var askingRemoteClose = false
+    @State private var renaming = false
+    @State private var newName = ""
     @Environment(FeedbackCenter.self) private var feedback
     @Environment(\.dismiss) private var dismiss
     private var sessions: TerminalSessions { .shared }
 
     static let textSizes: [CGFloat] = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24]
 
-    public init(transport: any TerminalTransport, fresh: Bool = false) {
+    public init(transport: any TerminalTransport, fresh: Bool = false, initial: UUID? = nil) {
         self.transport = transport
         self.fresh = fresh
+        self.initial = initial
     }
 
     private var mine: [TerminalSession] { sessions.sessions.filter { $0.key == transport.key } }
@@ -163,10 +181,37 @@ public struct TerminalLauncher: View {
             try? await Task.sleep(for: .milliseconds(350))
             // Back during the wait: open nothing (a command terminal would still run its command).
             guard !Task.isCancelled else { return }
-            show(fresh ? sessions.open(transport, shown: true) : sessions.reopen(transport, shown: true))
+            if let initial, let picked = sessions.sessions.first(where: { $0.id == initial }) {
+                show(picked)
+            } else {
+                show(fresh ? sessions.open(transport, shown: true) : sessions.reopen(transport, shown: true))
+            }
         }
         .onDisappear {
             if sessions.shown == session?.id { sessions.shown = nil }
+        }
+        .alert(session?.transport.renameTitle ?? "Rename", isPresented: $renaming) {
+            TextField("Name", text: $newName)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                if let session { Task { await rename(session, to: newName) } }
+            }
+            .disabled(!(session?.transport.isValidName(newName) ?? false))
+        }
+    }
+
+    /// Renames on the server, then reconnects under the new name.
+    private func rename(_ current: TerminalSession, to name: String) async {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        do {
+            let renamed = try await current.transport.renamed(to: name)
+            sessions.close(current)
+            show(sessions.open(renamed, shown: true))
+            feedback.succeed("Renamed to \(name)")
+        } catch {
+            feedback.fail(current.transport.message(for: error))
         }
     }
 
@@ -189,21 +234,21 @@ public struct TerminalLauncher: View {
         MoreMenu {
             let mine = mine
             if mine.count > 1 {
-                Section("Sessions") {
+                Section("Terminals") {
                     ForEach(Array(mine.enumerated()), id: \.element.id) { index, other in
                         Button {
                             show(other)
                         } label: {
                             if other === current {
-                                Label("Session \(index + 1)", systemImage: "checkmark")
+                                Label("Terminal \(index + 1)", systemImage: "checkmark")
                             } else {
-                                Text("Session \(index + 1)")
+                                Text("Terminal \(index + 1)")
                             }
                         }
                     }
                 }
             }
-            Button("New Session", systemImage: "plus") { show(sessions.open(transport.withoutCommand(), shown: true)) }
+            Button("New Terminal", systemImage: "plus") { show(sessions.open(transport.withoutCommand(), shown: true)) }
             Picker(selection: Binding(get: { current.fontSize }, set: { current.setFontSize($0) })) {
                 ForEach(Self.textSizes, id: \.self) { size in
                     Text("\(Int(size)) pt").tag(size)
@@ -222,6 +267,12 @@ public struct TerminalLauncher: View {
                 }
             }
             Button("Leave Without Closing", systemImage: "arrow.uturn.backward") { dismiss() }
+            if let title = current.transport.renameTitle {
+                Button(title, systemImage: "pencil") {
+                    newName = current.transport.currentName
+                    renaming = true
+                }
+            }
             if let title = current.transport.remoteCloseTitle {
                 Divider()
                 Button(title, systemImage: "xmark.circle", role: .destructive) { askingRemoteClose = true }

@@ -28,9 +28,13 @@ public struct MachineTile: Identifiable {
     public let accessory: AnyView?
     /// Extra items at the end of the tile's long-press menu, such as Close Session (destructive, so last).
     public let menu: AnyView?
+    /// Asked on tap: a view to show as a sheet first (the Terminal tile's picker when there's a
+    /// choice), or nil to open `destination` straight away. The view calls `open` to push a screen.
+    public let chooser: (@MainActor (_ open: @escaping @MainActor (AnyView) -> Void) -> AnyView?)?
 
     public init(id: String, key: String? = nil, title: String, systemImage: String, badge: String? = nil, troubled: Bool = false,
-                order: Order, destination: AnyView, accessory: AnyView? = nil, menu: AnyView? = nil) {
+                order: Order, destination: AnyView, accessory: AnyView? = nil, menu: AnyView? = nil,
+                chooser: (@MainActor (_ open: @escaping @MainActor (AnyView) -> Void) -> AnyView?)? = nil) {
         self.id = id
         self.key = key ?? title.lowercased()
         self.title = title
@@ -41,6 +45,7 @@ public struct MachineTile: Identifiable {
         self.destination = destination
         self.accessory = accessory
         self.menu = menu
+        self.chooser = chooser
     }
 
     public static func arranged(_ tiles: [MachineTile]) -> [MachineTile] {

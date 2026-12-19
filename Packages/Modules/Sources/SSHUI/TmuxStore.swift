@@ -5,34 +5,203 @@ import SharedUI
 import SwiftUI
 import TerminalUI
 
-/// How many tmux sessions run on each SSH host (Servers S6c), for the Terminal tile's count.
+/// The tmux sessions running on each SSH host (Servers S6c), for the Terminal tile's count and
+/// its picker.
 @MainActor
 @Observable
 final class TmuxStore {
     static let shared = TmuxStore()
-    private(set) var counts: [UUID: Int] = [:]
+    private(set) var sessions: [UUID: [TmuxSession]] = [:]
+    /// Hosts known to have no tmux.
+    private(set) var missing: Set<UUID> = []
+    /// A tmux session waiting for "Close tmux Session?" from the tile's long-press menu.
+    var pendingClose: PendingClose?
 
-    func set(_ count: Int, for id: UUID) {
-        counts[id] = count
+    struct PendingClose: Identifiable, Hashable {
+        let instance: UUID
+        let name: String
+        var id: String { "\(instance) \(name)" }
+    }
+
+    func count(for id: UUID) -> Int { sessions[id]?.count ?? 0 }
+    func isInstalled(on id: UUID) -> Bool { !missing.contains(id) }
+
+    func set(_ running: [TmuxSession], installed: Bool = true, for id: UUID) {
+        sessions[id] = running
+        if installed { missing.remove(id) } else { missing.insert(id) }
     }
 
     func refresh(instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) async {
         let client = SSHCommandClient(instance: instance, address: address)
         if let output = try? await client.run(Tmux.listWithCheckCommand) {
-            counts[instance.id] = output.contains("@@none") ? 0 : Tmux.parse(output).count
+            let installed = !output.contains("@@none")
+            set(installed ? Tmux.parse(output) : [], installed: installed, for: instance.id)
         }
         await client.close()
+    }
+
+    /// Ends a session on the server, then reads the list again. Returns an error to show, or nil.
+    func close(_ name: String, instance: ServiceInstance, address: @escaping @Sendable @MainActor () -> URL) async -> String? {
+        let client = SSHCommandClient(instance: instance, address: address)
+        var failure: String?
+        do {
+            _ = try await client.run(Tmux.closeCommand(name), dropOnError: false)
+        } catch {
+            failure = SSHCommandClient.message(for: error, instance: instance)
+        }
+        await client.close()
+        await refresh(instance: instance, address: address)
+        return failure
     }
 }
 
 /// The Terminal tile's red count: open terminals plus tmux sessions running on the server
-/// (the person, 2026-12-18: tmux "treated like a terminal").
+/// (the person, 2026-12-18: tmux "treated like a terminal"). It also hangs the "Close tmux
+/// Session?" question from the tile's long-press menu.
 struct SSHTerminalBadge: View {
     let instance: ServiceInstance
     @Environment(AppEnvironment.self) private var environment
+    @Environment(FeedbackCenter.self) private var feedback
 
     var body: some View {
-        SessionCountBadge(key: SSHTransport.key(for: instance), extra: TmuxStore.shared.counts[instance.id] ?? 0)
-            .task { await TmuxStore.shared.refresh(instance: instance, address: environment.sshAddress(for: instance)) }
+        let store = TmuxStore.shared
+        SessionCountBadge(key: SSHTransport.key(for: instance), extra: store.count(for: instance.id))
+            .task { await store.refresh(instance: instance, address: environment.sshAddress(for: instance)) }
+            .confirmationDialog(
+                "Close \(store.pendingClose?.name ?? "")?",
+                isPresented: Binding(
+                    get: { store.pendingClose?.instance == instance.id },
+                    set: { if !$0, store.pendingClose?.instance == instance.id { store.pendingClose = nil } }
+                ),
+                titleVisibility: .visible,
+                presenting: store.pendingClose
+            ) { pending in
+                Button("Close tmux Session", role: .destructive) {
+                    Task {
+                        if let failure = await store.close(pending.name, instance: instance, address: environment.sshAddress(for: instance)) {
+                            feedback.fail(failure)
+                        } else {
+                            feedback.succeed("Closed \(pending.name)")
+                        }
+                    }
+                }
+            } message: { _ in
+                Text("It stops on the server, with anything still running in it.")
+            }
+    }
+}
+
+/// The Terminal tile's long-press items: Close for open terminals, then the running tmux
+/// sessions, each asking before it ends one on the server.
+struct SSHTerminalMenu: View {
+    let instance: ServiceInstance
+
+    var body: some View {
+        SessionMenuItems(key: SSHTransport.key(for: instance))
+        let running = TmuxStore.shared.sessions[instance.id] ?? []
+        if !running.isEmpty {
+            Section("tmux") {
+                ForEach(running) { session in
+                    Button("Close \(session.name)", systemImage: "xmark.circle", role: .destructive) {
+                        TmuxStore.shared.pendingClose = .init(instance: instance.id, name: session.name)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The Terminal tile's picker (S6c round 2, the person chose "Picker when there's a choice"):
+/// open terminals, running tmux sessions, New Terminal and New tmux Session.
+struct SSHTerminalPicker: View {
+    let instance: ServiceInstance
+    let open: @MainActor (AnyView) -> Void
+    @Environment(AppEnvironment.self) private var environment
+    @Environment(FeedbackCenter.self) private var feedback
+    @Environment(\.dismiss) private var dismiss
+    @State private var closing: TmuxSession?
+
+    /// The sheet to show, or nil when there's nothing to choose between.
+    @MainActor
+    static func ifNeeded(instance: ServiceInstance, open: @escaping @MainActor (AnyView) -> Void) -> AnyView? {
+        let terminals = TerminalSessions.shared.count(forKey: SSHTransport.key(for: instance))
+        guard TerminalPicker.isNeeded(openTerminals: terminals, tmuxSessions: TmuxStore.shared.count(for: instance.id)) else { return nil }
+        return AnyView(SSHTerminalPicker(instance: instance, open: open))
+    }
+
+    var body: some View {
+        let store = TmuxStore.shared
+        let terminals = TerminalPicker.terminals(in: TerminalSessions.shared.list.sessions, key: SSHTransport.key(for: instance))
+        let running = store.sessions[instance.id] ?? []
+        NavigationStack {
+            List {
+                if !terminals.isEmpty {
+                    Section("Open") {
+                        ForEach(terminals, id: \.id) { terminal in
+                            row(terminal.title, systemImage: "terminal") {
+                                open(AnyView(SSHScreens.terminal(instance: instance, session: terminal.id)))
+                            }
+                        }
+                    }
+                }
+                if !running.isEmpty {
+                    Section("tmux") {
+                        ForEach(running) { session in
+                            row(session.name, detail: session.windows == 1 ? "1 window" : "\(session.windows) windows",
+                                systemImage: "rectangle.split.3x1") {
+                                open(AnyView(SSHScreens.tmuxTerminal(instance: instance, name: session.name)))
+                            }
+                            .contextMenu {
+                                Button("Close tmux Session", systemImage: "xmark.circle", role: .destructive) { closing = session }
+                            }
+                            .confirmation("Close \(session.name)?", for: session, pending: $closing) { pending in
+                                Button("Close tmux Session", role: .destructive) {
+                                    Task {
+                                        if let failure = await store.close(pending.name, instance: instance, address: environment.sshAddress(for: instance)) {
+                                            feedback.fail(failure)
+                                        }
+                                    }
+                                }
+                            } message: { _ in
+                                Text("It stops on the server, with anything still running in it.")
+                            }
+                        }
+                    }
+                }
+                Section {
+                    row("New Terminal", systemImage: "plus") {
+                        open(AnyView(SSHScreens.newTerminal(instance: instance)))
+                    }
+                    if store.isInstalled(on: instance.id) {
+                        row("New tmux Session", systemImage: "plus.rectangle.on.rectangle") {
+                            let name = Tmux.nextName(existing: running.map(\.name))
+                            open(AnyView(SSHScreens.tmuxTerminal(instance: instance, name: name)))
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Terminal")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { SheetCancelButton { dismiss() } }
+            }
+            .task { await store.refresh(instance: instance, address: environment.sshAddress(for: instance)) }
+        }
+    }
+
+    private func row(_ title: String, detail: String? = nil, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Label(title, systemImage: systemImage)
+                Spacer()
+                if let detail {
+                    Text(detail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .tint(.primary)
     }
 }

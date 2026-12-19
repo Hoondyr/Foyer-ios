@@ -65,7 +65,17 @@ public protocol TerminalTransport: Sendable {
     func closeRemote() async throws
     /// Back asks first while connected (a terminal running Upgrade All or a reboot).
     var asksBeforeClosing: Bool { get }
+    /// Renames what this terminal is attached to on the server (Rename tmux Session): the
+    /// menu item's title, whether a new name is allowed, and the transport for the new name.
+    var renameTitle: String? { get }
+    /// The current name, filled in when renaming.
+    var currentName: String { get }
+    func isValidName(_ name: String) -> Bool
+    func renamed(to name: String) async throws -> any TerminalTransport
 }
+
+/// A transport that has nothing to rename.
+public struct RenameUnsupported: Error {}
 
 extension TerminalTransport {
     public func withoutCommand() -> any TerminalTransport { self }
@@ -74,6 +84,10 @@ extension TerminalTransport {
     public var remoteCloseTitle: String? { nil }
     public func closeRemote() async throws {}
     public var asksBeforeClosing: Bool { false }
+    public var renameTitle: String? { nil }
+    public var currentName: String { title }
+    public func isValidName(_ name: String) -> Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
+    public func renamed(to name: String) async throws -> any TerminalTransport { throw RenameUnsupported() }
 }
 
 /// A session the More menu offers (a tmux session on the server).
@@ -340,6 +354,11 @@ public final class TerminalSessions {
 
     /// Sessions open for one place and not on screen, for its Terminal tile.
     public func count(forKey key: String) -> Int { list.count(forKey: key, excluding: shown) }
+
+    /// Closes one session by its id (the Terminal tile's Close menu).
+    public func close(id: UUID) {
+        if let session = sessions.first(where: { $0.id == id }) { close(session) }
+    }
 
     /// Closes every session open for one place (Close Sessions on its Terminal tile).
     public func closeAll(forKey key: String) {

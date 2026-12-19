@@ -51,6 +51,10 @@ public enum AuthorizedKeys {
         return fields[index + 1]
     }
 
+    public static func line(fromPasted text: String, name: String) -> String? {
+        nil // RED stub
+    }
+
     /// Every line without that key, via a fresh `mktemp` file; written back with `cat >` so the
     /// file keeps its permissions. Only when grep ran (exit 0 or 1) and the result isn't empty:
     /// a grep error or a temp file that couldn't be made must never empty the file (the sign-in

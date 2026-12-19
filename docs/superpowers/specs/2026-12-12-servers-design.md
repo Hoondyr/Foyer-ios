@@ -335,6 +335,13 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **tmux stays lower case** in titles ("New tmux Session"). The UI check knows it (`LOWERCASE_NAMES`).
 - **Rename a tmux session** uses an alert with a text field, like Rename Container.
 
+### S6c1 round 2, 2026-12-19 (the person tested S6c1: "looks good but…"; chose "Picker when there's a choice")
+- **Terminal tile tap:** with no terminal open and no tmux session running it opens a new terminal straight away. Otherwise a short sheet: **Open** (each open terminal, "Terminal 1", "Terminal 2"), **tmux** (each running session with its window count), then **New Terminal** and **New tmux Session** (only when tmux is installed). Tapping a row opens that one. Long-press a tmux row there to Close it (asks first).
+- **Terminal tile long-press:** with more than one terminal open, a **Close** submenu lists each terminal, then **Close All**. Running tmux sessions get their own section; closing one asks first and ends it on the server.
+- **In a tmux terminal** the 3-dot menu has **Rename tmux Session** next to Close tmux Session. Renaming reconnects to the session under its new name.
+- **Authorized Keys:** `+` also has **Paste a Public Key**: a sheet with the key (any `ssh-…`/`ecdsa-…`/`sk-…` line) and an optional name. Save is enabled only for a valid key; a key already on the server says so instead of adding it twice.
+- **Later, not now:** a per-server setting to make New Terminal start tmux by default (option 3 in the brainstorm).
+
 ## Left to the builder
 - Exact names of the hook and machine types; where the machine-matching rule lives (a tested model in `Core`, preferred).
 - Which SSH library (Citadel on Apple's SwiftNIO SSH is the starting point) and how it's added through `project.yml` and `Package.swift`.

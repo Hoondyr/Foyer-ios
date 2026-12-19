@@ -55,7 +55,8 @@ public struct SSHModule: ServiceModule {
             badge: machine.status == .up ? nil : "Can't reach", troubled: machine.status == .down,
             order: .terminal, destination: AnyView(SSHScreens.terminal(instance: instance)),
             accessory: AnyView(SSHTerminalBadge(instance: instance)),
-            menu: AnyView(SessionMenuItems(key: SSHTransport.key(for: instance)))
+            menu: AnyView(SSHTerminalMenu(instance: instance)),
+            chooser: { open in SSHTerminalPicker.ifNeeded(instance: instance, open: open) }
         ), MachineTile(
             id: "ssh.tools.\(instance.id)", key: "tools", title: "Tools", systemImage: "wrench.and.screwdriver",
             badge: nil, troubled: false, order: .tools, destination: AnyView(ToolsScreen(instance: instance))
@@ -159,6 +160,18 @@ enum SSHScreens {
         SSHTerminalEntry(instance: instance, command: command)
     }
 
+    /// One open terminal, chosen in the Terminal tile's picker.
+    @MainActor
+    static func terminal(instance: ServiceInstance, session: UUID) -> some View {
+        SSHTerminalEntry(instance: instance, initial: session)
+    }
+
+    /// Always a new plain terminal (New Terminal in the picker).
+    @MainActor
+    static func newTerminal(instance: ServiceInstance) -> some View {
+        SSHTerminalEntry(instance: instance, alwaysNew: true)
+    }
+
     /// A terminal attached to the tmux session `name` (started if it isn't running).
     @MainActor
     static func tmuxTerminal(instance: ServiceInstance, name: String) -> some View {
@@ -171,6 +184,8 @@ struct SSHTerminalEntry: View {
     let instance: ServiceInstance
     var command: String? = nil
     var tmux: String? = nil
+    var initial: UUID? = nil
+    var alwaysNew = false
     @Environment(AppEnvironment.self) private var environment
 
     var body: some View {
@@ -179,7 +194,8 @@ struct SSHTerminalEntry: View {
         TerminalLauncher(
             transport: SSHTransport(instance: instance, address: { environment.activeRoutes[instance.id] ?? instance.baseURL },
                                     command: command, tmux: tmux),
-            fresh: command != nil
+            fresh: command != nil || alwaysNew,
+            initial: initial
         )
     }
 }

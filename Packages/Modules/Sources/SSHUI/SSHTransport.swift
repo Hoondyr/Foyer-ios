@@ -42,7 +42,7 @@ struct SSHTransport: TerminalTransport {
         await client.close()
         guard let output, !output.contains("@@none") else { return [] }
         let running = Tmux.parse(output)
-        await TmuxStore.shared.set(running.count, for: instance.id)
+        await TmuxStore.shared.set(running, for: instance.id)
         var choices = running.map { session in
             TerminalChoice(id: session.name, title: session.name, systemImage: "rectangle.split.3x1",
                            transport: SSHTransport(instance: instance, address: address, tmux: session.name))
@@ -64,6 +64,26 @@ struct SSHTransport: TerminalTransport {
 
     enum Failure: Error {
         case noKey, badAddress, hostKeyRefused, rsaRefused
+        /// tmux refused, with what it said.
+        case tmux(String)
+    }
+
+    var renameTitle: String? { tmux == nil ? nil : "Rename tmux Session" }
+    var currentName: String { tmux ?? title }
+    func isValidName(_ name: String) -> Bool { Tmux.isValidName(name) }
+
+    /// Renames the tmux session on the server; the terminal then reconnects under the new name.
+    func renamed(to name: String) async throws -> any TerminalTransport {
+        guard let tmux else { throw RenameUnsupported() }
+        let client = SSHCommandClient(instance: instance, address: address)
+        defer { Task { await client.close() } }
+        let output = try await client.run(Tmux.renameCommand(tmux, to: name) + " 2>&1; echo \"@@exit $?\"", dropOnError: false)
+        let lines = output.split(whereSeparator: \.isNewline).map(String.init)
+        guard lines.last == "@@exit 0" else {
+            throw Failure.tmux(lines.filter { !$0.hasPrefix("@@exit") }.joined(separator: " "))
+        }
+        await TmuxStore.shared.refresh(instance: instance, address: address)
+        return SSHTransport(instance: instance, address: address, tmux: name)
     }
 
     func run(size: TerminalSize, input: AsyncStream<TerminalInput>, events: TerminalEvents) async throws {
@@ -149,6 +169,7 @@ struct SSHTransport: TerminalTransport {
         case Failure.noKey: return "This host has no SSH key. Pick one in its server settings."
         case Failure.badAddress: return "This host's address isn't valid."
         case Failure.hostKeyRefused: return "Host key not accepted"
+        case let Failure.tmux(said): return said.isEmpty ? "tmux refused" : said
         case Failure.rsaRefused:
             return "The server didn't accept the RSA key. Newer servers refuse RSA sign-ins from Foyer's SSH library. Use an Ed25519 key (Generate Key)."
         case let error as SSHKeyCrypto.KeyError: return error.message

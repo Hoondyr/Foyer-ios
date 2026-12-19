@@ -114,7 +114,7 @@ struct TmuxScreen: View {
             let parsed = installed ? Tmux.parse(output) : []
             sessions = parsed
             error = nil
-            TmuxStore.shared.set(parsed.count, for: instance.id)
+            TmuxStore.shared.set(parsed, installed: installed, for: instance.id)
         } catch {
             self.error = SSHCommandClient.message(for: error, instance: instance)
         }

@@ -15,6 +15,7 @@ struct AuthorizedKeysScreen: View {
     @State private var error: String?
     @State private var attempt = 0
     @State private var removing: AuthorizedKey?
+    @State private var pasting = false
 
     private var store: SSHKeyStore { SSHKeyStore(secrets: KeychainStore()) }
 
@@ -43,9 +44,8 @@ struct AuthorizedKeysScreen: View {
                     }
                     ToolbarItem(placement: .primaryAction) {
                         Menu("Add Key", systemImage: "plus") {
-                            if missing.isEmpty {
-                                Text("All of Foyer's keys are here")
-                            } else {
+                            Button("Paste a Public Key", systemImage: "doc.on.clipboard") { pasting = true }
+                            if !missing.isEmpty {
                                 Section("Add a Foyer Key") {
                                     ForEach(missing) { record in
                                         Button(record.name, systemImage: "key") { Task { await add(record) } }
@@ -58,6 +58,11 @@ struct AuthorizedKeysScreen: View {
             }
             .task(id: attempt) { await load() }
             .refreshable { await load() }
+            .sheet(isPresented: $pasting) {
+                PasteKeySheet(installed: Set(keys?.map(\.blob) ?? [])) { line in
+                    await install(line)
+                }
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -136,6 +141,25 @@ struct AuthorizedKeysScreen: View {
                      done: "Added \(record.name)", failed: "Couldn't add \(record.name)")
     }
 
+    /// Adds a pasted key line. Returns an error to show in the sheet, or nil when it was added.
+    private func install(_ line: String) async -> String? {
+        let client = SSHCommandClient(instance: instance, address: address)
+        defer { Task { await client.close() } }
+        do {
+            let output = try await client.run(InstallCommand.make(publicKey: line) + " 2>&1; echo \"@@exit $?\"", dropOnError: false)
+            let lines = output.split(whereSeparator: \.isNewline).map(String.init)
+            guard lines.last == "@@exit 0" else {
+                let message = lines.filter { !$0.hasPrefix("@@exit") }.joined(separator: " ")
+                return message.isEmpty ? "Couldn't add the key" : message
+            }
+            feedback.succeed("Key added")
+            await load()
+            return nil
+        } catch {
+            return SSHCommandClient.message(for: error, instance: instance)
+        }
+    }
+
     private func remove(_ key: AuthorizedKey) async {
         // Checked again here: the sign-in key is never removed, even if the menu was stale.
         guard key.blob != signInBlob else { return }
@@ -181,6 +205,90 @@ private struct AuthorizedKeyRow: View {
         case let other where other.hasPrefix("ecdsa"): "ECDSA"
         case let other where other.hasPrefix("sk-"): "Security Key"
         default: type
+        }
+    }
+}
+
+/// Paste any public key to add to the server (the person, 2026-12-19: "adding generic keys for
+/// anything not just the one Foyer has").
+private struct PasteKeySheet: View {
+    let installed: Set<String>
+    let add: @MainActor (String) async -> String?
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var name = ""
+    @State private var saving = false
+    @State private var failure: String?
+    @State private var confirmCancel = false
+
+    private var line: String? { AuthorizedKeys.line(fromPasted: text, name: name) }
+    private var isInstalled: Bool { line.flatMap(AuthorizedKeys.blob(ofPublicKey:)).map(installed.contains) ?? false }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("ssh-ed25519 AAAA… name", text: $text, axis: .vertical)
+                        .font(.footnote.monospaced())
+                        .lineLimit(3...8)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                    Button("Paste", systemImage: "doc.on.clipboard") {
+                        text = UIPasteboard.general.string ?? text
+                    }
+                } header: {
+                    Text("Public Key")
+                } footer: {
+                    if !text.isEmpty, line == nil {
+                        Text("This isn't a public key Foyer can read. It starts with ssh-ed25519, ssh-rsa, ecdsa-… or sk-….")
+                    } else if isInstalled {
+                        Text("This key is already on the server.")
+                    }
+                }
+                Section {
+                    TextField("Name (optional)", text: $name)
+                        .autocorrectionDisabled()
+                } footer: {
+                    Text("Saved as the key's comment. Left empty, the pasted comment is kept.")
+                }
+                if let failure {
+                    Section {
+                        Label(failure, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.red)
+                    }
+                }
+            }
+            .navigationTitle("Paste a Public Key")
+            .navigationBarTitleDisplayMode(.inline)
+            .interactiveDismissDisabled(!text.isEmpty || !name.isEmpty || saving)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCancelButton {
+                        if text.isEmpty && name.isEmpty { dismiss() } else { confirmCancel = true }
+                    }
+                    .disabled(saving)
+                    .confirmationDialog("Discard your changes?", isPresented: $confirmCancel, titleVisibility: .visible) {
+                        Button("Discard Changes", role: .destructive) { dismiss() }
+                        Button("Keep Editing", role: .cancel) {}
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("Add") {
+                            guard let line else { return }
+                            Task {
+                                saving = true
+                                failure = await add(line)
+                                saving = false
+                                if failure == nil { dismiss() }
+                            }
+                        }
+                        .disabled(line == nil || isInstalled)
+                    }
+                }
+            }
         }
     }
 }

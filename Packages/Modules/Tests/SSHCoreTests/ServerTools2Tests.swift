@@ -115,4 +115,31 @@ import Testing
         #expect(jobs[0].file == "/etc/crontab")
         #expect(jobs[0].command == "cd / && run-parts --report /etc/cron.hourly")
     }
+
+    @Test @MainActor func terminalPickerNumbersTerminals() {
+        let list = SessionList()
+        let a = list.open(title: "web", host: "h", key: "ssh.1")
+        list.open(title: "tmux", host: "h", key: "ssh.1.tmux.main")
+        let b = list.open(title: "web", host: "h", key: "ssh.1")
+        list.open(title: "other", host: "h", key: "ssh.2")
+        let rows = TerminalPicker.terminals(in: list.sessions, key: "ssh.1")
+        #expect(rows.map(\.id) == [a, b])
+        #expect(rows.map(\.title) == ["Terminal 1", "Terminal 2"])
+    }
+
+    @Test func terminalPickerNeeded() {
+        #expect(!TerminalPicker.isNeeded(openTerminals: 0, tmuxSessions: 0))
+        #expect(TerminalPicker.isNeeded(openTerminals: 1, tmuxSessions: 0))
+        #expect(TerminalPicker.isNeeded(openTerminals: 0, tmuxSessions: 2))
+    }
+
+    @Test func pastedKeyLine() {
+        let key = "ssh-ed25519 \(Self.testKey) me@laptop"
+        #expect(AuthorizedKeys.line(fromPasted: key + "\n", name: "") == key)
+        #expect(AuthorizedKeys.line(fromPasted: "  " + key, name: " Work Mac ") == "ssh-ed25519 \(Self.testKey) Work Mac")
+        #expect(AuthorizedKeys.line(fromPasted: "ssh-ed25519 \(Self.testKey)", name: "") == "ssh-ed25519 \(Self.testKey)")
+        #expect(AuthorizedKeys.line(fromPasted: "no-pty " + key, name: "") == nil)
+        #expect(AuthorizedKeys.line(fromPasted: "ssh-ed25519 not*base64", name: "") == nil)
+        #expect(AuthorizedKeys.line(fromPasted: "hello", name: "") == nil)
+    }
 }
