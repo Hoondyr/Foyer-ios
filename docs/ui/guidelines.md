@@ -8,7 +8,7 @@ The app should feel like Apple made it. So the first rule is: **use the system c
 
 ## 1. Navigation bars and toolbars
 
-- Tab roots (Library, Activity, Calendar, Servers, Settings) have a large title. Every pushed screen and every sheet uses `.navigationBarTitleDisplayMode(.inline)`. *(Approved 2026-12-18: the Portainer and Beszel screens pushed from the Servers tab have large titles today, while the arr screens pushed from Library are inline.)*
+- Tab roots (Home, Library, Calendar, Activity, Settings) have a large title. Home with only one machine is that machine's screen, and it keeps Home's large title. Every pushed screen and every sheet uses `.navigationBarTitleDisplayMode(.inline)`. *(Approved 2026-12-18: the Portainer and Beszel screens pushed from the Servers tab have large titles today, while the arr screens pushed from Library are inline.)*
 - Detail screens for series, movies, artists and albums show no title in the bar (the header shows it). Keep the empty `.principal` item so the back button's long-press history still names the screen.
 - Toolbar buttons are **icons only**, written as `Button("Name", systemImage: "…")` or `Label("Name", systemImage: "…")` so VoiceOver reads the name. Never a bare `Image(systemName:)` in a toolbar.
 - **Order, leading side:** server tick menu (`ServerTickMenu`) when there are several servers, then the Missing / Lists button on library tabs.
@@ -124,6 +124,9 @@ One symbol per action. Use these, and add new ones here when you add an action.
 | Authorized Keys, a Foyer key | `key` (the "Foyer: name" badge `key.fill`) |
 | Cron Jobs | `clock.badge` |
 | Systemd, System Units | `gearshape.2` |
+| Home (tab) | `house` |
+| Edit Home, Edit Tiles | `square.grid.2x2` |
+| Choose Drives, Storage | `internaldrive` |
 | User Units | `person` |
 | System Logs | `doc.text.magnifyingglass` |
 | Journal Logs | `list.bullet.rectangle` |
@@ -182,3 +185,7 @@ The terminal screen draws its key bar in UIKit. The same rules apply: keys share
 ## 12. Before you ship a UI change
 
 Run `python3 scripts/ui_check.py` (the files changed on this branch) or `python3 scripts/ui_check.py --all`. It checks the rules above that can be read from the code and prints each mismatch with its file and line. Errors are fixed before a test build; warnings (spacing, padding, alerts) are fixed in lines you touch. Then go through the screen by eye for what the script can't see: toolbar order, sheet button placement, paired buttons, and row button sizes. The general `ui-consistency` skill walks through both steps.
+
+## Home cards
+
+*(The person approved the Home design, 2026-12-19.)* Home is a stack of cards, 24 points apart, each with a `.headline` title row (`HomeSectionHeader`), and a borderless "See All" on the right when the card has a full screen in another tab. Rows inside a card sit in one `.foyerCard()` with dividers, as the status board does. A card with nothing to show hides itself, and failing servers show once in the `ServerFailuresBanner` at the top. Cards are reordered and hidden in the Edit Home sheet (More, `ellipsis`), which works like Edit Tiles.

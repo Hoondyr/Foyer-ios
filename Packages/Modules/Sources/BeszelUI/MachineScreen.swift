@@ -24,6 +24,7 @@ struct MachineScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                footer?.lead
                 header
                 MachineTileGrid(tiles: tiles)
                 footer?.content
@@ -31,9 +32,7 @@ struct MachineScreen: View {
             .padding(.horizontal)
             .padding(.bottom, 24)
         }
-        .navigationTitle(machine.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .machineActionsMenu()
+        .machineScreenChrome(title: machine.name)
         .task { await model.load() }
         .refreshable {
             await model.load()

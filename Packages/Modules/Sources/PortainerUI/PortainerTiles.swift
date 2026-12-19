@@ -69,6 +69,7 @@ struct PortainerMachineScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                footer?.lead
                 MachineHeader(machine: machine) {
                     Text([instance.name, machine.host ?? machine.dockerName].compactMap(\.self).joined(separator: " · "))
                         .font(.footnote)
@@ -81,9 +82,7 @@ struct PortainerMachineScreen: View {
             .padding(.bottom, 24)
         }
         .refreshable { await footer?.refresh() }
-        .navigationTitle(machine.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .machineActionsMenu()
+        .machineScreenChrome(title: machine.name)
     }
 }
 

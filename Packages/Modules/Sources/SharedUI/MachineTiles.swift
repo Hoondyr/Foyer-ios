@@ -55,14 +55,18 @@ public struct MachineTile: Identifiable {
     }
 }
 
-/// What the Servers tab puts under a machine screen's tiles when there is only one machine:
-/// Overview's sections, and how to reload them with the rest on pull to refresh.
+/// What Home gives the only machine's screen: the cards above its header (`lead`) and below
+/// its tiles (`content`), Home's More items (`menu`), and how to reload them all on pull to refresh.
 public struct MachineFooter {
+    public let lead: AnyView?
     public let content: AnyView
+    public let menu: AnyView?
     public let refresh: @MainActor () async -> Void
 
-    public init(content: AnyView, refresh: @escaping @MainActor () async -> Void) {
+    public init(lead: AnyView? = nil, content: AnyView, menu: AnyView? = nil, refresh: @escaping @MainActor () async -> Void) {
+        self.lead = lead
         self.content = content
+        self.menu = menu
         self.refresh = refresh
     }
 }

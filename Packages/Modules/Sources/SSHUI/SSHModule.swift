@@ -116,6 +116,7 @@ struct SSHMachineScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                footer?.lead
                 MachineHeader(machine: machine) {
                     Text(SSHAddress.parts(of: instance.baseURL).map { "\($0.username)@\($0.host)" } ?? instance.name)
                         .font(.footnote)
@@ -128,9 +129,7 @@ struct SSHMachineScreen: View {
             .padding(.bottom, 24)
         }
         .refreshable { await footer?.refresh() }
-        .navigationTitle(machine.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .machineActionsMenu()
+        .machineScreenChrome(title: machine.name)
     }
 }
 
