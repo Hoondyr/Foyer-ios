@@ -316,11 +316,13 @@ private struct Dropped: Error {}
         let start = clock.now
         await #expect(throws: LiveTimeout.self) {
             try await LiveLoop.withTimeout(.milliseconds(100)) {
-                try await Task.sleep(for: .seconds(30))
+                try await Task.sleep(for: .seconds(3600))
                 return 1
             }
         }
-        #expect(clock.now - start < .seconds(5))
+        // A loose bound: a busy CI machine has taken 7 to 20 seconds to wake the 100 ms timer,
+        // and anything well under the hour-long read still proves the timeout cut it short.
+        #expect(clock.now - start < .seconds(120))
     }
 
     @Test func fastReadPassesThrough() async throws {
