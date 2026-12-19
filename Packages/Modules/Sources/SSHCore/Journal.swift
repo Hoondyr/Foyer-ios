@@ -98,19 +98,56 @@ public enum Journal {
     /// The latest lines as JSON. Not root: `sudo -n` when the server allows it without a password
     /// (every log; `@@sudo` says so), else the user's own view, keeping journalctl's hint about it.
     public static func command(source: JournalSource, range: JournalRange, limit: Int = 500, asRoot: Bool) -> String {
-        "" // RED stub
+        let call = "journalctl -o json --no-pager" + source.arguments + " -n \(limit)" + range.arguments
+        let read: String
+        if asRoot {
+            read = call
+        } else if case .unit(_, user: true) = source {
+            // A user unit's journal is the user's own; sudo would read root's.
+            read = call + " 2>&1"
+        } else {
+            read = "if sudo -n true 2>/dev/null; then echo @@sudo; sudo -n \(call); else \(call) 2>&1; fi"
+        }
+        return "command -v journalctl >/dev/null 2>&1 || echo @@none; " + read + "; true"
     }
 
     /// New lines as they come (`-f`), after the last one read, or from now when there was none.
     /// One stream for as long as Follow is on, so sudo is asked once, not on every line.
     public static func followCommand(source: JournalSource, after cursor: String?, sudo: Bool) -> String {
-        "" // RED stub
+        var call = "journalctl -f -o json --no-pager" + source.arguments
+        call += cursor.map { " --after-cursor=" + InstallCommand.quoted($0) } ?? " -n 0"
+        return sudo ? "sudo -n " + call : call + " 2>/dev/null"
     }
 
     static let limitedHints = ["not seeing messages from other users", "insufficient permissions", "no journal files were opened"]
 
     public static func parse(_ output: String) -> JournalRead {
-        JournalRead(entries: [], unavailable: false) // RED stub
+        var entries: [JournalEntry] = []
+        var seen = Set<String>()
+        var read = JournalRead(entries: [], unavailable: false)
+        var unavailable = false
+        // Only "\n" ends a line: a message may hold U+2028, which journalctl writes as is.
+        for line in output.split(separator: "\n", omittingEmptySubsequences: true) {
+            if line == "@@none" {
+                unavailable = true
+                continue
+            }
+            if line == "@@sudo" {
+                read.usedSudo = true
+                continue
+            }
+            guard line.first == "{" else {
+                let lower = line.lowercased()
+                if limitedHints.contains(where: { lower.contains($0) }) { read.limited = true }
+                continue
+            }
+            guard let entry = entry(String(line)), seen.insert(entry.cursor).inserted else { continue }
+            entries.append(entry)
+        }
+        var result = JournalRead(entries: entries, unavailable: unavailable)
+        result.usedSudo = read.usedSudo
+        result.limited = read.limited
+        return result
     }
 
     /// One JSON line, or nil when it isn't one.

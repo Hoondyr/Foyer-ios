@@ -102,7 +102,52 @@ public enum Systemd {
 
     /// Nil when the server has no systemctl.
     public static func parse(_ output: String) -> SystemdList? {
-        SystemdList(units: []) // RED stub
+        let lines = output.split(separator: "\n").map(String.init)
+        if lines.contains("@@none") { return nil }
+        var section = ""
+        var raw: [(name: String, load: String, active: String, sub: String, description: String)] = []
+        var files: [String: String] = [:]
+        var status = 0
+        var said: [String] = []
+        for line in lines {
+            if line.hasPrefix("@@status ") {
+                status = Int(line.dropFirst(9)) ?? 0
+                continue
+            }
+            if line.hasPrefix("@@") {
+                section = line
+                continue
+            }
+            var fields = line.split(whereSeparator: \.isWhitespace).map(String.init)
+            if fields.first == "●" || fields.first == "*" { fields.removeFirst() }
+            switch section {
+            case "@@units":
+                guard fields.count >= 4, fields[0].contains(".") else {
+                    said.append(line.trimmingCharacters(in: .whitespaces))
+                    continue
+                }
+                raw.append((fields[0], fields[1], fields[2], fields[3], fields.dropFirst(4).joined(separator: " ")))
+            case "@@files":
+                guard fields.count >= 2, fields[0].contains(".") else { continue }
+                files[fields[0]] = fields[1]
+            default:
+                continue
+            }
+        }
+        var units = raw.map { SystemdUnit(name: $0.name, load: $0.load, active: $0.active, sub: $0.sub, description: $0.description, fileState: files[$0.name]) }
+        let listed = Set(units.map(\.name))
+        // Masked and disabled unit files that list-units leaves out. Templates (`foo@.service`)
+        // can't be started themselves, so they stay out.
+        for (name, state) in files.sorted(by: { $0.key < $1.key }) where !listed.contains(name) && !name.contains("@.") {
+            guard state == "masked" || state == "disabled" else { continue }
+            units.append(SystemdUnit(name: name, load: state == "masked" ? "masked" : "not-loaded", active: "inactive",
+                                     sub: "dead", description: "", fileState: state))
+        }
+        var list = SystemdList(units: units)
+        if status != 0, raw.isEmpty {
+            list.problem = said.filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        return list
     }
 
     public static func filtered(_ units: [SystemdUnit], kind: UnitKind?, state: UnitStateFilter?, search: String) -> [SystemdUnit] {
@@ -167,7 +212,9 @@ public enum Systemd {
     }
 
     public static func actionCommand(_ action: UnitAction, unit: String, user: Bool, asRoot: Bool) -> String {
-        "" // RED stub
+        // LC_ALL=C so sudo's "a password is required" isn't translated.
+        let ctl = user ? "systemctl --user" : (asRoot ? "systemctl" : "LC_ALL=C sudo -n systemctl")
+        return "\(ctl) \(action.rawValue) \(InstallCommand.quoted(unit)) 2>&1; echo \"@@exit $?\""
     }
 
     /// The same action in a terminal, where `sudo` can ask for the password.
