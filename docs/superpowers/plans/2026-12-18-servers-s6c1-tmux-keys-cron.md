@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-servers-design.md`: "Server tools over SSH", the "tmux direction for S6c" and "S6c design, 2026-12-18".
 
-**Status:** S6c1 tested 2026-12-19; round 2 (picker, Close Sessions, tmux Rename, paste any key) built, reviewed, fixed test-first; test build sent 2026-12-19 (run 50475730455). Waiting on the person.
+**Status:** done. Round 2 approved 2026-12-19 ("looks great"); Leave Without Closing removed from tmux terminals; merged into main after its build. Next: S6c2 (Systemd, System Logs).
 
 ## Global Constraints
 - No new dependencies.

@@ -267,7 +267,9 @@ public struct TerminalLauncher: View {
                     }
                 }
             }
-            Button("Leave Without Closing", systemImage: "arrow.uturn.backward") { dismiss() }
+            if current.transport.offersLeaveWithoutClosing {
+                Button("Leave Without Closing", systemImage: "arrow.uturn.backward") { dismiss() }
+            }
             if let title = current.transport.renameTitle {
                 Button(title, systemImage: "pencil") {
                     newName = current.transport.currentName

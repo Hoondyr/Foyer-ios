@@ -65,6 +65,9 @@ public protocol TerminalTransport: Sendable {
     func closeRemote() async throws
     /// Back asks first while connected (a terminal running Upgrade All or a reboot).
     var asksBeforeClosing: Bool { get }
+    /// The More menu offers Leave Without Closing. Not for tmux: leaving it running is already
+    /// what Back does (the person, 2026-12-19).
+    var offersLeaveWithoutClosing: Bool { get }
     /// Renames what this terminal is attached to on the server (Rename tmux Session): the
     /// menu item's title, whether a new name is allowed, and the transport for the new name.
     var renameTitle: String? { get }
@@ -87,6 +90,7 @@ extension TerminalTransport {
     public func closeRemote() async throws {}
     public var asksBeforeClosing: Bool { false }
     public var renameTitle: String? { nil }
+    public var offersLeaveWithoutClosing: Bool { true }
     public var currentName: String { title }
     public func isValidName(_ name: String) -> Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty }
     public func renamed(to name: String) async throws -> any TerminalTransport { throw RenameUnsupported() }

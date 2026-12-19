@@ -340,6 +340,7 @@ One branch, `feat/servers`, test builds in this order. Each gets its own plan in
 - **Terminal tile long-press:** with more than one terminal open, a **Close** submenu lists each terminal, then **Close All**. Running tmux sessions get their own section; closing one asks first and ends it on the server.
 - **In a tmux terminal** the 3-dot menu has **Rename tmux Session** next to Close tmux Session. Renaming reconnects to the session under its new name.
 - **Authorized Keys:** `+` also has **Paste a Public Key**: a sheet with the key (any `ssh-…`/`ecdsa-…`/`sk-…` line) and an optional name. Save is enabled only for a valid key; a key already on the server says so instead of adding it twice.
+- **Round 2 approved, 2026-12-19** (the person: "looks great … otherwise all good"), with one change: **no Leave Without Closing in a tmux terminal's 3-dot menu**, since Back already leaves the tmux session running.
 - **Later, not now:** a per-server setting to make New Terminal start tmux by default (option 3 in the brainstorm).
 
 ## Left to the builder
