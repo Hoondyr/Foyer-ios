@@ -1,6 +1,6 @@
 # Home tab: design
 
-**Status:** draft for the person's review, 2026-12-19 (thread "Design an at-a-glance Home tab"). Not built yet. To be built on `feat/home` after Servers S6c2 merges and before S7 (the person agreed, 2026-12-19), so Home and the Servers work never change the same files at once.
+**Status:** approved by the person on 2026-12-19 after seeing the mockup (thread "Design an at-a-glance Home tab"). Not built yet. The plan is written when S6c2 has merged, so it matches the Servers code as it is then. To be built on `feat/home` after Servers S6c2 merges and before S7 (the person agreed, 2026-12-19), so Home and the Servers work never change the same files at once.
 
 ## Why
 
