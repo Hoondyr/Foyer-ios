@@ -38,6 +38,48 @@ actor SSHCommandClient {
         }
     }
 
+    /// A command that keeps printing (`journalctl -f`), as batches of complete lines while they
+    /// arrive. Ends with the command; stopping the iteration stops reading.
+    nonisolated func lines(_ command: String) -> AsyncThrowingStream<[String], any Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    try await self.stream(command) { _ = continuation.yield($0) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func stream(_ command: String, lines: @escaping @Sendable ([String]) -> Void) async throws {
+        let connected = try await connected()
+        do {
+            try await Self.stream(connected, command: command, lines: lines)
+        } catch {
+            await drop()
+            throw error
+        }
+    }
+
+    private nonisolated static func stream(_ box: Unchecked<SSHClient>, command: String,
+                                           lines: @escaping @Sendable ([String]) -> Void) async throws {
+        let output = try await box.value.executeCommandStream(command)
+        var pending: [UInt8] = []
+        for try await chunk in output {
+            guard case let .stdout(buffer) = chunk else { continue }
+            pending.append(contentsOf: buffer.readableBytesView)
+            var complete: [String] = []
+            while let newline = pending.firstIndex(of: 10) {
+                complete.append(String(decoding: pending[..<newline], as: UTF8.self))
+                pending.removeSubrange(...newline)
+            }
+            if !complete.isEmpty { lines(complete) }
+        }
+    }
+
     func close() async {
         closed = true
         await drop()

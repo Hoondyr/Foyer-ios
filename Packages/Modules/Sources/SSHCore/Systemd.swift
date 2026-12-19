@@ -27,13 +27,15 @@ public struct SystemdUnit: Identifiable, Hashable, Sendable {
     }
 
     public var isMasked: Bool { load == "masked" || fileState == "masked" }
-    public var isFailed: Bool { active == "failed" }
+    public var isFailed: Bool { active == "failed" && !isMasked }
     public var isActive: Bool { active == "active" && !isMasked }
     public var isInactive: Bool { !isActive && !isFailed && !isMasked }
 }
 
 public struct SystemdList: Hashable, Sendable {
     public let units: [SystemdUnit]
+    /// systemctl couldn't list units (not booted with systemd, no user bus): what it said.
+    public var problem: String?
 }
 
 public struct SystemdCounts: Hashable, Sendable {
@@ -94,45 +96,13 @@ public enum Systemd {
     public static func listCommand(user: Bool) -> String {
         let ctl = user ? "systemctl --user" : "systemctl"
         return "command -v systemctl >/dev/null 2>&1 || echo @@none; "
-            + "echo @@units; \(ctl) list-units --all --plain --no-legend --no-pager \(types) 2>/dev/null; "
+            + "echo @@units; \(ctl) list-units --all --plain --no-legend --no-pager \(types) 2>&1; echo \"@@status $?\"; "
             + "echo @@files; \(ctl) list-unit-files --plain --no-legend --no-pager \(types) 2>/dev/null; true"
     }
 
     /// Nil when the server has no systemctl.
     public static func parse(_ output: String) -> SystemdList? {
-        let lines = output.split(whereSeparator: \.isNewline).map(String.init)
-        if lines.contains("@@none") { return nil }
-        var section = ""
-        var raw: [(name: String, load: String, active: String, sub: String, description: String)] = []
-        var files: [String: String] = [:]
-        for line in lines {
-            if line.hasPrefix("@@") {
-                section = line
-                continue
-            }
-            var fields = line.split(whereSeparator: \.isWhitespace).map(String.init)
-            if fields.first == "●" || fields.first == "*" { fields.removeFirst() }
-            switch section {
-            case "@@units":
-                guard fields.count >= 4, fields[0].contains(".") else { continue }
-                raw.append((fields[0], fields[1], fields[2], fields[3], fields.dropFirst(4).joined(separator: " ")))
-            case "@@files":
-                guard fields.count >= 2, fields[0].contains(".") else { continue }
-                files[fields[0]] = fields[1]
-            default:
-                continue
-            }
-        }
-        var units = raw.map { SystemdUnit(name: $0.name, load: $0.load, active: $0.active, sub: $0.sub, description: $0.description, fileState: files[$0.name]) }
-        let listed = Set(units.map(\.name))
-        // Masked and disabled unit files that list-units leaves out. Templates (`foo@.service`)
-        // can't be started themselves, so they stay out.
-        for (name, state) in files.sorted(by: { $0.key < $1.key }) where !listed.contains(name) && !name.contains("@.") {
-            guard state == "masked" || state == "disabled" else { continue }
-            units.append(SystemdUnit(name: name, load: state == "masked" ? "masked" : "not-loaded", active: "inactive",
-                                     sub: "dead", description: "", fileState: state))
-        }
-        return SystemdList(units: units)
+        SystemdList(units: []) // RED stub
     }
 
     public static func filtered(_ units: [SystemdUnit], kind: UnitKind?, state: UnitStateFilter?, search: String) -> [SystemdUnit] {
@@ -197,8 +167,7 @@ public enum Systemd {
     }
 
     public static func actionCommand(_ action: UnitAction, unit: String, user: Bool, asRoot: Bool) -> String {
-        let ctl = user ? "systemctl --user" : (asRoot ? "systemctl" : "sudo -n systemctl")
-        return "\(ctl) \(action.rawValue) \(InstallCommand.quoted(unit)) 2>&1; echo \"@@exit $?\""
+        "" // RED stub
     }
 
     /// The same action in a terminal, where `sudo` can ask for the password.

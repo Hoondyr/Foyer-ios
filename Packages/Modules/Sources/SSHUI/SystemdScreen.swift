@@ -58,6 +58,8 @@ struct SystemdScreen: View {
                 .background(.bar)
             }
             .task(id: LoadKey(attempt: attempt, user: user)) { await load() }
+            // The other list's rows would open the wrong kind of unit meanwhile.
+            .onChange(of: user) { list = nil }
             .refreshable { await load() }
     }
 
@@ -70,6 +72,15 @@ struct SystemdScreen: View {
         } else if unavailable {
             ContentUnavailableView("Systemd Isn't Available", systemImage: "gearshape.2",
                                    description: Text("\(instance.name) doesn't use systemd."))
+        } else if let problem = list?.problem {
+            ContentUnavailableView {
+                Label("Couldn't Read Units", systemImage: "gearshape.2")
+            } description: {
+                Text(user ? "User units aren't reachable over this connection. \(problem)" : problem)
+            } actions: {
+                Button("Try Again") { attempt += 1 }
+                    .buttonStyle(.borderedProminent)
+            }
         } else if let list {
             let shown = Systemd.filtered(list.units, kind: kind, state: state, search: search)
             let counts = SystemdCounts(list.units.filter { kind == nil || $0.kind == kind })

@@ -34,6 +34,18 @@ import Testing
         #expect(units[6].isInactive && units[6].fileState == "disabled")
     }
 
+    @Test func systemctlThatCantList() throws {
+        let notBooted = "@@units\nSystem has not been booted with systemd as init system (PID 1). Can't operate.\nFailed to connect to bus: Host is down\n@@status 1\n@@files\n"
+        let list = try #require(Systemd.parse(notBooted))
+        #expect(list.units.isEmpty)
+        #expect(list.problem == "System has not been booted with systemd as init system (PID 1). Can't operate. Failed to connect to bus: Host is down")
+        #expect(try #require(Systemd.parse(Self.list + "\n")).problem == nil)
+        #expect(Systemd.listCommand(user: true).contains("2>&1; echo \"@@status $?\"; "))
+        // A masked unit that also failed counts once, as masked.
+        let masked = SystemdUnit(name: "a.service", load: "masked", active: "failed", sub: "failed", description: "", fileState: "masked")
+        #expect(!masked.isFailed && masked.isMasked)
+    }
+
     @Test func noSystemd() {
         #expect(Systemd.parse("@@none\n@@units\n@@files\n") == nil)
         #expect(Systemd.listCommand(user: false).hasPrefix("command -v systemctl >/dev/null 2>&1 || echo @@none; "))
@@ -92,7 +104,7 @@ import Testing
 
     @Test func actionCommands() {
         #expect(Systemd.actionCommand(.restart, unit: "nginx.service", user: false, asRoot: false)
-            == "sudo -n systemctl restart 'nginx.service' 2>&1; echo \"@@exit $?\"")
+            == "LC_ALL=C sudo -n systemctl restart 'nginx.service' 2>&1; echo \"@@exit $?\"")
         #expect(Systemd.actionCommand(.stop, unit: "nginx.service", user: false, asRoot: true)
             == "systemctl stop 'nginx.service' 2>&1; echo \"@@exit $?\"")
         #expect(Systemd.actionCommand(.start, unit: "it's.service", user: true, asRoot: false)

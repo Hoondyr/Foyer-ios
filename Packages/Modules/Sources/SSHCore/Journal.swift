@@ -88,53 +88,61 @@ public struct JournalRead: Hashable, Sendable {
     public let entries: [JournalEntry]
     /// No journalctl on the server.
     public let unavailable: Bool
+    /// Read with `sudo -n` (every log); following uses the same.
+    public var usedSudo = false
+    /// journalctl said this user sees only part of the journal.
+    public var limited = false
 }
 
 public enum Journal {
-    /// The journal as JSON lines. Not root: `sudo -n` first, so a server that allows it shows every
-    /// log without asking, else the user's own view. Following passes the last cursor.
-    public static func command(source: JournalSource, range: JournalRange, after cursor: String?, limit: Int = 500, asRoot: Bool) -> String {
-        var call = "journalctl -o json --no-pager" + source.arguments
-        if let cursor {
-            call += " --after-cursor=" + InstallCommand.quoted(cursor)
-        } else {
-            call += " -n \(limit)" + range.arguments
-        }
-        if case .unit(_, user: true) = source {
-            // A user unit's journal is the user's own; sudo would read root's.
-        } else if !asRoot {
-            call = "{ sudo -n \(call) 2>/dev/null || \(call) 2>/dev/null; }"
-        }
-        return "command -v journalctl >/dev/null 2>&1 || echo @@none; " + call + "; true"
+    /// The latest lines as JSON. Not root: `sudo -n` when the server allows it without a password
+    /// (every log; `@@sudo` says so), else the user's own view, keeping journalctl's hint about it.
+    public static func command(source: JournalSource, range: JournalRange, limit: Int = 500, asRoot: Bool) -> String {
+        "" // RED stub
     }
 
+    /// New lines as they come (`-f`), after the last one read, or from now when there was none.
+    /// One stream for as long as Follow is on, so sudo is asked once, not on every line.
+    public static func followCommand(source: JournalSource, after cursor: String?, sudo: Bool) -> String {
+        "" // RED stub
+    }
+
+    static let limitedHints = ["not seeing messages from other users", "insufficient permissions", "no journal files were opened"]
+
     public static func parse(_ output: String) -> JournalRead {
-        var entries: [JournalEntry] = []
-        var unavailable = false
-        for line in output.split(whereSeparator: \.isNewline) {
-            if line == "@@none" {
-                unavailable = true
-                continue
-            }
-            guard line.first == "{", let data = line.data(using: .utf8),
-                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let cursor = object["__CURSOR"] as? String else { continue }
-            let micros = (object["__REALTIME_TIMESTAMP"] as? String).flatMap(Double.init) ?? 0
-            let priority = (object["PRIORITY"] as? String).flatMap(Int.init) ?? 6
-            let identifier = (object["SYSLOG_IDENTIFIER"] as? String) ?? (object["_COMM"] as? String)
-                ?? ((object["_TRANSPORT"] as? String) == "kernel" ? "kernel" : "")
-            let pid = ((object["_PID"] as? String) ?? (object["SYSLOG_PID"] as? String)).flatMap(Int.init)
-            entries.append(JournalEntry(cursor: cursor, date: Date(timeIntervalSince1970: micros / 1_000_000), priority: priority,
-                                        identifier: identifier, pid: pid, message: message(object["MESSAGE"])))
-        }
-        return JournalRead(entries: entries, unavailable: unavailable)
+        JournalRead(entries: [], unavailable: false) // RED stub
+    }
+
+    /// One JSON line, or nil when it isn't one.
+    public static func entry(_ line: String) -> JournalEntry? {
+        guard let data = line.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let cursor = object["__CURSOR"] as? String else { return nil }
+        let micros = (object["__REALTIME_TIMESTAMP"] as? String).flatMap(Double.init) ?? 0
+        let priority = first(object["PRIORITY"]).flatMap(Int.init) ?? 6
+        let identifier = first(object["SYSLOG_IDENTIFIER"]) ?? first(object["_COMM"])
+            ?? (first(object["_TRANSPORT"]) == "kernel" ? "kernel" : "")
+        let pid = (first(object["_PID"]) ?? first(object["SYSLOG_PID"])).flatMap(Int.init)
+        return JournalEntry(cursor: cursor, date: Date(timeIntervalSince1970: micros / 1_000_000), priority: priority,
+                            identifier: identifier, pid: pid, message: message(object["MESSAGE"]))
+    }
+
+    /// A field's text: journalctl gives an array when a field repeats.
+    static func first(_ value: Any?) -> String? {
+        if let text = value as? String { return text }
+        if let texts = value as? [Any] { return texts.first.flatMap { $0 as? String } }
+        return nil
     }
 
     /// A string, or bytes when the line wasn't valid UTF-8 (journalctl then prints an array).
     static func message(_ value: Any?) -> String {
         if let text = value as? String { return text }
-        if let numbers = value as? [NSNumber] {
+        if value is NSNull { return "(message too long to show)" }
+        if let numbers = value as? [NSNumber], !numbers.isEmpty, !(value is [String]) {
             return String(decoding: numbers.map { UInt8(truncatingIfNeeded: $0.intValue) }, as: UTF8.self)
+        }
+        if let values = value as? [Any], let firstValue = values.first {
+            return message(firstValue)
         }
         return ""
     }
