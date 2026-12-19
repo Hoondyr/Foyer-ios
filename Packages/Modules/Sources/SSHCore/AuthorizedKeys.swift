@@ -56,10 +56,22 @@ public enum AuthorizedKeys {
     public static func line(fromPasted text: String, name: String) -> String? {
         let first = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         let fields = first.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard fields.count >= 2, types.contains(fields[0]), fingerprint(ofBlob: fields[1]) != nil else { return nil }
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard fields.count >= 2, types.contains(fields[0]), blobType(fields[1]) == fields[0] else { return nil }
+        // One line only: control characters (a pasted newline) become spaces.
+        let trimmedName = String(name.unicodeScalars.map { CharacterSet.controlCharacters.contains($0) ? " " : Character($0) })
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         let comment = trimmedName.isEmpty ? fields.dropFirst(2).joined(separator: " ") : trimmedName
         return ([fields[0], fields[1]] + (comment.isEmpty ? [] : [comment])).joined(separator: " ")
+    }
+
+    /// The key type written inside a blob (its first length-prefixed string), or nil when the
+    /// blob isn't base64 or is cut short.
+    static func blobType(_ blob: String) -> String? {
+        guard let data = Data(base64Encoded: blob), data.count >= 4 else { return nil }
+        let bytes = [UInt8](data)
+        let length = bytes[0..<4].reduce(0) { $0 << 8 | Int($1) }
+        guard length > 0, length <= bytes.count - 4 else { return nil }
+        return String(bytes: bytes[4..<(4 + length)], encoding: .utf8)
     }
 
     /// Every line without that key, via a fresh `mktemp` file; written back with `cat >` so the
