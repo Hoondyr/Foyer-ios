@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-12-servers-design.md`: "Server tools over SSH", the "tmux direction for S6c" and "S6c design, 2026-12-18".
 
-**Status:** built 2026-12-18 on `feat/servers-s6` (built and reviewed; review fixes RED then GREEN, then the test build).
+**Status:** built and reviewed 2026-12-18 on `feat/servers-s6`; review fixes done test-first; test build sent 2026-12-19 (run 50412156532). Waiting on the person.
 
 ## Global Constraints
 - No new dependencies.
